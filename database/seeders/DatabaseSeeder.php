@@ -38,7 +38,7 @@ class DatabaseSeeder extends Seeder
     ]
 );
 
-        $make('System Administrator', 'admin@dctr.test', 'admin');
+        $make('Admin', 'admin@dctr.test', 'admin');
         $make('SHS Staff', 'shs@dctr.test', 'shs_staff');
         $make('Driving School Staff', 'driving@dctr.test', 'driving_staff');
         $teacher    = $make('Maria Teacher', 'teacher@dctr.test', 'teacher');

@@ -44,6 +44,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/portal/student/schedule', [PortalController::class, 'studentSchedule'])->middleware('role:student')->name('portal.student.schedule');
     Route::get('/portal/student/grades', [PortalController::class, 'studentGrades'])->middleware('role:student')->name('portal.student.grades');
     Route::get('/portal/student/payments', [PortalController::class, 'studentPayments'])->middleware('role:student')->name('portal.student.payments');
+    Route::get('/portal/student/attendance', [AttendanceController::class, 'student'])->middleware('role:student')->name('portal.student.attendance');
     Route::get('/portal/trainee', [PortalController::class, 'trainee'])->middleware('role:trainee')->name('portal.trainee');
     Route::get('/portal/trainee/announcements', [PortalController::class, 'traineeAnnouncements'])->middleware('role:trainee')->name('portal.trainee.announcements');
     Route::get('/portal/trainee/sessions', [PortalController::class, 'traineeSessions'])->middleware('role:trainee')->name('portal.trainee.sessions');
@@ -60,6 +61,7 @@ Route::middleware('auth')->group(function () {
         Route::resource('students', StudentController::class);
         Route::resource('sections', SectionController::class)->except('show');
         Route::resource('subjects', SubjectController::class)->except('show');
+        Route::get('/class-schedules/availability', [ScheduleController::class, 'availability'])->name('class-schedules.availability');
         Route::resource('class-schedules', ScheduleController::class)->except('show');
         Route::resource('enrollments', EnrollmentController::class)->except('show');
     });
@@ -68,9 +70,15 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:shs_staff,teacher')->group(function () {
         Route::get('/grades', [GradeController::class, 'index'])->name('grades.index');
         Route::post('/grades', [GradeController::class, 'store'])->name('grades.store');
-        Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
-        Route::post('/attendance', [AttendanceController::class, 'store'])->name('attendance.store');
     });
+
+    Route::get('/attendance', [AttendanceController::class, 'index'])
+        ->middleware('role:registrar,shs_staff,driving_staff,teacher')->name('attendance.index');
+    Route::post('/attendance', [AttendanceController::class, 'store'])
+        ->middleware('role:teacher')->name('attendance.store');
+    Route::post('/attendance/{department}/{id}/verify', [AttendanceController::class, 'verify'])
+        ->whereIn('department', ['shs', 'driving'])->whereNumber('id')
+        ->middleware('role:registrar')->name('attendance.verify');
 
     // ---- Driving School module
     Route::middleware('role:driving_staff')->group(function () {
@@ -79,6 +87,7 @@ Route::middleware('auth')->group(function () {
         Route::resource('course-enrollments', CourseEnrollmentController::class)->except('show');
         Route::resource('instructors', InstructorController::class)->except('show');
         Route::resource('vehicles', VehicleController::class)->except('show');
+        Route::get('/training-sessions/availability', [TrainingSessionController::class, 'availability'])->name('training-sessions.availability');
         Route::resource('training-sessions', TrainingSessionController::class)->except('show');
     });
 

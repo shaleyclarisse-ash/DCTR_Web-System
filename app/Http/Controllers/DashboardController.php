@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Announcement;
 use App\Models\Charge;
+use App\Models\ClassSchedule;
 use App\Models\CourseEnrollment;
 use App\Models\Enrollment;
 use App\Models\Grade;
@@ -15,7 +16,6 @@ use App\Models\Trainee;
 use App\Models\TrainingSession;
 use App\Models\Vehicle;
 use App\Support\Options;
-use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
@@ -24,22 +24,26 @@ class DashboardController extends Controller
         $user = auth()->user();
 
         return match ($user->role) {
-            'student'    => redirect()->route('portal.student'),
-            'trainee'    => redirect()->route('portal.trainee'),
-            'teacher'    => redirect()->route('portal.teacher'),
+            'student' => redirect()->route('portal.student'),
+            'trainee' => redirect()->route('portal.trainee'),
+            'teacher' => redirect()->route('portal.teacher'),
             'instructor' => redirect()->route('portal.instructor'),
-            default      => $this->staff($user),
+            'registrar' => redirect()->route('attendance.index'),
+            default => $this->staff($user),
         };
     }
 
     /** Administrative dashboard (admin sees both departments, staff see their own). */
     private function staff($user)
     {
-        $showShs     = in_array($user->role, ['admin', 'shs_staff']);
+        $showShs = in_array($user->role, ['admin', 'shs_staff']);
         $showDriving = in_array($user->role, ['admin', 'driving_staff']);
-        $types       = collect([$showShs ? 'student' : null, $showDriving ? 'trainee' : null])->filter()->values()->all();
+        $types = collect([$showShs ? 'student' : null, $showDriving ? 'trainee' : null])->filter()->values()->all();
 
         $d = ['showShs' => $showShs, 'showDriving' => $showDriving];
+        if ($user->hasRole('admin')) {
+            $d['attendanceToday'] = $this->attendanceToday();
+        }
 
         // ---------------- Senior High School ----------------
         if ($showShs) {
@@ -64,10 +68,10 @@ class DashboardController extends Controller
 
         // ---------------- Driving School ----------------
         if ($showDriving) {
-            $d['trainees']    = Trainee::where('status', 'active')->count();
-            $d['ongoing']     = CourseEnrollment::where('status', 'ongoing')->count();
+            $d['trainees'] = Trainee::where('status', 'active')->count();
+            $d['ongoing'] = CourseEnrollment::where('status', 'ongoing')->count();
             $d['instructors'] = Instructor::where('status', 'active')->count();
-            $d['vehicles']    = Vehicle::where('status', 'available')->count();
+            $d['vehicles'] = Vehicle::where('status', 'available')->count();
             $d['vehicleTotal'] = Vehicle::count();
             $d['vehiclesToday'] = TrainingSession::whereDate('session_date', today())->where('status', '!=', 'cancelled')
                 ->whereNotNull('vehicle_id')->distinct()->count('vehicle_id');
@@ -86,10 +90,10 @@ class DashboardController extends Controller
         }
 
         // ---------------- Finance (limited to the department) ----------------
-        $charged   = (float) Charge::whereIn('payable_type', $types)->sum('amount');
+        $charged = (float) Charge::whereIn('payable_type', $types)->sum('amount');
         $collected = (float) Payment::whereIn('payable_type', $types)->sum('amount');
-        $d['charged']     = $charged;
-        $d['collected']   = $collected;
+        $d['charged'] = $charged;
+        $d['collected'] = $collected;
         $d['outstanding'] = $charged - $collected;
 
         $months = collect(range(5, 0))->map(fn ($i) => now()->subMonths($i)->startOfMonth());
@@ -112,5 +116,34 @@ class DashboardController extends Controller
         $d['announcements'] = Announcement::visibleTo($user)->latest()->take(4)->get();
 
         return view('dashboard.staff', ['d' => $d]);
+    }
+
+    private function attendanceToday(): array
+    {
+        $date = today()->toDateString();
+        $records = StudentAttendance::whereDate('student_attendances.date', $date);
+        $studentsByStatus = (clone $records)->join('enrollments', 'enrollments.id', '=', 'student_attendances.enrollment_id')
+            ->selectRaw('student_attendances.status, count(distinct enrollments.student_id) as total')
+            ->groupBy('student_attendances.status')->pluck('total', 'status');
+        $marks = (clone $records)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        $attended = ($marks['present'] ?? 0) + ($marks['late'] ?? 0);
+        $marked = $attended + ($marks['absent'] ?? 0);
+        $recorded = $records->get(['class_schedule_id', 'enrollment_id'])->groupBy('class_schedule_id');
+        $schedules = ClassSchedule::with(['subject', 'section.enrollments' => fn ($query) => $query
+            ->where('status', 'enrolled')->where('school_year', Options::schoolYear())])
+            ->where('day', today()->format('l'))->get();
+        $pending = $schedules->filter(function ($schedule) use ($recorded) {
+            $expected = $schedule->section->enrollments->where('semester', $schedule->subject->semester)->pluck('id');
+            $markedIds = $recorded->get($schedule->id, collect())->pluck('enrollment_id');
+
+            return $expected->diff($markedIds)->isNotEmpty();
+        })->count();
+
+        return [
+            'present' => $studentsByStatus['present'] ?? 0,
+            'absent' => $studentsByStatus['absent'] ?? 0,
+            'rate' => $marked ? round(100 * $attended / $marked, 1) : null,
+            'pending' => $pending,
+        ];
     }
 }

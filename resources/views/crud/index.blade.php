@@ -3,7 +3,12 @@
 @section('content')
 <div class="page-head">
     <h1>{{ $cfg['title'] }}</h1>
-    <a href="{{ route($cfg['route'].'.create') }}" class="btn btn-accent"><i class="bi bi-plus-lg"></i> Add {{ strtolower($cfg['singular']) }}</a>
+    <div class="d-flex flex-wrap gap-2">
+        @if (in_array($cfg['route'], ['class-schedules', 'training-sessions'], true))
+            <a href="{{ route($cfg['route'].'.index') }}" class="btn btn-outline-secondary">Calendar view</a>
+        @endif
+        <a href="{{ route($cfg['route'].'.create') }}" class="btn btn-accent"><i class="bi bi-plus-lg"></i> Add {{ strtolower($cfg['singular']) }}</a>
+    </div>
 </div>
 
 @if ($cfg['route'] === 'enrollments')
@@ -22,6 +27,9 @@
 
 @if ($cfg['searchable'])
     <form method="GET" class="search-bar">
+        @if (in_array($cfg['route'], ['class-schedules', 'training-sessions'], true))
+            <input type="hidden" name="view" value="list">
+        @endif
         <div class="input-group">
             <label class="visually-hidden" for="record-search">Search {{ strtolower($cfg['title']) }}</label>
             <input id="record-search" type="search" name="q" value="{{ $term }}" class="form-control" placeholder="Search {{ strtolower($cfg['title']) }}...">
@@ -50,11 +58,13 @@
                         <a href="{{ route($cfg['route'].'.show', $row->id) }}" class="btn btn-sm btn-outline-secondary" aria-label="View record {{ $row->id }}" title="View"><i class="bi bi-eye" aria-hidden="true"></i></a>
                     @endif
                     <a href="{{ route($cfg['route'].'.edit', $row->id) }}" class="btn btn-sm btn-outline-primary" aria-label="Edit record {{ $row->id }}" title="Edit"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                    @if ($cfg['route'] !== 'training-sessions' || $row->attendance === null)
                     <form method="POST" action="{{ route($cfg['route'].'.destroy', $row->id) }}" class="d-inline"
                           onsubmit="return confirm('Delete this record? This cannot be undone.')">
                         @csrf @method('DELETE')
                         <button class="btn btn-sm btn-outline-danger" aria-label="Delete record {{ $row->id }}" title="Delete"><i class="bi bi-trash" aria-hidden="true"></i></button>
                     </form>
+                    @endif
                 </td>
             </tr>
         @empty

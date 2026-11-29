@@ -1,0 +1,234 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ClassSchedule;
+use App\Models\Course;
+use App\Models\Instructor;
+use App\Models\Section;
+use App\Models\Student;
+use App\Models\StudentAttendance;
+use App\Models\Subject;
+use App\Models\Trainee;
+use App\Models\TrainingSession;
+use App\Models\User;
+use App\Support\Options;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AttendanceAccessTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_teacher_can_only_record_attendance_for_the_assigned_roster(): void
+    {
+        $teacher = $this->user('teacher');
+        $admin = $this->user('admin');
+        [$schedule, $enrollment] = $this->schoolClass($teacher);
+        [$otherSchedule, $otherEnrollment] = $this->schoolClass($this->user('teacher'));
+        $data = ['schedule' => $schedule->id, 'date' => today()->toDateString(), 'status' => [$enrollment->id => 'present']];
+
+        $this->actingAs($admin)->postJson(route('attendance.store'), $data)->assertForbidden();
+        $this->actingAs($this->user('shs_staff'))->postJson(route('attendance.store'), $data)->assertForbidden();
+        $this->actingAs($teacher)->get(route('attendance.index', ['schedule' => $otherSchedule->id]))->assertForbidden();
+        $this->postJson(route('attendance.store'), array_replace($data, ['schedule' => $otherSchedule->id]))->assertForbidden();
+        $this->postJson(route('attendance.store'), array_replace($data, [
+            'status' => $data['status'] + [$otherEnrollment->id => 'late'],
+        ]))->assertUnprocessable();
+        $this->assertDatabaseCount('student_attendances', 0);
+
+        $this->get(route('attendance.index', ['schedule' => $schedule->id]))->assertOk()->assertSee('Save attendance');
+        $this->post(route('attendance.store'), $data)->assertRedirect();
+        $record = StudentAttendance::sole();
+        $this->assertSame('present', $record->status);
+
+        $registrar = $this->user('registrar');
+        $verification = route('attendance.verify', ['shs', $record->id]);
+        $this->actingAs($admin)->post($verification)->assertForbidden();
+        $this->actingAs($registrar)->get(route('attendance.index'))->assertOk()->assertSee('Verify');
+        $this->post($verification)->assertRedirect();
+        $this->assertSame($registrar->id, $record->refresh()->attendance_verified_by);
+        $this->postJson(route('attendance.store'), $data)->assertForbidden();
+
+        $this->actingAs($teacher)->post(route('attendance.store'), $data)->assertRedirect();
+        $this->assertSame($registrar->id, $record->refresh()->attendance_verified_by);
+        $this->post(route('attendance.store'), array_replace($data, ['status' => [$enrollment->id => 'absent']]))->assertRedirect();
+        $this->assertNull($record->refresh()->attendance_verified_by);
+        $this->assertSame('absent', $record->status);
+        $this->assertDatabaseCount('student_attendances', 1);
+    }
+
+    public function test_teacher_can_save_a_partially_marked_attendance_sheet(): void
+    {
+        $teacher = $this->user('teacher');
+        [$schedule, $enrollment] = $this->schoolClass($teacher);
+        $student = Student::create(['user_id' => $this->user('student')->id, 'first_name' => 'Another', 'last_name' => 'Learner']);
+        $unmarked = $student->enrollments()->create([
+            'section_id' => $schedule->section_id,
+            'school_year' => $enrollment->school_year,
+            'semester' => $enrollment->semester,
+        ]);
+        $date = today()->toDateString();
+
+        $this->actingAs($teacher)->post(route('attendance.store'), [
+            'schedule' => $schedule->id,
+            'date' => $date,
+            'status' => [$enrollment->id => 'late', $unmarked->id => ''],
+        ])->assertRedirect(route('attendance.index', ['schedule' => $schedule->id, 'date' => $date]));
+
+        $this->assertDatabaseHas('student_attendances', [
+            'class_schedule_id' => $schedule->id,
+            'enrollment_id' => $enrollment->id,
+            'status' => 'late',
+        ]);
+        $this->assertDatabaseMissing('student_attendances', ['enrollment_id' => $unmarked->id]);
+    }
+
+    public function test_admin_monitors_filtered_student_attendance_and_dashboard_totals(): void
+    {
+        $teacher = $this->user('teacher');
+        [$schedule, $enrollment] = $this->schoolClass($teacher, 'Mathematics');
+        [$otherSchedule, $otherEnrollment] = $this->schoolClass($teacher, 'English');
+        $this->schoolClass($teacher, 'Science');
+        $date = today()->toDateString();
+        StudentAttendance::create(['enrollment_id' => $enrollment->id, 'class_schedule_id' => $schedule->id, 'date' => $date, 'status' => 'present']);
+        StudentAttendance::create(['enrollment_id' => $otherEnrollment->id, 'class_schedule_id' => $otherSchedule->id, 'date' => $date, 'status' => 'absent']);
+
+        $filters = ['date' => $date, 'section' => $schedule->section_id, 'subject' => $schedule->subject_id,
+            'teacher' => $teacher->id, 'status' => 'present', 'q' => 'Learner, Sample'];
+        $this->actingAs($this->user('admin'))->get(route('attendance.index', $filters))
+            ->assertOk()->assertViewHas('rows', fn ($rows) => $rows->total() === 1)->assertDontSee('Save attendance');
+        $csv = $this->get(route('attendance.index', $filters + ['export' => 'csv']))->assertOk();
+        $this->assertStringContainsString('Mathematics', $csv->streamedContent());
+        $this->get(route('dashboard'))->assertOk()->assertSee('Attendance Overview')
+            ->assertViewHas('d', fn ($data) => $data['attendanceToday'] === ['present' => 1, 'absent' => 1, 'rate' => 50.0, 'pending' => 1]);
+
+        $this->actingAs($enrollment->student->user)->get(route('portal.student.attendance', ['student' => $otherEnrollment->student_id]))
+            ->assertOk()->assertSee('Mathematics')->assertDontSee('English');
+        $this->get(route('attendance.index'))->assertForbidden();
+    }
+
+    public function test_teacher_sees_monthly_marks_and_the_learner_groups(): void
+    {
+        $this->travelTo(now()->setDate(2026, 11, 20));
+        $teacher = $this->user('teacher');
+        [$schedule, $enrollment] = $this->schoolClass($teacher, schoolYear: '2026-2027');
+        $enrollment->student->update(['sex' => 'Female']);
+        StudentAttendance::create([
+            'enrollment_id' => $enrollment->id, 'class_schedule_id' => $schedule->id,
+            'date' => '2026-11-02', 'status' => 'late',
+        ]);
+
+        $this->actingAs($teacher)->get(route('attendance.index', ['schedule' => $schedule->id, 'month' => '2026-11']))
+            ->assertOk()
+            ->assertSee('November 2026')
+            ->assertSee('Female total per day')
+            ->assertSee('Combined total per day')
+            ->assertSee('data-date="2026-11-02" data-saved="late"', false)
+            ->assertSee('data-row-total="late">1</td>', false)
+            ->assertSee('data-day-total="2026-11-02" class="">1</td>', false)
+            ->assertDontSee('data-date="2026-11-30"', false);
+    }
+
+    public function test_teacher_saves_multiple_dates_and_monthly_remarks_together(): void
+    {
+        $this->travelTo(now()->setDate(2026, 11, 20));
+        $teacher = $this->user('teacher');
+        [$schedule, $enrollment] = $this->schoolClass($teacher, schoolYear: '2026-2027');
+        $sheet = ['schedule' => $schedule->id, 'month' => '2026-11'];
+
+        $this->actingAs($teacher)->post(route('attendance.store'), $sheet + [
+            'changes' => json_encode([
+                'marks' => ['2026-11-02' => [$enrollment->id => 'absent'], '2026-11-03' => [$enrollment->id => 'late']],
+                'remarks' => [$enrollment->id => 'Parent notified.'],
+            ]),
+        ])->assertRedirect(route('attendance.index', $sheet));
+
+        $this->assertSame(['absent', 'late'], StudentAttendance::where('enrollment_id', $enrollment->id)->orderBy('date')->pluck('status')->all());
+        $this->assertDatabaseHas('attendance_monthly_remarks', [
+            'class_schedule_id' => $schedule->id, 'enrollment_id' => $enrollment->id,
+            'month' => '2026-11-01', 'remark' => 'Parent notified.',
+        ]);
+    }
+
+    public function test_monthly_attendance_rejects_future_dates_and_outside_roster_remarks(): void
+    {
+        $this->travelTo(now()->setDate(2026, 11, 20));
+        $teacher = $this->user('teacher');
+        [$schedule, $enrollment] = $this->schoolClass($teacher, schoolYear: '2026-2027');
+        [, $otherEnrollment] = $this->schoolClass($this->user('teacher'), schoolYear: '2026-2027');
+        $sheet = ['schedule' => $schedule->id, 'month' => '2026-11'];
+
+        $this->actingAs($teacher)->postJson(route('attendance.store'), $sheet + [
+            'changes' => json_encode(['marks' => ['2026-11-30' => [$enrollment->id => 'present']]]),
+        ])->assertUnprocessable()->assertJsonValidationErrors('month');
+        $this->postJson(route('attendance.store'), $sheet + [
+            'changes' => json_encode([
+                'marks' => ['2026-11-02' => [$enrollment->id => 'present']],
+                'remarks' => [$otherEnrollment->id => 'Outside the roster.'],
+            ]),
+        ])->assertUnprocessable()->assertJsonValidationErrors('remarks');
+
+        $this->assertDatabaseCount('student_attendances', 0);
+        $this->assertDatabaseCount('attendance_monthly_remarks', 0);
+    }
+
+    public function test_driving_attendance_is_recorded_only_by_the_assigned_instructor(): void
+    {
+        $instructor = $this->user('instructor');
+        $profile = Instructor::create(['user_id' => $instructor->id, 'name' => 'Assigned instructor']);
+        $otherInstructor = $this->user('instructor');
+        Instructor::create(['user_id' => $otherInstructor->id, 'name' => 'Other instructor']);
+        $trainee = $this->user('trainee');
+        $learner = Trainee::create(['user_id' => $trainee->id, 'first_name' => 'Sample', 'last_name' => 'Driver']);
+        $course = Course::create(['code' => 'PDC', 'name' => 'Practical Driving']);
+        $enrollment = $learner->courseEnrollments()->create(['course_id' => $course->id, 'enrolled_at' => today()]);
+        $session = TrainingSession::create(['course_enrollment_id' => $enrollment->id, 'instructor_id' => $profile->id,
+            'session_date' => today(), 'start_time' => '08:00', 'end_time' => '09:00', 'status' => 'scheduled']);
+        $data = ['status' => 'completed', 'attendance' => 'present'];
+        $url = route('portal.instructor.session', $session->id);
+
+        $admin = $this->user('admin');
+        $this->actingAs($admin)->putJson($url, $data)->assertForbidden();
+        $this->putJson(route('training-sessions.update', $session->id), $data)->assertForbidden();
+        $this->actingAs($otherInstructor)->putJson($url, $data)->assertForbidden();
+        $this->actingAs($instructor)->get(route('portal.instructor'))->assertOk()->assertSee('Driver, Sample');
+        $this->put($url, $data)->assertRedirect();
+        $this->assertSame('present', $session->refresh()->attendance);
+        $this->actingAs($admin)->deleteJson(route('training-sessions.destroy', $session->id))->assertForbidden();
+        $this->get(route('attendance.index', ['department' => 'driving', 'teacher' => $profile->id, 'status' => 'present']))
+            ->assertOk()->assertSee('Practical Driving');
+
+        $this->actingAs($this->user('registrar'))->post(route('attendance.verify', ['driving', $session->id]))->assertRedirect();
+        $this->assertNotNull($session->refresh()->attendance_verified_at);
+        $this->actingAs($instructor)->put($url, ['status' => 'completed', 'attendance' => 'absent'])->assertRedirect();
+        $this->assertNull($session->refresh()->attendance_verified_at);
+        $this->actingAs($trainee)->get(route('portal.trainee.records'))->assertOk()->assertSee('Absent');
+        $this->actingAs($this->user('trainee'))->get(route('portal.trainee.records'))->assertNotFound();
+    }
+
+    private function user(string $role): User
+    {
+        return User::create([
+            'name' => ucfirst($role),
+            'email' => fake()->unique()->safeEmail(),
+            'password' => 'test-password',
+            'role' => $role,
+            'is_active' => true,
+        ]);
+    }
+
+    private function schoolClass(User $teacher, string $subjectName = 'General Mathematics', ?string $schoolYear = null): array
+    {
+        $section = Section::create(['name' => fake()->unique()->word(), 'grade_level' => '11']);
+        $subject = Subject::create(['code' => fake()->unique()->bothify('SHS-####'), 'name' => $subjectName, 'grade_level' => '11']);
+        $schedule = ClassSchedule::create([
+            'teacher_id' => $teacher->id, 'subject_id' => $subject->id, 'section_id' => $section->id,
+            'day' => today()->format('l'), 'start_time' => '08:00', 'end_time' => '09:00',
+        ]);
+        $student = Student::create(['user_id' => $this->user('student')->id, 'first_name' => 'Sample', 'last_name' => 'Learner']);
+        $enrollment = $student->enrollments()->create(['section_id' => $section->id, 'school_year' => $schoolYear ?? Options::schoolYear(), 'semester' => '1st']);
+
+        return [$schedule, $enrollment];
+    }
+}

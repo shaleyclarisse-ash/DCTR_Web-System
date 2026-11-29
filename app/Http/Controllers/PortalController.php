@@ -9,6 +9,8 @@ use App\Models\StudentAttendance;
 use App\Models\TrainingSession;
 use App\Support\Options;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /** Self-service pages for students, trainees, teachers and instructors. */
 class PortalController extends Controller
@@ -31,7 +33,8 @@ class PortalController extends Controller
             'student' => $student,
             'enrollment' => $enrollment,
             'schedule' => $enrollment && in_array($page, ['dashboard', 'schedule'], true)
-                ? $this->sortByDay(ClassSchedule::with('subject', 'teacher')->where('section_id', $enrollment->section_id)->get())
+                ? $this->sortByDay(ClassSchedule::with('subject', 'teacher')->where('section_id', $enrollment->section_id)
+                    ->whereHas('subject', fn ($subject) => $subject->where('semester', $enrollment->semester))->get())
                 : collect(),
             'grades' => $enrollment && in_array($page, ['dashboard', 'grades'], true)
                 ? Grade::with('subject')->where('enrollment_id', $enrollment->id)->get()->groupBy('subject_id')
@@ -51,63 +54,98 @@ class PortalController extends Controller
         ]);
     }
 
-    public function studentAnnouncements() { return $this->student('announcements'); }
-    public function studentSchedule()     { return $this->student('schedule'); }
-    public function studentGrades()       { return $this->student('grades'); }
-    public function studentPayments()     { return $this->student('payments'); }
+    public function studentAnnouncements()
+    {
+        return $this->student('announcements');
+    }
+
+    public function studentSchedule()
+    {
+        return $this->student('schedule');
+    }
+
+    public function studentGrades()
+    {
+        return $this->student('grades');
+    }
+
+    public function studentPayments()
+    {
+        return $this->student('payments');
+    }
 
     public function trainee($page = 'dashboard')
     {
-        $user    = auth()->user();
+        $user = auth()->user();
         $trainee = $user->trainee;
         abort_unless($trainee, 404, 'No trainee record is linked to this account.');
 
         $enrollments = $trainee->courseEnrollments()->with('course')->withCount('completedSessions')->get();
-        $ids         = $enrollments->pluck('id');
+        $ids = $enrollments->pluck('id');
 
         return view('portal.trainee', [
-            'trainee'       => $trainee,
-            'enrollments'   => $enrollments,
-            'upcoming'      => TrainingSession::with('courseEnrollment.course', 'instructor', 'vehicle')->whereIn('course_enrollment_id', $ids)
+            'trainee' => $trainee,
+            'enrollments' => $enrollments,
+            'upcoming' => TrainingSession::with('courseEnrollment.course', 'instructor', 'vehicle')->whereIn('course_enrollment_id', $ids)
                 ->where('status', 'scheduled')->whereDate('session_date', '>=', today())->orderBy('session_date')->orderBy('start_time')->get(),
-            'history'       => TrainingSession::with('courseEnrollment.course', 'instructor')->whereIn('course_enrollment_id', $ids)
-                ->where('status', '!=', 'scheduled')->latest('session_date')->take(10)->get(),
-            'payments'      => $trainee->payments()->latest('paid_at')->take(8)->get(),
+            'history' => TrainingSession::with('courseEnrollment.course', 'instructor')->whereIn('course_enrollment_id', $ids)
+                ->where(fn ($sessions) => $sessions->where('status', '!=', 'scheduled')->orWhereNotNull('attendance'))
+                ->latest('session_date')->latest('id')->when($page === 'records', fn ($sessions) => $sessions->paginate(20), fn ($sessions) => $sessions->take(10)->get()),
+            'payments' => $trainee->payments()->latest('paid_at')->take(8)->get(),
             'announcements' => Announcement::visibleTo($user)->latest()->take(4)->get(),
-            'page'          => $page,
+            'page' => $page,
         ]);
     }
 
-    public function traineeAnnouncements() { return $this->trainee('announcements'); }
-    public function traineeSessions()      { return $this->trainee('sessions'); }
-    public function traineeRecords()       { return $this->trainee('records'); }
-    public function traineePayments()      { return $this->trainee('payments'); }
+    public function traineeAnnouncements()
+    {
+        return $this->trainee('announcements');
+    }
+
+    public function traineeSessions()
+    {
+        return $this->trainee('sessions');
+    }
+
+    public function traineeRecords()
+    {
+        return $this->trainee('records');
+    }
+
+    public function traineePayments()
+    {
+        return $this->trainee('payments');
+    }
 
     public function teacher()
     {
         $user = auth()->user();
 
         return view('portal.teacher', [
-            'schedule'      => $this->sortByDay(ClassSchedule::with('section', 'subject')->where('teacher_id', $user->id)->get()),
+            'schedule' => $this->sortByDay(ClassSchedule::with('section', 'subject')->where('teacher_id', $user->id)->get()),
             'announcements' => Announcement::visibleTo($user)->latest()->take(4)->get(),
         ]);
     }
 
     public function instructor()
     {
-        $user       = auth()->user();
+        $user = auth()->user();
         $instructor = $user->instructor;
         abort_unless($instructor, 404, 'No instructor profile is linked to this account. Ask the administrator to link it.');
 
-        $sessions = $instructor->sessions()->with('courseEnrollment.trainee', 'courseEnrollment.course', 'vehicle')
-            ->whereDate('session_date', '>=', today()->subDays(7))->whereDate('session_date', '<=', today()->addDays(14))
-            ->orderBy('session_date')->orderBy('start_time')->get();
+        $sessions = $instructor->sessions()->with('courseEnrollment.trainee', 'courseEnrollment.course', 'vehicle');
+        $past = (clone $sessions)->whereDate('session_date', '<', today())
+            ->latest('session_date')->latest('start_time')->latest('id');
 
         return view('portal.instructor', [
-            'instructor'    => $instructor,
-            'needsUpdate'   => $sessions->filter(fn ($s) => $s->status === 'scheduled' && $s->session_date->lt(today())),
-            'today'         => $sessions->filter(fn ($s) => $s->session_date->isToday()),
-            'upcoming'      => $sessions->filter(fn ($s) => $s->status === 'scheduled' && $s->session_date->gt(today())),
+            'instructor' => $instructor,
+            'needsUpdate' => (clone $past)->where('status', 'scheduled')->whereNull('attendance')->paginate(10, pageName: 'pending')->withQueryString(),
+            'recent' => $past->where(fn ($query) => $query->where('status', '!=', 'scheduled')->orWhereNotNull('attendance'))
+                ->paginate(10, pageName: 'history')->withQueryString(),
+            'today' => (clone $sessions)->whereDate('session_date', today())->orderBy('start_time')->get(),
+            'upcoming' => $sessions->where('status', 'scheduled')
+                ->whereDate('session_date', '>', today())->whereDate('session_date', '<=', today()->addDays(14))
+                ->orderBy('session_date')->orderBy('start_time')->get(),
             'announcements' => Announcement::visibleTo($user)->latest()->take(4)->get(),
         ]);
     }
@@ -115,18 +153,46 @@ class PortalController extends Controller
     /** Instructors record attendance, result and score of their own sessions. */
     public function updateSession(Request $request, $id)
     {
-        $session = TrainingSession::findOrFail($id);
-        abort_unless((int) $session->instructor_id === (int) auth()->user()->instructor?->id, 403);
+        $user = $request->user();
+        abort_unless($user->hasRole('instructor') && $user->instructor, 403);
 
         $data = $request->validate([
-            'status'     => 'required|in:scheduled,completed,cancelled,no_show',
+            'status' => 'required|in:scheduled,completed,cancelled,no_show',
             'attendance' => 'nullable|in:present,absent',
-            'score'      => 'nullable|integer|between:0,100',
-            'remarks'    => 'nullable|string|max:255',
+            'score' => 'nullable|integer|between:0,100',
+            'remarks' => 'nullable|string|max:255',
         ]);
 
-        $session->update($data);
-        $done = $session->refreshEnrollmentStatus();
+        $done = DB::transaction(function () use ($user, $id, $data) {
+            TrainingSession::lockBookingChanges();
+            $session = TrainingSession::lockForUpdate()->findOrFail($id);
+            abort_unless((int) $session->instructor_id === (int) $user->instructor->id, 403);
+            abort_if($session->session_date->gt(today()), 403, 'Attendance can be recorded on or after the session date.');
+
+            if ($session->status === 'cancelled' && $data['status'] !== 'cancelled') {
+                $errors = TrainingSession::bookingConflicts([
+                    'session_date' => $session->session_date->toDateString(),
+                    'start_time' => substr($session->start_time, 0, 5),
+                    'end_time' => substr($session->end_time, 0, 5),
+                    'instructor_id' => $session->instructor_id,
+                    'vehicle_id' => $session->vehicle_id,
+                    'course_enrollment_id' => $session->course_enrollment_id,
+                ], $session->id);
+
+                if ($errors) {
+                    throw ValidationException::withMessages(['status' => array_values($errors)]);
+                }
+            }
+
+            $session->fill($data);
+            if ($session->isDirty('attendance')) {
+                $session->attendance_verified_at = null;
+                $session->attendance_verified_by = null;
+            }
+            $session->save();
+
+            return $session->refreshEnrollmentStatus();
+        }, 3);
 
         return back()->with('success', 'Session updated.'.($done ? ' The trainee has completed all required sessions.' : ''));
     }

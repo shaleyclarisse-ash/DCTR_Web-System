@@ -13,7 +13,7 @@
 
 <section aria-label="Session overview" class="portal-summary portal-instructor-summary">
     <div class="stat-strip portal-stat-strip">
-        <div class="stat"><div class="num">{{ $needsUpdate->count() }}</div><div class="lbl">Past sessions to update</div></div>
+        <div class="stat"><div class="num">{{ $needsUpdate->total() }}</div><div class="lbl">Past sessions to update</div></div>
         <div class="stat"><div class="num">{{ $today->count() }}</div><div class="lbl">Sessions today</div></div>
         <div class="stat"><div class="num">{{ $upcoming->count() }}</div><div class="lbl">Upcoming sessions</div></div>
     </div>
@@ -21,8 +21,8 @@
 
 @include('partials.announcements')
 
-@foreach ([['Needs your update (past sessions still marked scheduled)', $needsUpdate, true], ['Today', $today, true], ['Upcoming (next 14 days)', $upcoming, false]] as [$heading, $list, $editable])
-    @if ($list->isNotEmpty() || $heading === 'Today')
+@foreach ([['Needs your update (past sessions still marked scheduled)', $needsUpdate, true], ['Today', $today, true], ['Recent session records', $recent, true], ['Upcoming (next 14 days)', $upcoming, false]] as [$heading, $list, $editable])
+    @if ($list->isNotEmpty() || $heading === 'Today' || ($list instanceof \Illuminate\Pagination\LengthAwarePaginator && $list->total()))
     <div class="panel mb-3">
         <div class="panel-head"><h2>{{ $heading }}</h2><span class="badge text-bg-secondary">{{ $list->count() }}</span></div>
         <div class="table-responsive"><table class="table align-middle">
@@ -58,11 +58,14 @@
                     @endif
                 </tr>
             @empty
-                <tr><td colspan="5" class="empty">No sessions today.</td></tr>
+                <tr><td colspan="{{ $editable ? 5 : 4 }}" class="empty">No sessions on this page.</td></tr>
             @endforelse
             </tbody>
         </table></div>
     </div>
+    @if ($list instanceof \Illuminate\Pagination\LengthAwarePaginator)
+        {{ $list->links() }}
+    @endif
     @endif
 @endforeach
 @endsection

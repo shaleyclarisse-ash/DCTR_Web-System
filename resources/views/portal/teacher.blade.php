@@ -34,19 +34,7 @@
 @include('partials.announcements')
 
 <div class="portal-section-head"><h2>Weekly schedule</h2><span>All assigned sections</span></div>
-<div class="panel table-responsive">
-    <table class="table">
-        <thead><tr><th scope="col">Day</th><th scope="col">Time</th><th scope="col">Section</th><th scope="col">Subject</th><th scope="col">Room</th></tr></thead>
-        <tbody>
-        @forelse ($schedule as $s)
-            <tr class="{{ $s->day === now()->format('l') ? 'table-warning' : '' }}">
-                <td>{{ $s->day }}</td><td>{{ $s->time_range }}</td><td>{{ $s->section->label }}</td>
-                <td>{{ $s->subject->code }} - {{ $s->subject->name }}</td><td>{{ $s->room ?: '-' }}</td>
-            </tr>
-        @empty
-            <tr><td colspan="5" class="empty">No classes assigned to you yet.</td></tr>
-        @endforelse
-        </tbody>
-    </table>
+<div class="panel timetable-panel">
+    @include('schedules.shs-grid', ['showSections' => true, 'showTeachers' => false, 'showTerms' => true, 'selectedDay' => $todayClasses->isNotEmpty() ? now()->format('l') : null, 'emptyMessage' => 'No classes assigned to you yet.'])
 </div>
 @endsection

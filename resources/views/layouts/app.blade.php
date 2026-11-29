@@ -49,6 +49,7 @@
             ['Announcements', 'bi-megaphone', 'portal.student.announcements', 'portal.student.announcements', ['student'], true],
             ['Class Schedule', 'bi-calendar-week', 'portal.student.schedule', 'portal.student.schedule', ['student'], true],
             ['Grades', 'bi-award', 'portal.student.grades', 'portal.student.grades', ['student'], true],
+            ['My Attendance', 'bi-clipboard-check', 'portal.student.attendance', 'portal.student.attendance', ['student'], true],
             ['Payment History', 'bi-receipt', 'portal.student.payments', 'portal.student.payments', ['student'], true],
             ['Dashboard', 'bi-speedometer2', 'portal.trainee', 'portal.trainee', ['trainee']],
             ['Announcements', 'bi-megaphone', 'portal.trainee.announcements', 'portal.trainee.announcements', ['trainee'], true],
@@ -65,7 +66,7 @@
             ['Subjects', 'bi-book', 'subjects.index', 'subjects.*', ['shs_staff']],
             ['Class schedules', 'bi-calendar-week', 'class-schedules.index', 'class-schedules.*', ['shs_staff']],
             ['Grades', 'bi-award', 'grades.index', 'grades.*', ['shs_staff', 'teacher']],
-            ['Attendance', 'bi-clipboard-check', 'attendance.index', 'attendance.*', ['shs_staff', 'teacher']],
+            ['Attendance', 'bi-clipboard-check', 'attendance.index', 'attendance.*', ['registrar', 'shs_staff', 'driving_staff', 'teacher']],
         ],
         'Driving School' => [
             ['Trainees', 'bi-person-vcard', 'trainees.index', 'trainees.*', ['driving_staff']],

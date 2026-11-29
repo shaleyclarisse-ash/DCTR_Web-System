@@ -21,7 +21,7 @@
         @if ($d['showShs'])
             <a class="dashboard-action action-shs" href="{{ route('students.index') }}"><span class="action-icon"><i class="bi bi-people" aria-hidden="true"></i></span><span><strong>Students</strong><small>Profiles and records</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
             <a class="dashboard-action action-shs" href="{{ route('enrollments.index') }}"><span class="action-icon"><i class="bi bi-journal-check" aria-hidden="true"></i></span><span><strong>Enrollments</strong><small>Manage school enrollment</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
-            <a class="dashboard-action action-shs" href="{{ route('attendance.index') }}"><span class="action-icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span><span><strong>Take attendance</strong><small>Mark a class for today</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
+            <a class="dashboard-action action-shs" href="{{ route('attendance.index') }}"><span class="action-icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span><span><strong>Attendance Overview</strong><small>Monitor attendance records</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
         @endif
         @if ($d['showDriving'])
             <a class="dashboard-action action-driving" href="{{ route('trainees.index') }}"><span class="action-icon"><i class="bi bi-person-vcard" aria-hidden="true"></i></span><span><strong>Trainees</strong><small>Profiles and course progress</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
@@ -51,6 +51,20 @@
     <div class="stat warn"><div class="num">{{ $peso($d['outstanding']) }}</div><div class="lbl">Outstanding balances ({{ $d['withBalance'] }} accounts)</div></div>
     </div>
 </section>
+
+@isset($d['attendanceToday'])
+<section class="dashboard-metrics" aria-labelledby="attendance-today-title">
+    <div class="dashboard-section-head">
+        <div><h2 id="attendance-today-title">Today's SHS attendance</h2><p>Student counts are distinct per status. The rate includes late arrivals and excludes excused records.</p></div>
+    </div>
+    <div class="stat-strip dashboard-stat-strip">
+        <div class="stat"><div class="num">{{ $d['attendanceToday']['present'] }}</div><div class="lbl">Students present today</div></div>
+        <div class="stat"><div class="num">{{ $d['attendanceToday']['absent'] }}</div><div class="lbl">Students absent today</div></div>
+        <div class="stat"><div class="num">{{ $d['attendanceToday']['rate'] === null ? '—' : $d['attendanceToday']['rate'].'%' }}</div><div class="lbl">Today's attendance rate</div></div>
+        <div class="stat"><div class="num">{{ $d['attendanceToday']['pending'] }}</div><div class="lbl">Classes with pending attendance</div></div>
+    </div>
+</section>
+@endisset
 
 {{-- ================= analytics ================= --}}
 <div class="row g-3 mb-3">

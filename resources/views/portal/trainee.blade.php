@@ -79,21 +79,22 @@
 
 <div class="row g-3">
     @if (in_array($page, ['dashboard', 'records'], true))
-    <div id="training-records" class="col-xl-6 dashboard-anchor">
+    <div id="training-records" class="{{ $page === 'records' ? 'col-12' : 'col-xl-6' }} dashboard-anchor">
         <div class="panel">
             <div class="panel-head"><h2>Session history</h2></div>
             <div class="table-responsive"><table class="table">
-                <thead><tr><th scope="col">Date</th><th scope="col">Course</th><th scope="col">Result</th><th scope="col">Score</th><th scope="col">Remarks</th></tr></thead>
+                <thead><tr><th scope="col">Date</th><th scope="col">Course</th><th scope="col">Attendance</th><th scope="col">Result</th><th scope="col">Score</th><th scope="col">Remarks</th></tr></thead>
                 <tbody>
                 @forelse ($history as $s)
                     <tr><td>{{ $s->session_date->format('M d, Y') }}</td><td>{{ $s->courseEnrollment->course->code }}</td>
-                        <td>{{ \Illuminate\Support\Str::headline($s->status) }}</td><td>{{ $s->score ?? '-' }}</td><td>{{ $s->remarks ?: '-' }}</td></tr>
+                        <td>{{ $s->attendance ? ucfirst($s->attendance) : 'Not recorded' }}</td><td>{{ \Illuminate\Support\Str::headline($s->status) }}</td><td>{{ $s->score ?? '-' }}</td><td>{{ $s->remarks ?: '-' }}</td></tr>
                 @empty
-                    <tr><td colspan="5" class="empty">No completed sessions yet.</td></tr>
+                    <tr><td colspan="6" class="empty">No session records yet.</td></tr>
                 @endforelse
                 </tbody>
             </table></div>
         </div>
+        @if ($page === 'records')<div class="mt-3">{{ $history->links() }}</div>@endif
     </div>
     @endif
     @if (in_array($page, ['dashboard', 'payments'], true))

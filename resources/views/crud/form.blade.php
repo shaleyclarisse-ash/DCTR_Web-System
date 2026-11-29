@@ -16,7 +16,7 @@
         @php
             $name = $f['name'];
             $type = $f['type'] ?? 'text';
-            $val  = old($name, $record->{$name} ?? ($f['default'] ?? null));
+            $val  = old($name, $record->{$name} ?? ($defaults[$name] ?? $f['default'] ?? null));
             if ($val instanceof \DateTimeInterface) { $val = $val->format('Y-m-d'); }
             if ($type === 'time' && $val) { $val = substr($val, 0, 5); }
             if ($type === 'password') { $val = ''; }
@@ -71,8 +71,12 @@
     @endforeach
     </div>
 
+    @if (in_array($cfg['route'], ['class-schedules', 'training-sessions'], true))
+        @include('schedules.availability', ['driving' => $cfg['route'] === 'training-sessions'])
+    @endif
+
     <div class="mt-4 d-flex gap-2">
-        <button class="btn btn-accent px-4">Save</button>
+        <button type="submit" class="btn btn-accent px-4">Save</button>
         <a href="{{ route($cfg['route'].'.index') }}" class="btn btn-outline-secondary">Cancel</a>
     </div>
 </form>
