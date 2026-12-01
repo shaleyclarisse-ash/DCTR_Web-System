@@ -16,6 +16,8 @@ use Illuminate\Http\Request;
 class ReportController extends Controller
 {
     private const REPORTS = [
+        'deped-review' => ['SHS enrollment export for DepEd review', 'Enrollment data with LRN for staff to check against the school’s submission template.'],
+        'lto-review' => ['Driving enrollment export for LTO review', 'Course enrollment data with LTO Client ID for staff review.'],
         'enrollment' => ['Enrollment list', 'All SHS and driving-course enrollments.'],
         'academic'   => ['Academic performance', 'Quarterly grades and final average per student and subject.'],
         'training'   => ['Driving-training progress', 'Completed sessions, average score and status per trainee.'],
@@ -36,17 +38,27 @@ class ReportController extends Controller
     private function available(): array
     {
         $dept = $this->dept();
+        if (auth()->user()->hasRole('registrar')) {
+            return array_intersect_key(self::REPORTS, array_flip(['enrollment','deped-review','lto-review']));
+        }
 
         return collect(self::REPORTS)->filter(fn ($r, $key) => match ($key) {
-            'academic' => $dept !== 'driving',
-            'training' => $dept !== 'shs',
+            'academic', 'deped-review' => $dept !== 'driving',
+            'training', 'lto-review' => $dept !== 'shs',
             default    => true,
         })->all();
     }
 
     public function index()
     {
-        return view('reports.index', ['reports' => $this->available()]);
+        $missing = [];
+        if (auth()->user()->hasRole('registrar','admin')) {
+            $missing = [
+                'student' => Student::whereHas('enrollments')->where(fn ($q) => $q->whereNull('lrn')->orWhere('lrn',''))->count(),
+                'trainee' => Trainee::whereHas('courseEnrollments')->where(fn ($q) => $q->whereNull('lto_client_id')->orWhere('lto_client_id',''))->count(),
+            ];
+        }
+        return view('reports.index', ['reports' => $this->available(), 'missing' => $missing]);
     }
 
     public function show(Request $request, string $type)
@@ -54,6 +66,8 @@ class ReportController extends Controller
         abort_unless(isset($this->available()[$type]), 404);
 
         $report = match ($type) {
+            'deped-review' => $this->depedReview(),
+            'lto-review' => $this->ltoReview(),
             'enrollment'  => $this->enrollment(),
             'academic'    => $this->academic($request),
             'training'    => $this->training($request),
@@ -65,9 +79,10 @@ class ReportController extends Controller
             return response()->streamDownload(function () use ($report) {
                 $out = fopen('php://output', 'w');
                 fwrite($out, "\xEF\xBB\xBF");                       // UTF-8 BOM so Excel shows ₱ and accents
-                fputcsv($out, $report['headers']);
+                fputcsv($out, $report['headers'], ',', '"', '');
                 foreach ($report['rows'] as $row) {
-                    fputcsv($out, $row);
+                    $cells = array_map(fn ($value) => is_string($value) && preg_match('/^(?:\s*[=+@-]|[\t\r\n])/', $value) ? "'".$value : $value, $row);
+                    fputcsv($out, $cells, ',', '"', '');
                 }
                 fclose($out);
             }, $type.'-report-'.date('Ymd').'.csv', ['Content-Type' => 'text/csv']);
@@ -94,16 +109,38 @@ class ReportController extends Controller
 
         if ($dept !== 'driving') {
             foreach (Enrollment::with('student', 'section')->get()->sortBy(fn ($e) => $e->student->last_name) as $e) {
-                $rows[] = ['Senior High School', $e->student->full_name, $e->section->label, "SY {$e->school_year} - {$e->semester} Sem", ucfirst($e->status)];
+                $rows[] = ['Senior High School', $e->student->full_name, $e->section->label, "SY {$e->school_year} - {$e->semester} Sem", ucfirst($e->status), $e->student->lrn, ''];
             }
         }
         if ($dept !== 'shs') {
             foreach (CourseEnrollment::with('trainee', 'course')->get()->sortBy(fn ($e) => $e->trainee->last_name) as $e) {
-                $rows[] = ['Driving School', $e->trainee->full_name, $e->course->code.' - '.$e->course->name, $e->enrolled_at->format('M d, Y'), ucfirst($e->status)];
+                $rows[] = ['Driving School', $e->trainee->full_name, $e->course->code.' - '.$e->course->name, $e->enrolled_at->format('M d, Y'), ucfirst($e->status), '', $e->trainee->lto_client_id];
             }
         }
 
-        return ['headers' => ['Department', 'Name', 'Program / section', 'Period / date', 'Status'], 'rows' => $rows];
+        return ['headers' => ['Department', 'Name', 'Program / section', 'Period / date', 'Status', 'LRN', 'LTO Client ID'], 'rows' => $rows];
+    }
+
+    private function depedReview(): array
+    {
+        return [
+            'headers' => ['LRN', 'Last name', 'First name', 'Middle name', 'School year', 'Semester', 'Grade level', 'Strand', 'Section', 'Enrollment status'],
+            'rows' => Enrollment::with('student', 'section')->orderBy('id')->get()->map(fn ($e) => [
+                $e->student->lrn, $e->student->last_name, $e->student->first_name, $e->student->middle_name,
+                $e->school_year, $e->semester, $e->section->grade_level, $e->section->strand, $e->section->name, $e->status,
+            ])->all(),
+        ];
+    }
+
+    private function ltoReview(): array
+    {
+        return [
+            'headers' => ['LTO Client ID', 'Last name', 'First name', 'Middle name', 'Course code', 'Program type', 'Enrollment date', 'Completed sessions', 'Required sessions', 'Enrollment status'],
+            'rows' => CourseEnrollment::with('trainee', 'course')->withCount('completedSessions')->orderBy('id')->get()->map(fn ($e) => [
+                $e->trainee->lto_client_id, $e->trainee->last_name, $e->trainee->first_name, $e->trainee->middle_name, $e->course->code,
+                $e->program_type, $e->enrolled_at->toDateString(), $e->completed_sessions_count, $e->course->required_sessions, $e->status,
+            ])->all(),
+        ];
     }
 
     private function academic(Request $request): array
@@ -191,7 +228,7 @@ class ReportController extends Controller
         $to   = $request->query('to', now()->toDateString());
         $dept = $this->dept();
 
-        $payments = Payment::with('payable', 'receiver')->whereBetween('paid_at', [$from, $to])
+        $payments = Payment::posted()->with('payable', 'receiver')->whereBetween('paid_at', [$from, $to])
             ->when($dept === 'shs', fn ($q) => $q->where('payable_type', 'student'))
             ->when($dept === 'driving', fn ($q) => $q->where('payable_type', 'trainee'))
             ->orderBy('paid_at')->get();

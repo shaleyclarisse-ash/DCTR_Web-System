@@ -3,7 +3,7 @@
 @section('content')
 @php $charged = $charges->sum('amount'); $paid = $payments->sum('amount'); $balance = round($charged - $paid, 2); @endphp
 <div class="page-head">
-    <div><h1>{{ $owner->full_name }}</h1><div class="sub">{{ ucfirst($type) }} account</div></div>
+    <div><h1>{{ $owner->full_name }}</h1><div class="sub">{{ $type === 'student' ? 'Senior High School · LRN' : 'Driving School · LTO Client ID' }} · {{ ($type === 'student' ? $owner->lrn : $owner->lto_client_id) ?: 'Unrecorded' }}</div></div>
     <a href="{{ route('payments.index', ['type' => $type]) }}" class="btn btn-outline-secondary">Back</a>
 </div>
 
@@ -60,7 +60,7 @@
                 <div class="col-12 fw-semibold small">Record payment</div>
                 <div class="col-md-4"><input name="or_number" class="form-control" placeholder="OR number" required value="{{ old('or_number', $nextOr) }}"></div>
                 <div class="col-md-4"><input name="amount" type="number" step="0.01" min="0.01" max="{{ $balance }}" class="form-control" required value="{{ old('amount', $balance) }}"></div>
-                <div class="col-md-4"><input name="paid_at" type="date" class="form-control" required value="{{ old('paid_at', now()->toDateString()) }}"></div>
+                <div class="col-md-4"><input name="paid_at" type="date" class="form-control" required value="{{ old('paid_at', \App\Models\Payment::businessDate()) }}"></div>
                 <div class="col-md-4">
                     <select name="method" class="form-select">
                         @foreach (['cash' => 'Cash', 'gcash' => 'GCash', 'bank' => 'Bank transfer', 'other' => 'Other'] as $k => $v)

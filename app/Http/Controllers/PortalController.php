@@ -15,6 +15,12 @@ use Illuminate\Validation\ValidationException;
 /** Self-service pages for students, trainees, teachers and instructors. */
 class PortalController extends Controller
 {
+    public function scheduleNotices(Request $request)
+    {
+        $notices = DB::table('schedule_notices')->where('user_id', $request->user()->id)->latest('id')->paginate(20);
+        return view('portal.schedule-notices', compact('notices'));
+    }
+
     private function sortByDay($schedules)
     {
         return $schedules->sortBy(fn ($s) => [array_search($s->day, Options::DAYS), $s->start_time])->values();

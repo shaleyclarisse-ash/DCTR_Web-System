@@ -5,7 +5,8 @@
         <tbody>
         @forelse ($owner->documents as $doc)
             <tr>
-                <td><i class="bi bi-file-earmark"></i> <a href="{{ route('documents.download', $doc->id) }}">{{ $doc->title }}</a>
+                <td><i class="bi bi-file-earmark"></i> @if ($doc->path)<a href="{{ route('documents.download', $doc->id) }}">{{ $doc->title }}</a>@else {{ $doc->title }} @endif
+                    <div>{{ $doc->review_status === 'replacement' ? 'Needs replacement' : ucfirst($doc->review_status) }} {{ $doc->review_note }}</div>
                     <div class="small text-secondary">{{ $doc->original_name }} &middot; {{ $doc->created_at->format('M d, Y') }}</div></td>
                 <td class="text-end">
                     <form method="POST" action="{{ route('documents.destroy', $doc->id) }}" onsubmit="return confirm('Delete this document?')">
@@ -20,7 +21,11 @@
     </table></div>
     <form method="POST" enctype="multipart/form-data" action="{{ route('documents.store', [$type, $owner->id]) }}" class="panel-pad border-top row g-2">
         @csrf
-        <div class="col-md-4"><input name="title" class="form-control" placeholder="Document title (e.g. Birth certificate)" required></div>
+        <div class="col-md-4"><label>Requirement<select name="requirement_id" class="form-select"><option value="">New document</option>
+            @foreach ($owner->documents->whereIn('review_status',['missing','replacement']) as $requirement)
+                <option value="{{ $requirement->id }}">{{ $requirement->title }}</option>
+            @endforeach
+        </select></label><input name="title" class="form-control" aria-label="New document title" placeholder="Title for a new document"></div>
         <div class="col-md-5"><input type="file" name="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" required></div>
         <div class="col-md-3"><button class="btn btn-ink w-100"><i class="bi bi-upload"></i> Upload</button></div>
         @if ($errors->has('file') || $errors->has('title'))

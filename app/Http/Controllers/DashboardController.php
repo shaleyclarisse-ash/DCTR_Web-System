@@ -28,7 +28,8 @@ class DashboardController extends Controller
             'trainee' => redirect()->route('portal.trainee'),
             'teacher' => redirect()->route('portal.teacher'),
             'instructor' => redirect()->route('portal.instructor'),
-            'registrar' => redirect()->route('attendance.index'),
+            'registrar' => redirect()->route('registrar.index'),
+            'cashier' => redirect()->route('payments.index'),
             default => $this->staff($user),
         };
     }
@@ -91,13 +92,13 @@ class DashboardController extends Controller
 
         // ---------------- Finance (limited to the department) ----------------
         $charged = (float) Charge::whereIn('payable_type', $types)->sum('amount');
-        $collected = (float) Payment::whereIn('payable_type', $types)->sum('amount');
+        $collected = (float) Payment::posted()->whereIn('payable_type', $types)->sum('amount');
         $d['charged'] = $charged;
         $d['collected'] = $collected;
         $d['outstanding'] = $charged - $collected;
 
         $months = collect(range(5, 0))->map(fn ($i) => now()->subMonths($i)->startOfMonth());
-        $byMonth = Payment::whereIn('payable_type', $types)->where('paid_at', '>=', $months->first())
+        $byMonth = Payment::posted()->whereIn('payable_type', $types)->where('paid_at', '>=', $months->first())
             ->get(['amount', 'paid_at'])->groupBy(fn ($p) => $p->paid_at->format('Y-m'));
         $d['monthLabels'] = $months->map(fn ($m) => $m->format('M Y'))->all();
         $d['monthValues'] = $months->map(fn ($m) => (float) ($byMonth[$m->format('Y-m')] ?? collect())->sum('amount'))->all();

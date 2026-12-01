@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Log in | DCTR SMS</title>
+    <title>Log in | DCTR</title>
     <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -31,7 +31,6 @@
             <div class="login-form-heading">
                 <div class="login-form-icon" aria-hidden="true"><i class="bi bi-person-lock"></i></div>
                 <h2 class="h3 fw-bold mb-2">Welcome back</h2>
-                <p>Sign in to continue to your account.</p>
             </div>
             <div class="mb-3">
                 <label class="form-label" for="email">Email</label>
@@ -40,8 +39,14 @@
             </div>
             <div class="mb-3">
                 <label class="form-label" for="password">Password</label>
-                <input id="password" type="password" name="password" class="form-control @error('password') is-invalid @enderror" autocomplete="current-password" required>
-                @error('password')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                <div class="login-password-field">
+                    <input id="password" type="password" name="password" class="form-control @error('password') is-invalid @enderror" autocomplete="current-password" @error('password') aria-invalid="true" aria-describedby="password-error" @enderror required>
+                    <button id="password-toggle" type="button" aria-controls="password" aria-label="Show password" hidden>
+                        <i class="bi bi-eye" aria-hidden="true"></i>
+                    </button>
+                </div>
+                @error('password')<div id="password-error" class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                <button type="button" id="recovery-open" class="btn btn-link p-0 mt-2" aria-haspopup="dialog" aria-controls="recovery-dialog">Forgot password?</button>
             </div>
             <div class="form-check mb-4">
                 <input class="form-check-input" type="checkbox" name="remember" id="remember" value="1">
@@ -51,5 +56,24 @@
         </form>
     </section>
 </main>
+<dialog id="recovery-dialog" aria-labelledby="recovery-title">
+    <h2 id="recovery-title" class="h4">Reset your password</h2>
+    <p>Visit the DCTR school office and ask for the portal administrator. Give the email registered to your account so they can verify your identity and reset your password.</p>
+    <p>After signing in, choose <strong>Change password</strong> from your account menu.</p>
+    <form method="dialog"><button class="btn btn-ink" autofocus>Close</button></form>
+</dialog>
+<script>
+    const recoveryDialog = document.getElementById('recovery-dialog');
+    document.getElementById('recovery-open').addEventListener('click', () => recoveryDialog.showModal());
+    const passwordField = document.getElementById('password');
+    const passwordToggle = document.getElementById('password-toggle');
+    passwordToggle.hidden = false;
+    passwordToggle.addEventListener('click', () => {
+        const show = passwordField.type === 'password';
+        passwordField.type = show ? 'text' : 'password';
+        passwordToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        passwordToggle.querySelector('i').className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+    });
+</script>
 </body>
 </html>

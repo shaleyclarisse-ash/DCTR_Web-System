@@ -42,6 +42,14 @@
             </div>
         @endforeach
         <div class="col-sm-6 col-xl-3">
+            <label class="form-label" for="verification">Verification</label>
+            <select class="form-select" id="verification" name="verification">
+                <option value="">All records</option>
+                <option value="pending" @selected(($filters['verification'] ?? '') === 'pending')>Awaiting verification</option>
+                <option value="verified" @selected(($filters['verification'] ?? '') === 'verified')>Verified</option>
+            </select>
+        </div>
+        <div class="col-sm-6 col-xl-3">
             <label class="form-label" for="overview-status">Attendance status</label>
             <select id="overview-status" name="status" class="form-select">
                 <option value="">All</option>
@@ -54,7 +62,7 @@
     <div class="d-flex flex-wrap gap-2 mt-3">
         <button class="btn btn-ink" type="submit">Apply filters</button>
         <a class="btn btn-outline-secondary" href="{{ route('attendance.index', ['department' => $department]) }}">Clear filters</a>
-        @if (auth()->user()->hasRole('admin'))
+        @if (auth()->user()->hasRole('admin','registrar'))
             <button class="btn btn-outline-primary" type="submit" name="export" value="csv"><i class="bi bi-download me-1" aria-hidden="true"></i> Export CSV</button>
             <button class="btn btn-outline-secondary no-print" type="button" onclick="window.print()"><i class="bi bi-printer me-1" aria-hidden="true"></i> Print page</button>
         @endif

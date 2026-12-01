@@ -345,11 +345,20 @@ textarea.form-control { min-height: 7rem; }
 }
 .login-form .box { width: 100%; max-width: 410px; padding: clamp(1.4rem, 4vw, 2.5rem); background: rgba(255,255,255,.92); border: 1px solid #fff; border-radius: 24px; box-shadow: 0 20px 55px rgba(20,38,59,.2); backdrop-filter: blur(8px); }
 .login-form-heading { margin-bottom: 1.6rem; }
+#recovery-dialog { position: fixed; inset: 0; margin: auto; width: min(26rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; padding: 1.5rem; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); }
+#recovery-dialog::backdrop { background: rgb(20 38 59 / 45%); }
 .login-form-icon { display: grid; place-items: center; width: 46px; height: 46px; margin-bottom: 1rem; color: #20569c; background: #e2edff; border-radius: 14px; font-size: 1.25rem; }
 .login-form-heading h2 { color: var(--ink); letter-spacing: -.035em; }
 .login-form-heading p { margin: 0; color: var(--muted); }
 .login-form .form-label { color: var(--ink); }
 .login-form .form-control { min-height: 47px; }
+.login-password-field { position: relative; }
+.login-password-field .form-control { padding-right: 3.25rem; }
+.login-password-field .form-control.is-invalid { background-image: none; }
+.login-password-field input::-ms-reveal { display: none; }
+#password-toggle { position: absolute; inset: 2px 2px 2px auto; width: 44px; border: 0; border-radius: .375rem; color: #47576a; background: transparent; }
+#password-toggle:hover { color: var(--ink); }
+#password-toggle:focus-visible { outline: 2px solid #20569c; outline-offset: -3px; }
 .login-form .form-check-label { color: #47576a; }
 .login-submit { min-height: 48px; font-weight: 750; }
 @media (max-width: 899.98px) {

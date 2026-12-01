@@ -3,7 +3,7 @@
 <div class="panel mt-3">
     <div class="panel-head">
         <h2>Account</h2>
-        @if (auth()->user()->hasRole('admin', 'shs_staff', 'driving_staff'))
+        @if (auth()->user()->hasRole('admin', 'cashier'))
             <a class="btn btn-sm btn-accent" href="{{ route('payments.account', [$type, $owner->id]) }}">Open account / record payment</a>
         @endif
     </div>

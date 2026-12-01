@@ -103,12 +103,14 @@ class CourseEnrollmentController extends CrudController
             ['name' => 'preferred_transmission', 'label' => 'Preferred vehicle transmission', 'type' => 'select', 'rules' => 'nullable|string|max:20',
                 'options' => Options::make(['Manual', 'Automatic', 'Mix'])],
 
-            ['name' => 'payment_section', 'label' => 'Initial payment (balance is calculated from course fee and payments)', 'type' => 'section'],
+            ...(! $record && auth()->user()->hasRole('admin') ? [
+                ['name' => 'payment_section', 'label' => 'Initial payment (balance is calculated from course fee and payments)', 'type' => 'section'],
             ['name' => 'or_number', 'label' => 'OR number', 'rules' => 'nullable|string|max:30', 'virtual' => true],
             ['name' => 'amount_paid', 'label' => 'Total amount paid', 'type' => 'number', 'step' => '0.01', 'rules' => 'nullable|numeric|min:0', 'virtual' => true, 'default' => 0],
             ['name' => 'payment_method', 'label' => 'Payment method', 'type' => 'select', 'rules' => 'nullable|string|max:20', 'virtual' => true,
                 'options' => ['cash' => 'Cash', 'gcash' => 'GCash', 'bank' => 'Bank', 'other' => 'Other'], 'default' => 'cash'],
-            ['name' => 'paid_at', 'label' => 'Payment date', 'type' => 'date', 'rules' => 'nullable|date', 'virtual' => true, 'default' => now()->toDateString()],
+            ['name' => 'paid_at', 'label' => 'Payment date', 'type' => 'date', 'rules' => 'nullable|date', 'virtual' => true, 'default' => Payment::businessDate()],
+            ] : []),
 
             ['name' => 'schedule_section', 'label' => 'Requested training schedule', 'type' => 'section'],
             ['name' => 'preferred_day', 'label' => 'Preferred day', 'type' => 'select', 'rules' => 'nullable|string|max:15',
@@ -245,7 +247,8 @@ class CourseEnrollmentController extends CrudController
                 'or_number' => $data['or_number'],
                 'amount' => $data['amount_paid'],
                 'method' => $data['payment_method'] ?? 'cash',
-                'paid_at' => $data['paid_at'] ?? now()->toDateString(),
+                'paid_at' => $data['paid_at'] ?? Payment::businessDate(),
+                'balance_after' => round($record->trainee->balance - $data['amount_paid'], 2),
                 'received_by' => auth()->id(),
                 'remarks' => 'Initial registration payment - '.($data['program_type'] ?? $record->course->code),
             ]);

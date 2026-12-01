@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Payment;
+use App\Models\Student;
+use App\Models\Trainee;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class CashierController extends Controller
+{
+    public function collections(Request $request)
+    {
+        $date = Payment::businessDate();
+        $cashier = $request->user()->id;
+
+        return view('payments.collections', [
+            'date' => $date,
+            'summary' => Payment::collectionsFor($cashier, $date),
+            'receipts' => Payment::with('payable')->where('received_by', $cashier)
+                ->whereDate('paid_at', $date)->latest('id')->paginate(20),
+        ]);
+    }
+
+    public function reversals(Request $request)
+    {
+        $status = $request->validate(['status' => 'sometimes|in:pending,approved'])['status'] ?? 'pending';
+        $requests = Payment::with('payable', 'requester', 'approver')->whereNotNull('requested_at');
+        if ($status === 'approved') {
+            $requests->whereNotNull('reversed_at')->latest('reversed_at');
+        } else {
+            $requests->posted()->oldest('requested_at');
+        }
+
+        return view('payments.reversals', ['status' => $status, 'requests' => $requests->orderBy('id')->paginate(20)->withQueryString()]);
+    }
+
+    public function receipts(Request $request)
+    {
+        $filters = $request->validate(['q' => 'nullable|string|max:150', 'date' => 'nullable|date_format:Y-m-d', 'pending' => 'nullable|boolean']);
+        $receipts = Payment::with('payable', 'receiver')
+            ->when($filters['date'] ?? null, fn ($query, $date) => $query->whereDate('paid_at', $date))
+            ->when($request->boolean('pending'), fn ($query) => $query->whereNotNull('requested_at')->posted());
+        foreach (preg_split('/[\s,]+/', trim($filters['q'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $term) {
+            $receipts->where(fn ($query) => $query->where('or_number', 'like', "%{$term}%")
+                ->orWhereHasMorph('payable', [Student::class, Trainee::class], fn ($payer) => $payer
+                    ->where('first_name', 'like', "%{$term}%")->orWhere('middle_name', 'like', "%{$term}%")->orWhere('last_name', 'like', "%{$term}%")));
+        }
+
+        return view('payments.receipts', ['receipts' => $receipts->latest('paid_at')->latest('id')->paginate(20)->withQueryString()]);
+    }
+
+    public function requestReversal(Request $request, Payment $payment)
+    {
+        $data = $request->validate(['reason' => 'required|string|max:500']);
+        $changed = Payment::whereKey($payment->id)->whereNull('requested_at')->update([
+            'requested_by' => $request->user()->id, 'requested_at' => now(), 'reversal_reason' => $data['reason'],
+        ]);
+
+        return back()->with($changed ? 'success' : 'error', $changed ? 'Reversal submitted for approval.' : 'A request already exists for this receipt.');
+    }
+
+    public function approve(Request $request, Payment $payment)
+    {
+        $changed = Payment::whereKey($payment->id)->whereNotNull('requested_at')->whereNull('reversed_at')
+            ->update(['approved_by' => $request->user()->id, 'reversed_at' => now()]);
+
+        return back()->with($changed ? 'success' : 'error', $changed ? 'Payment reversed. The balance and collections have been updated.' : 'No pending request for this receipt.');
+    }
+
+    public function reconciliation(Request $request)
+    {
+        $data = $request->validate(['date' => 'nullable|date_format:Y-m-d|before_or_equal:'.Payment::businessDate()]);
+        $date = $data['date'] ?? Payment::businessDate();
+        $cashierId = $request->user()->id;
+        $saved = DB::table('cash_reconciliations')->where('cashier_id', $cashierId)->where('business_date', $date)->first();
+        $current = Payment::collectionsFor($cashierId, $date);
+        $summary = $saved ? json_decode($saved->collections, true, flags: JSON_THROW_ON_ERROR) : $current;
+
+        return view('payments.reconciliation', compact('date', 'saved', 'current', 'summary'));
+    }
+
+    public function reconcile(Request $request)
+    {
+        $data = $request->validate([
+            'date' => 'required|date_format:Y-m-d|before_or_equal:'.Payment::businessDate(),
+            'counted_cash' => 'required|numeric|decimal:0,2|min:0|max:9999999999.99',
+            'note' => 'nullable|string|max:500',
+        ]);
+        $cashierId = $request->user()->id;
+        $summary = Payment::collectionsFor($cashierId, $data['date']);
+        $saved = DB::table('cash_reconciliations')->insertOrIgnore([
+            'business_date' => $data['date'], 'cashier_id' => $cashierId,
+            'counted_cash' => $data['counted_cash'], 'note' => $data['note'] ?? null,
+            'collections' => json_encode($summary, JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return redirect()->route('payments.reconciliation', ['date' => $data['date']])
+            ->with($saved ? 'success' : 'error', $saved ? 'Daily reconciliation saved.' : 'This day already has a saved reconciliation.');
+    }
+}

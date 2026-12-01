@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Dashboard') | DCTR SMS</title>
+    <title>@yield('title', 'Dashboard') | DCTR</title>
     <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -17,6 +17,7 @@
     $portalRoles = ['student', 'trainee', 'teacher', 'instructor'];
     $routeName = request()->route()?->getName() ?? '';
     $workspace = match (true) {
+        str_starts_with($routeName, 'registrar.') || ($role === 'registrar' && in_array($routeName, ['attendance.index','reports.index','reports.show'])) => ['Registrar', 'department-shared'],
         str_starts_with($routeName, 'students.')
             || str_starts_with($routeName, 'enrollments.')
             || str_starts_with($routeName, 'sections.')
@@ -58,6 +59,7 @@
             ['Payment History', 'bi-receipt', 'portal.trainee.payments', 'portal.trainee.payments', ['trainee'], true],
             ['My classes', 'bi-calendar3', 'portal.teacher', 'portal.teacher', ['teacher']],
             ['My sessions', 'bi-car-front', 'portal.instructor', 'portal.instructor', ['instructor']],
+            ['Schedule changes', 'bi-bell', 'portal.notices', 'portal.notices', ['student', 'teacher', 'trainee', 'instructor']],
         ],
         'Senior High School' => [
             ['Students', 'bi-people', 'students.index', 'students.*', ['shs_staff']],
@@ -66,7 +68,7 @@
             ['Subjects', 'bi-book', 'subjects.index', 'subjects.*', ['shs_staff']],
             ['Class schedules', 'bi-calendar-week', 'class-schedules.index', 'class-schedules.*', ['shs_staff']],
             ['Grades', 'bi-award', 'grades.index', 'grades.*', ['shs_staff', 'teacher']],
-            ['Attendance', 'bi-clipboard-check', 'attendance.index', 'attendance.*', ['registrar', 'shs_staff', 'driving_staff', 'teacher']],
+            ['Attendance', 'bi-clipboard-check', 'attendance.index', 'attendance.*', ['shs_staff', 'driving_staff', 'teacher']],
         ],
         'Driving School' => [
             ['Trainees', 'bi-person-vcard', 'trainees.index', 'trainees.*', ['driving_staff']],
@@ -76,8 +78,26 @@
             ['Instructors', 'bi-person-workspace', 'instructors.index', 'instructors.*', ['driving_staff']],
             ['Vehicles', 'bi-truck-front', 'vehicles.index', 'vehicles.*', ['driving_staff']],
         ],
+        'Registrar' => [
+            ['Registrar dashboard', 'bi-clipboard-check', 'registrar.index', 'registrar.index', ['registrar']],
+            ['Learner records', 'bi-person-lines-fill', 'registrar.learners', ['registrar.learners','registrar.learner'], ['registrar']],
+            ['Enrollment review', 'bi-journal-check', 'registrar.enrollments', 'registrar.enrollments', ['registrar']],
+            ['Document requirements', 'bi-folder-check', 'registrar.documents', 'registrar.documents', ['registrar']],
+            ...($role === 'registrar' ? [
+                ['Attendance', 'bi-clipboard-check', 'attendance.index', 'attendance.*', ['registrar']],
+                ['Reports', 'bi-bar-chart', 'reports.index', 'reports.*', ['registrar']],
+            ] : []),
+            ['Record corrections', 'bi-pencil-square', 'registrar.corrections', 'registrar.corrections', ['registrar']],
+        ],
+        'Cashiering' => [
+            ['Payments and balances', 'bi-cash-coin', 'payments.index', ['payments.index', 'payments.account'], ['cashier']],
+            ["Today's collections", 'bi-wallet2', 'payments.collections', 'payments.collections', ['cashier']],
+            ['Receipt lookup', 'bi-receipt', 'payments.lookup', ['payments.lookup', 'payments.receipt'], ['cashier']],
+            ['Daily reconciliation', 'bi-calculator', 'payments.reconciliation', 'payments.reconciliation', ['cashier']],
+            ['Payment reversals', 'bi-arrow-counterclockwise', 'payments.reversals', 'payments.reversals', ['cashier']],
+        ],
         'Administration' => [
-            ['Payments', 'bi-cash-coin', 'payments.index', 'payments.*', ['shs_staff', 'driving_staff']],
+            ['Shared profiles', 'bi-person-lines-fill', 'profiles.index', 'profiles.*', []],
             ['Reports', 'bi-bar-chart-line', 'reports.index', 'reports.*', ['shs_staff', 'driving_staff']],
             ['Announcements', 'bi-megaphone', 'announcements.index', 'announcements.*', ['shs_staff', 'driving_staff']],
             ['Users', 'bi-shield-lock', 'users.index', 'users.*', []],
@@ -93,7 +113,7 @@
     <button class="btn btn-sm btn-outline-primary d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar" aria-controls="sidebar" aria-expanded="false" aria-label="Toggle navigation"><i class="bi bi-list" aria-hidden="true"></i></button>
     <div class="topbar-brand d-lg-none">
         <img class="school-logo-small" src="{{ asset('images/dctr-logo.jpg') }}" alt="DCTR College &amp; Driving School logo">
-        <strong>DCTR SMS</strong>
+        <strong>DCTR</strong>
     </div>
     <span class="workspace-context {{ $workspace[1] }} d-none d-lg-inline-flex">{{ $workspace[0] }}</span>
     <div class="dropdown account-dropdown">
@@ -143,7 +163,8 @@
             @endif
             @foreach ($visible as $item)
                 @php [$label, $icon, $routeName, $pattern, $itemRoles, $subLink] = array_pad($item, 6, null); @endphp
-                <a class="nav-link {{ $subLink ? 'nav-sub-link' : '' }} {{ request()->routeIs($pattern) ? 'active' : '' }}" href="{{ route($routeName) }}" @if (request()->routeIs($pattern)) aria-current="page" @endif>
+                @php $active = request()->routeIs(...(array) $pattern); @endphp
+                <a class="nav-link {{ $subLink ? 'nav-sub-link' : '' }} {{ $active ? 'active' : '' }}" href="{{ route($routeName) }}" @if ($active) aria-current="page" @endif>
                     <i class="bi {{ $icon }}"></i> {{ $label }}
                 </a>
             @endforeach

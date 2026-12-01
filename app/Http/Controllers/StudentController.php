@@ -163,6 +163,7 @@ class StudentController extends CrudController
         $student = Student::with(['enrollments.section', 'documents'])->findOrFail($id);
 
         return view('students.show', [
+            'sharesContacts' => \Illuminate\Support\Facades\DB::table('shared_profiles')->where('student_id', $student->id)->exists(),
             'student'  => $student,
             'charges'  => $student->charges()->latest()->get(),
             'payments' => $student->payments()->latest('paid_at')->get(),

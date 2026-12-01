@@ -11,6 +11,10 @@
     </div>
 </div>
 
+@if ($sharesContacts)<p>This learner has a linked driving profile. Changes to the phone number and contact email apply to both profiles.</p>@endif
+@foreach ($student->enrollments->where('review_status','flagged') as $flag)
+    <p class="alert alert-warning">Enrollment review · {{ $flag->school_year }} {{ $flag->semester }} · {{ $flag->review_note }}</p>
+@endforeach
 <div class="row g-3">
     <div class="col-lg-5">
         <div class="panel panel-pad">

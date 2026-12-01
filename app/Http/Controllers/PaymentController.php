@@ -6,38 +6,23 @@ use App\Models\Charge;
 use App\Models\Payment;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /** Charges, payments and outstanding balances of students and trainees. */
 class PaymentController extends Controller
 {
-    /** Which account type (student / trainee) the logged-in user may handle. */
-    private function allowedType(?string $type): string
-    {
-        $role = auth()->user()->role;
-
-        if ($role === 'shs_staff') {
-            return 'student';
-        }
-        if ($role === 'driving_staff') {
-            return 'trainee';
-        }
-
-        return in_array($type, ['student', 'trainee'], true) ? $type : 'student';
-    }
-
-    private function owner(string $type, int $id)
+    private function owner(string $type, int $id, bool $lock = false)
     {
         abort_unless(in_array($type, ['student', 'trainee'], true), 404);
-        abort_unless($this->allowedType($type) === $type, 403);
 
         $class = Relation::getMorphedModel($type);
 
-        return $class::findOrFail($id);
+        return $class::query()->when($lock, fn ($query) => $query->lockForUpdate())->findOrFail($id);
     }
 
     public function index(Request $request)
     {
-        $type = $this->allowedType($request->query('type'));
+        $type = $request->query('type') === 'trainee' ? 'trainee' : 'student';
         $class = Relation::getMorphedModel($type);
         $query = $class::query();
         $table = $query->getModel()->getTable();
@@ -50,11 +35,12 @@ class PaymentController extends Controller
         foreach (preg_split('/[\s,]+/', $term, -1, PREG_SPLIT_NO_EMPTY) as $namePart) {
             $query->where(fn ($names) => $names->where('first_name', 'like', "%{$namePart}%")
                 ->orWhere('middle_name', 'like', "%{$namePart}%")
-                ->orWhere('last_name', 'like', "%{$namePart}%"));
+                ->orWhere('last_name', 'like', "%{$namePart}%")
+                ->orWhere($type === 'student' ? 'lrn' : 'lto_client_id', 'like', "%{$namePart}%"));
         }
 
         $due = "(select coalesce(sum(amount),0) from charges where charges.payable_type = ? and charges.payable_id = {$table}.id)"
-             ." - (select coalesce(sum(amount),0) from payments where payments.payable_type = ? and payments.payable_id = {$table}.id)";
+             ." - (select coalesce(sum(amount),0) from payments where reversed_at is null and payments.payable_type = ? and payments.payable_id = {$table}.id)";
 
         if ($filter === 'balance') {
             $query->whereRaw("({$due}) > 0", [$type, $type]);
@@ -68,7 +54,7 @@ class PaymentController extends Controller
             'filter' => $filter,
             'accounts' => $query->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate(15)->withQueryString(),
             'charged' => (float) Charge::where('payable_type', $type)->sum('amount'),
-            'collected' => (float) Payment::where('payable_type', $type)->sum('amount'),
+            'collected' => (float) Payment::posted()->where('payable_type', $type)->sum('amount'),
         ]);
     }
 
@@ -102,7 +88,12 @@ class PaymentController extends Controller
 
     public function storePayment(Request $request, string $type, int $id)
     {
-        $owner = $this->owner($type, $id);
+        return DB::transaction(fn () => $this->recordPayment($request, $type, $id));
+    }
+
+    private function recordPayment(Request $request, string $type, int $id)
+    {
+        $owner = $this->owner($type, $id, lock: true);
         $balance = round($owner->balance, 2);
 
         if ($balance <= 0) {
@@ -111,13 +102,13 @@ class PaymentController extends Controller
 
         $data = $request->validate([
             'or_number' => 'required|string|max:30|unique:payments,or_number',
-            'amount' => ['required', 'numeric', 'min:0.01', "max:{$balance}"],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', "max:{$balance}"],
             'method' => 'required|in:cash,gcash,bank,other',
             'paid_at' => 'required|date',
             'remarks' => 'nullable|string|max:255',
         ], ['amount.max' => 'The amount cannot be more than the remaining balance (₱'.number_format($balance, 2).').']);
 
-        $payment = $owner->payments()->create($data + ['received_by' => auth()->id()]);
+        $payment = $owner->payments()->create($data + ['received_by' => auth()->id(), 'balance_after' => round($balance - $data['amount'], 2)]);
 
         return redirect()->route('payments.account', [$type, $id])
             ->with('success', 'Payment recorded. Receipt '.$payment->or_number.' is ready to print.')

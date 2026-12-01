@@ -12,6 +12,7 @@ class User extends Authenticatable
     public const ROLES = [
         'admin'         => 'Administrator',
         'registrar'     => 'Registrar',
+        'cashier'       => 'Cashier',
         'shs_staff'     => 'SHS Staff',
         'teacher'       => 'Teacher',
         'driving_staff' => 'Driving School Staff',

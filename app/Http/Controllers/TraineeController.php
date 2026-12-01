@@ -16,7 +16,7 @@ class TraineeController extends CrudController
     protected function title(): string { return 'Trainees'; }
     protected function route(): string { return 'trainees'; }
     protected function hasShow(): bool { return true; }
-    protected function search(): array { return ['first_name', 'last_name', 'license_no', 'email', 'contact_no']; }
+    protected function search(): array { return ['first_name', 'last_name', 'lto_client_id', 'license_no', 'email', 'contact_no']; }
 
     protected function columns(): array
     {
@@ -102,6 +102,7 @@ class TraineeController extends CrudController
         }
 
         return view('trainees.show', [
+            'sharesContacts' => \Illuminate\Support\Facades\DB::table('shared_profiles')->where('trainee_id', $trainee->id)->exists(),
             'trainee'  => $trainee,
             'charges'  => $trainee->charges()->latest()->get(),
             'payments' => $trainee->payments()->latest('paid_at')->get(),

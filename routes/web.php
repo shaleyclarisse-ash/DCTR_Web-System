@@ -3,6 +3,7 @@
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CashierController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\CourseEnrollmentController;
 use App\Http\Controllers\DashboardController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\InstructorController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\RegistrarController;
 use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SectionController;
 use App\Http\Controllers\StudentController;
@@ -36,6 +38,20 @@ Route::middleware('auth')->group(function () {
     Route::get('/password', [AuthController::class, 'showPassword'])->name('password.edit');
     Route::post('/password', [AuthController::class, 'updatePassword'])->name('password.update');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/registrar', [AttendanceController::class, 'registrar'])->middleware('role:registrar')->name('registrar.index');
+    Route::prefix('registrar')->name('registrar.')->middleware('role:registrar')->group(function () {
+        Route::get('learners', [RegistrarController::class,'learners'])->name('learners');
+        Route::get('learners/{type}/{id}', [RegistrarController::class,'learner'])->name('learner');
+        Route::post('learners/{type}/{id}/requirements', [RegistrarController::class,'requirement'])->name('requirement');
+        Route::post('learners/{type}/{id}/corrections', [RegistrarController::class,'requestCorrection'])->name('request-correction');
+        Route::get('enrollments', [RegistrarController::class,'enrollments'])->name('enrollments');
+        Route::post('enrollments/{type}/{id}', [RegistrarController::class,'reviewEnrollment'])->name('review-enrollment');
+        Route::get('documents', [RegistrarController::class,'documents'])->name('documents');
+        Route::post('documents/{document}', [RegistrarController::class,'reviewDocument'])->name('review-document');
+        Route::get('corrections', [RegistrarController::class,'corrections'])->name('corrections');
+        Route::post('corrections/{id}', [RegistrarController::class,'decide'])->name('decide');
+    });
+    Route::get('/portal/schedule-changes', [PortalController::class, 'scheduleNotices'])->middleware('role:student,teacher,trainee,instructor')->name('portal.notices');
     Route::view('/about/dctr', 'portal.vmv')->name('portal.vmv');
 
     // ---- Portals (role-restricted; the administrator can open all of them)
@@ -91,26 +107,40 @@ Route::middleware('auth')->group(function () {
         Route::resource('training-sessions', TrainingSessionController::class)->except('show');
     });
 
-    // ---- Shared administration (finance, documents, reports, announcements)
-    Route::middleware('role:shs_staff,driving_staff')->group(function () {
+    // ---- Cashiering (administrators also pass the role middleware)
+    Route::middleware('role:cashier')->group(function () {
         Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
+        Route::get('/payments/collections', [CashierController::class, 'collections'])->name('payments.collections');
+        Route::get('/payments/reversals', [CashierController::class, 'reversals'])->name('payments.reversals');
+        Route::get('/payments/receipts', [CashierController::class, 'receipts'])->name('payments.lookup');
+        Route::get('/payments/reconciliation', [CashierController::class, 'reconciliation'])->name('payments.reconciliation');
+        Route::post('/payments/reconciliation', [CashierController::class, 'reconcile'])->name('payments.reconcile');
+        Route::post('/payments/receipt/{payment}/reversal', [CashierController::class, 'requestReversal'])->name('payments.reverse');
+        Route::post('/payments/receipt/{payment}/approve', [CashierController::class, 'approve'])->middleware('role:admin')->name('payments.approve');
         Route::get('/payments/receipt/{payment}', [PaymentController::class, 'receipt'])->name('payments.receipt');
         Route::get('/payments/{type}/{id}', [PaymentController::class, 'account'])->name('payments.account');
         Route::post('/payments/{type}/{id}/charges', [PaymentController::class, 'storeCharge'])->name('payments.charge');
         Route::post('/payments/{type}/{id}/payments', [PaymentController::class, 'storePayment'])->name('payments.pay');
 
+    });
+
+    Route::middleware('role:shs_staff,driving_staff')->group(function () {
         Route::post('/documents/{type}/{id}', [DocumentController::class, 'store'])->name('documents.store');
-        Route::get('/documents/{document}/download', [DocumentController::class, 'download'])->name('documents.download');
         Route::delete('/documents/{document}', [DocumentController::class, 'destroy'])->name('documents.destroy');
 
-        Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
-        Route::get('/reports/{type}', [ReportController::class, 'show'])->name('reports.show');
 
         Route::resource('announcements', AnnouncementController::class)->except('show');
     });
 
     // ---- Administrator only
+    Route::middleware('role:registrar,shs_staff,driving_staff')->group(function () {
+        Route::get('/documents/{document}/download', [DocumentController::class, 'download'])->name('documents.download');
+        Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+        Route::get('/reports/{type}', [ReportController::class, 'show'])->name('reports.show');
+    });
     Route::middleware('role:admin')->group(function () {
+        Route::get('/shared-profiles', [\App\Http\Controllers\SharedProfileController::class, 'index'])->name('profiles.index');
+        Route::post('/shared-profiles', [\App\Http\Controllers\SharedProfileController::class, 'store'])->name('profiles.link');
         Route::resource('users', UserController::class)->except('show');
     });
 });

@@ -24,5 +24,7 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         Paginator::useBootstrapFive();
+        \App\Models\ClassSchedule::observe(\App\Observers\ScheduleNoticeObserver::class);
+        \App\Models\TrainingSession::observe(\App\Observers\ScheduleNoticeObserver::class);
     }
 }

@@ -24,7 +24,8 @@ class DocumentController extends Controller
         $this->authorizeType($type);
 
         $request->validate([
-            'title' => 'required|string|max:150',
+            'title' => 'required_without:requirement_id|nullable|string|max:150',
+            'requirement_id' => 'nullable|integer',
             'file'  => 'required|file|mimes:pdf,jpg,jpeg,png,doc,docx|max:5120',
         ]);
 
@@ -32,12 +33,32 @@ class DocumentController extends Controller
         $owner = $class::findOrFail($id);
         $file  = $request->file('file');
 
-        $owner->documents()->create([
-            'title'         => $request->title,
-            'path'          => $file->store('documents'),      // private disk (storage/app)
+        $requirement = $request->filled('requirement_id')
+            ? $owner->documents()->whereIn('review_status',['missing','replacement'])->findOrFail($request->input('requirement_id'))
+            : null;
+        $path = $file->store('documents');
+        abort_unless($path, 500, 'Unable to store the file.');
+        $attributes = [
+            'path'          => $path,
             'original_name' => $file->getClientOriginalName(),
             'uploaded_by'   => auth()->id(),
-        ]);
+        ];
+        try {
+            if ($requirement) {
+                $updated = $owner->documents()->whereKey($requirement->id)->whereIn('review_status',['missing','replacement'])
+                    ->update($attributes + ['review_status'=>'submitted','reviewed_by'=>null,'reviewed_at'=>null,'review_note'=>null]);
+                if (! $updated) {
+                    Storage::delete($path);
+                    return back()->with('error','This requirement already has a new submission.');
+                }
+                if ($requirement->path) Storage::delete($requirement->path);
+            } else {
+                $owner->documents()->create($attributes + ['title'=>$request->title]);
+            }
+        } catch (\Illuminate\Database\QueryException $error) {
+            Storage::delete($path);
+            throw $error;
+        }
 
         return back()->with('success', 'Document uploaded.');
     }
@@ -46,6 +67,7 @@ class DocumentController extends Controller
     {
         $this->authorizeType($document->documentable_type);
 
+        abort_unless($document->path, 404);
         return Storage::download($document->path, $document->original_name);
     }
 
@@ -53,7 +75,7 @@ class DocumentController extends Controller
     {
         $this->authorizeType($document->documentable_type);
 
-        Storage::delete($document->path);
+        if ($document->path) Storage::delete($document->path);
         $document->delete();
 
         return back()->with('success', 'Document deleted.');

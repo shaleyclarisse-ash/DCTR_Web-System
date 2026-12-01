@@ -204,6 +204,19 @@ class AttendanceController extends Controller
         return view('attendance.student', compact('rows'));
     }
 
+    public function registrar()
+    {
+        $work = [
+            'enrollments' => \App\Models\Enrollment::where('review_status','pending')->count() + \App\Models\CourseEnrollment::where('review_status','pending')->count(),
+            'documents' => \App\Models\Document::where('review_status','submitted')->count(),
+            'corrections' => \App\Models\RecordCorrection::where('status','pending')->count(),
+        ];
+        return view('registrar.index', ['work' => $work, 'pending' => [
+            'shs' => StudentAttendance::whereNull('attendance_verified_at')->count(),
+            'driving' => TrainingSession::whereNotNull('attendance')->whereNull('attendance_verified_at')->count(),
+        ]]);
+    }
+
     public function verify(Request $request, string $department, int $id)
     {
         abort_unless($request->user()->hasRole('registrar'), 403);
@@ -234,6 +247,7 @@ class AttendanceController extends Controller
             'teacher' => 'nullable|integer',
             'status' => 'nullable|in:'.implode(',', self::STATUSES),
             'q' => 'nullable|string|max:100',
+            'verification' => 'nullable|in:pending,verified',
             'export' => 'nullable|in:csv',
         ]);
         $department = $filters['department'] ?? array_key_first($departments);
@@ -252,7 +266,7 @@ class AttendanceController extends Controller
                 $row->schedule->time_range, ucfirst($row->status), $row->attendance_verified_at ? 'Verified' : 'Unverified'];
 
         if (isset($filters['export'])) {
-            abort_unless($user->hasRole('admin'), 403);
+            abort_unless($user->hasRole('admin','registrar'), 403);
 
             return response()->streamDownload(function () use ($query, $headers, $columns) {
                 $output = fopen('php://output', 'w');
@@ -286,6 +300,11 @@ class AttendanceController extends Controller
 
         $query->when(isset($filters['date']), fn ($records) => $records->whereDate($dateColumn, $filters['date']))
             ->when(isset($filters['status']), fn ($records) => $records->where($statusColumn, $filters['status']));
+        if (isset($filters['verification'])) {
+            $filters['verification'] === 'pending'
+                ? $query->whereNull('attendance_verified_at')
+                : $query->whereNotNull('attendance_verified_at');
+        }
         if ($driving) {
             $query->when(isset($filters['teacher']), fn ($sessions) => $sessions->where('instructor_id', $filters['teacher']));
         } else {

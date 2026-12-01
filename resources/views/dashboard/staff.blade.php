@@ -27,7 +27,9 @@
             <a class="dashboard-action action-driving" href="{{ route('trainees.index') }}"><span class="action-icon"><i class="bi bi-person-vcard" aria-hidden="true"></i></span><span><strong>Trainees</strong><small>Profiles and course progress</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
             <a class="dashboard-action action-driving" href="{{ route('training-sessions.index') }}"><span class="action-icon"><i class="bi bi-signpost-split" aria-hidden="true"></i></span><span><strong>Training sessions</strong><small>Schedule and record lessons</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
         @endif
-        <a class="dashboard-action action-shared" href="{{ route('payments.index') }}"><span class="action-icon"><i class="bi bi-cash-coin" aria-hidden="true"></i></span><span><strong>Payments</strong><small>Balances and collections</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
+        @if (auth()->user()->hasRole('admin', 'cashier'))
+            <a class="dashboard-action action-shared" href="{{ route('payments.index') }}"><span class="action-icon"><i class="bi bi-cash-coin" aria-hidden="true"></i></span><span><strong>Payments</strong><small>Balances and collections</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
+        @endif
         <a class="dashboard-action action-shared" href="{{ route('reports.index') }}"><span class="action-icon"><i class="bi bi-bar-chart-line" aria-hidden="true"></i></span><span><strong>Reports</strong><small>Review and export records</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
     </nav>
 </section>
@@ -145,6 +147,7 @@
     @endif
 
     {{-- ---------- Finance ---------- --}}
+    @if (auth()->user()->hasRole('admin', 'cashier'))
     <div class="col-xl-6">
         <div class="panel">
             <div class="panel-head"><h2>Largest outstanding balances</h2><a href="{{ route('payments.index', ['filter' => 'balance']) }}" class="small">View all</a></div>
@@ -164,6 +167,7 @@
         </div>
     </div>
 
+    @endif
     {{-- ---------- Announcements ---------- --}}
     <div class="col-xl-6">
         <div class="panel panel-pad">
