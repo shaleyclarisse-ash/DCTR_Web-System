@@ -173,6 +173,25 @@
     </nav>
 
 </aside>
+<script>
+(() => {
+    const sidebar = document.getElementById('sidebar');
+    const nav = sidebar.querySelector('nav');
+    const desktop = window.matchMedia('(min-width: 992px)');
+    const key = () => 'dctr.sidebar.{{ $me->id }}.' + (desktop.matches ? 'desktop' : 'mobile');
+    const scroller = () => desktop.matches ? nav : sidebar;
+    function restore() {
+        try { scroller().scrollTop = Number(sessionStorage.getItem(key())) || 0; } catch {}
+    }
+    nav.addEventListener('click', event => {
+        if (event.target.closest('a')) {
+            try { sessionStorage.setItem(key(), String(scroller().scrollTop)); } catch {}
+        }
+    });
+    restore();
+    sidebar.addEventListener('shown.bs.collapse', restore);
+})();
+</script>
 
 <main id="main-content" class="main" tabindex="-1">
     <div class="workspace-bar d-lg-none" aria-label="Current workspace">
