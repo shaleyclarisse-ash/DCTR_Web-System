@@ -3,6 +3,7 @@
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\CashierController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\CourseEnrollmentController;
@@ -26,6 +27,10 @@ use App\Http\Controllers\VehicleController;
 use Illuminate\Support\Facades\Route;
 
 // ---------------------------------------------------------------- guests
+Route::get('/auth/google', [GoogleAuthController::class, 'start'])->middleware('guest')->name('google.login');
+Route::post('/auth/google/link', [GoogleAuthController::class, 'start'])->middleware('auth')->name('google.link');
+Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('google.callback');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login']);

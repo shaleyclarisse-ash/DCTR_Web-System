@@ -53,6 +53,10 @@
                 <label class="form-check-label" for="remember">Keep me logged in</label>
             </div>
             <button class="btn btn-accent w-100 py-2 login-submit">Log in <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
+            @if(config('services.google.client_id') && config('services.google.client_secret'))
+                <a class="btn btn-outline-secondary w-100 mt-2" href="{{ route('google.login') }}">Continue with Google</a>
+            @endif
+            @error('google')<div class="text-danger mt-2" role="alert">{{ $message }}</div>@enderror
         </form>
     </section>
 </main>
