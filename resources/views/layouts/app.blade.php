@@ -176,20 +176,27 @@
 <script>
 (() => {
     const sidebar = document.getElementById('sidebar');
-    const nav = sidebar.querySelector('nav');
+    const menu = sidebar.querySelector('nav');
     const desktop = window.matchMedia('(min-width: 992px)');
     const key = () => 'dctr.sidebar.{{ $me->id }}.' + (desktop.matches ? 'desktop' : 'mobile');
-    const scroller = () => desktop.matches ? nav : sidebar;
-    function restore() {
-        try { scroller().scrollTop = Number(sessionStorage.getItem(key())) || 0; } catch {}
+    const scroller = () => desktop.matches ? menu : sidebar;
+
+    function save() {
+        if (!desktop.matches && !sidebar.classList.contains('show')) return;
+        try { sessionStorage.setItem(key(), String(scroller().scrollTop)); } catch {}
     }
-    nav.addEventListener('click', event => {
-        if (event.target.closest('a')) {
-            try { sessionStorage.setItem(key(), String(scroller().scrollTop)); } catch {}
-        }
-    });
-    restore();
+    function restore() {
+        try {
+            const position = sessionStorage.getItem(key());
+            if (position !== null) scroller().scrollTop = Number(position);
+        } catch {}
+    }
+    menu.addEventListener('click', save, true);
+    window.addEventListener('pagehide', save);
+    sidebar.addEventListener('hide.bs.collapse', save);
     sidebar.addEventListener('shown.bs.collapse', restore);
+    window.addEventListener('pageshow', restore);
+    restore();
 })();
 </script>
 
