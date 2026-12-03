@@ -18,7 +18,7 @@
 }
 
 html { font-size: 16px; }
-body { font-family: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--paper); color: #1c2733; }
+body { font-family: sans-serif; background: var(--paper); color: #1c2733; }
 a { color: var(--ink-2); }
 a:hover { color: #122a41; }
 button, input, select, textarea { font: inherit; }
