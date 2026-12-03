@@ -105,7 +105,7 @@
                 <thead><tr><th scope="col">OR no.</th><th scope="col">Date</th><th scope="col">Method</th><th scope="col" class="text-end">Amount</th></tr></thead>
                 <tbody>
                 @forelse ($payments as $p)
-                    <tr><td>{{ $p->or_number }}</td><td>{{ $p->paid_at->format('M d, Y') }}</td><td>{{ strtoupper($p->method) }}</td><td class="text-end">₱{{ number_format($p->amount, 2) }}</td></tr>
+                    <tr><td>{{ $p->or_number }}</td><td>{{ $p->paid_at->format('M d, Y') }}</td><td>{{ $p->method_label }}</td><td class="text-end">₱{{ number_format($p->amount, 2) }}</td></tr>
                 @empty
                     <tr><td colspan="4" class="empty">No payments yet.</td></tr>
                 @endforelse

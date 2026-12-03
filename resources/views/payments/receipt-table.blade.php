@@ -5,7 +5,7 @@
         @forelse ($receipts as $receipt)
             <tr>
                 <td>{{ $receipt->or_number }}</td><td>{{ $receipt->paid_at->format('M j, Y') }}</td>
-                <td>{{ $receipt->payable?->full_name ?? 'Unavailable' }}</td><td>{{ strtoupper($receipt->method) }}</td>
+                <td>{{ $receipt->payable?->full_name ?? 'Unavailable' }}</td><td>{{ $receipt->method_label }}</td>
                 <td class="text-end">₱{{ number_format($receipt->amount, 2) }}</td>
                 <td>{{ $receipt->reversed_at ? 'Reversed' : ($receipt->requested_at ? 'Pending approval' : 'Posted') }}</td>
                 <td><a href="{{ route('payments.receipt', $receipt) }}">View / reprint</a></td>

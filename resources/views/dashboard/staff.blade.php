@@ -69,7 +69,7 @@
 @endisset
 
 {{-- ================= analytics ================= --}}
-<div class="row g-3 mb-3">
+<div class="row g-2 mb-3 dashboard-charts">
     @if ($d['showShs'])
         <div class="col-12"><div class="section-heading department-shs">Senior High School overview</div></div>
         <div class="col-lg-4"><div class="panel panel-pad"><h2>Students per strand</h2><div class="chart-box"><canvas id="cStrand"></canvas></div></div></div>
@@ -84,10 +84,10 @@
     <div class="col-lg-4"><div class="panel panel-pad"><h2>Collections, last 6 months (₱)</h2><div class="chart-box"><canvas id="cMoney"></canvas></div></div></div>
 </div>
 
-<div class="row g-3">
+<div class="dashboard-details">
     {{-- ---------- Driving: upcoming + progress ---------- --}}
     @if ($d['showDriving'])
-        <div class="col-xl-7">
+        <div class="dashboard-detail">
             <div class="panel">
                 <div class="panel-head"><h2>Upcoming training sessions (next 7 days)</h2><a href="{{ route('training-sessions.index') }}" class="small">View all</a></div>
                 <div class="table-responsive"><table class="table">
@@ -106,7 +106,7 @@
                 </table></div>
             </div>
         </div>
-        <div class="col-xl-5">
+        <div class="dashboard-detail">
             <div class="panel">
                 <div class="panel-head"><h2>Driving-training progress</h2></div>
                 <div class="table-responsive"><table class="table">
@@ -118,7 +118,7 @@
                             <td class="text-end">{{ $e->progress }}%</td>
                         </tr>
                     @empty
-                        <tr><td class="empty">No ongoing courses.</td></tr>
+                        <tr><td colspan="3" class="empty">No ongoing courses.</td></tr>
                     @endforelse
                     </tbody>
                 </table></div>
@@ -128,7 +128,7 @@
 
     {{-- ---------- SHS: at-risk students ---------- --}}
     @if ($d['showShs'])
-        <div class="col-xl-6">
+        <div class="dashboard-detail">
             <div class="panel">
                 <div class="panel-head"><h2>Students who may need academic assistance</h2></div>
                 <div class="table-responsive"><table class="table">
@@ -148,7 +148,7 @@
 
     {{-- ---------- Finance ---------- --}}
     @if (auth()->user()->hasRole('admin', 'cashier'))
-    <div class="col-xl-6">
+    <div class="dashboard-detail">
         <div class="panel">
             <div class="panel-head"><h2>Largest outstanding balances</h2><a href="{{ route('payments.index', ['filter' => 'balance']) }}" class="small">View all</a></div>
             <div class="table-responsive"><table class="table">
@@ -160,7 +160,7 @@
                         <td class="text-end fw-semibold">{{ $peso($a['balance']) }}</td>
                     </tr>
                 @empty
-                    <tr><td class="empty">All accounts are settled.</td></tr>
+                    <tr><td colspan="2" class="empty">All accounts are settled.</td></tr>
                 @endforelse
                 </tbody>
             </table></div>
@@ -169,7 +169,7 @@
 
     @endif
     {{-- ---------- Announcements ---------- --}}
-    <div class="col-xl-6">
+    <div class="dashboard-detail">
         <div class="panel panel-pad">
             <h2>Announcements</h2>
             @forelse ($d['announcements'] as $a)

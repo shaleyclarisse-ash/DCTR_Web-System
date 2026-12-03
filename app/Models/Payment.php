@@ -13,6 +13,11 @@ class Payment extends Model
     public function requester() { return $this->belongsTo(User::class, 'requested_by'); }
     public function approver() { return $this->belongsTo(User::class, 'approved_by'); }
 
+    public function getMethodLabelAttribute(): string
+    {
+        return $this->method === 'gcash' ? 'GCash' : ucfirst((string) $this->method);
+    }
+
     public static function businessDate(): string
     {
         return now('Asia/Manila')->toDateString();

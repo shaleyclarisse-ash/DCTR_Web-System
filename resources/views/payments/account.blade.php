@@ -46,7 +46,7 @@
                 <thead><tr><th>OR no.</th><th>Date</th><th>Method</th><th class="text-end">Amount</th><th></th></tr></thead>
                 <tbody>
                 @forelse ($payments as $p)
-                    <tr><td>{{ $p->or_number }}</td><td>{{ $p->paid_at->format('M d, Y') }}</td><td>{{ strtoupper($p->method) }}</td>
+                    <tr><td>{{ $p->or_number }}</td><td>{{ $p->paid_at->format('M d, Y') }}</td><td>{{ $p->method_label }}</td>
                         <td class="text-end">₱{{ number_format($p->amount, 2) }}</td>
                         <td class="text-end"><a target="_blank" href="{{ route('payments.receipt', $p->id) }}" title="Print receipt"><i class="bi bi-printer"></i></a></td></tr>
                 @empty

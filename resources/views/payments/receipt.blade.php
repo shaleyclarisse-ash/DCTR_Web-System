@@ -14,7 +14,7 @@
         <tr><th>Date</th><td>{{ $payment->paid_at->format('F d, Y') }}</td></tr>
         <tr><th>Received from</th><td>{{ $owner->full_name }} ({{ ucfirst($payment->payable_type) }})</td></tr>
         <tr><th>Amount</th><td class="fw-bold">₱{{ number_format($payment->amount, 2) }}</td></tr>
-        <tr><th>Method</th><td>{{ strtoupper($payment->method) }}</td></tr>
+        <tr><th>Method</th><td>{{ $payment->method_label }}</td></tr>
         @if ($payment->balance_after !== null)<tr><th>Balance at payment</th><td>₱{{ number_format($payment->balance_after, 2) }}</td></tr>@endif
         @if ($payment->balance_after === null)<tr><th>Current account balance</th><td>₱{{ number_format($owner->balance, 2) }}</td></tr>@endif
         <tr><th>Received by</th><td>{{ $payment->receiver->name ?? '-' }}</td></tr>

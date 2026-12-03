@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Announcement;
 use App\Models\ClassSchedule;
 use App\Models\Grade;
-use App\Models\StudentAttendance;
 use App\Models\TrainingSession;
 use App\Support\Options;
 use Illuminate\Http\Request;
@@ -38,17 +37,14 @@ class PortalController extends Controller
         return view('portal.student', [
             'student' => $student,
             'enrollment' => $enrollment,
-            'schedule' => $enrollment && in_array($page, ['dashboard', 'schedule'], true)
+            'schedule' => $enrollment && $page === 'schedule'
                 ? $this->sortByDay(ClassSchedule::with('subject', 'teacher')->where('section_id', $enrollment->section_id)
                     ->whereHas('subject', fn ($subject) => $subject->where('semester', $enrollment->semester))->get())
                 : collect(),
-            'grades' => $enrollment && in_array($page, ['dashboard', 'grades'], true)
+            'grades' => $enrollment && $page === 'grades'
                 ? Grade::with('subject')->where('enrollment_id', $enrollment->id)->get()->groupBy('subject_id')
                 : collect(),
-            'attendance' => $enrollment && $page === 'dashboard'
-                ? StudentAttendance::where('enrollment_id', $enrollment->id)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status')
-                : collect(),
-            'payments' => in_array($page, ['dashboard', 'payments'], true)
+            'payments' => $page === 'payments'
                 ? $student->payments()->latest('paid_at')->take(8)->get()
                 : collect(),
             'announcements' => match ($page) {

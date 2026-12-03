@@ -6,7 +6,7 @@
     @if ($enrollment)
         <div class="panel timetable-panel">
             @include('schedules.shs-heading', ['section' => $enrollment->section, 'term' => $enrollment->semester, 'schoolYear' => $enrollment->school_year])
-            @include('schedules.shs-grid', ['emptyMessage' => 'No schedule available yet.'])
+            @include('schedules.shs-grid', ['showRooms' => false, 'emptyMessage' => 'No schedule available yet.'])
         </div>
     @else
         <div class="panel empty">No schedule available yet.</div>

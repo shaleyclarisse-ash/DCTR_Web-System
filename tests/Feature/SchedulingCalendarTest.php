@@ -36,7 +36,8 @@ class SchedulingCalendarTest extends TestCase
             ->assertOk()->assertSee('Grade 11 Class Program')->assertSee('Section Abraham')->assertSee('Monday')
             ->assertSee('General Mathematics')->assertSee('Assigned teacher')->assertDontSee('Second Term Subject');
         $this->actingAs($student->user)->get(route('portal.student.schedule'))
-            ->assertOk()->assertSee('General Mathematics')->assertDontSee('Second Term Subject');
+            ->assertOk()->assertSee('General Mathematics')->assertSee('Assigned teacher')
+            ->assertDontSee('Room A')->assertDontSee('Second Term Subject');
     }
 
     public function test_shs_assignment_preview_and_save_apply_the_same_term_conflicts(): void

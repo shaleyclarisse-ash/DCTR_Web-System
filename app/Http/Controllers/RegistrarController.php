@@ -17,19 +17,17 @@ class RegistrarController extends Controller
     public function learners(Request $request)
     {
         $filters = $request->validate(['q' => 'nullable|string|max:150', 'type' => 'nullable|in:student,trainee', 'missing' => 'nullable|boolean']);
-        $lists = [];
-        foreach (['student' => 'lrn', 'trainee' => 'lto_client_id'] as $type => $identifier) {
-            if (($filters['type'] ?? $type) !== $type) continue;
-            $query = $this->model($type)::query();
-            foreach (preg_split('/[\s,]+/', $filters['q'] ?? '', -1, PREG_SPLIT_NO_EMPTY) as $term) {
-                $query->where(fn ($q) => $q->where('last_name', 'like', "%{$term}%")->orWhere('first_name', 'like', "%{$term}%")
-                    ->orWhere('middle_name', 'like', "%{$term}%")->orWhere($identifier, 'like', "%{$term}%"));
-            }
-            if ($request->boolean('missing')) $query->where(fn ($q) => $q->whereNull($identifier)->orWhere($identifier, ''));
-            if ($request->boolean('enrolled')) $query->whereHas($type === 'student' ? 'enrollments' : 'courseEnrollments');
-            $lists[$type] = $query->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate(15, ['*'], $type.'_page')->withQueryString();
+        $type = $filters['type'] ?? 'student';
+        $identifier = $type === 'student' ? 'lrn' : 'lto_client_id';
+        $query = $this->model($type)::query();
+        foreach (preg_split('/[\s,]+/', $filters['q'] ?? '', -1, PREG_SPLIT_NO_EMPTY) as $term) {
+            $query->where(fn ($q) => $q->where('last_name', 'like', "%{$term}%")->orWhere('first_name', 'like', "%{$term}%")
+                ->orWhere('middle_name', 'like', "%{$term}%")->orWhere($identifier, 'like', "%{$term}%"));
         }
-        return view('registrar.learners', compact('lists'));
+        if ($request->boolean('missing')) $query->where(fn ($q) => $q->whereNull($identifier)->orWhere($identifier, ''));
+        if ($request->boolean('enrolled')) $query->whereHas($type === 'student' ? 'enrollments' : 'courseEnrollments');
+        $rows = $query->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate(15, ['*'], $type.'_page')->withQueryString();
+        return view('registrar.learners', compact('type', 'rows'));
     }
 
     public function learner(string $type, int $id)

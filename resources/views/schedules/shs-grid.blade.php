@@ -11,7 +11,7 @@
             ($showSections ?? false) ? $class->section->label : null,
             ($showTeachers ?? true) ? ($class->teacher?->name ?? 'Teacher unassigned') : null,
             ($showTerms ?? false) ? (\App\Support\Options::semesters()[$class->subject->semester] ?? $class->subject->semester) : null,
-            $class->room ? 'Room '.$class->room : null,
+            ($showRooms ?? true) && $class->room ? 'Room '.$class->room : null,
         ]),
         'href' => ($editable ?? false) ? route('class-schedules.edit', $class) : null,
     ]);

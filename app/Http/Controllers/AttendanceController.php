@@ -192,18 +192,6 @@ class AttendanceController extends Controller
         return DB::table('attendance_monthly_remarks')->where('class_schedule_id', $schedule->id)->where('month', $month->toDateString());
     }
 
-    public function student(Request $request)
-    {
-        abort_unless($request->user()->hasRole('student'), 403);
-        $student = $request->user()->student;
-        abort_unless($student, 404);
-        $rows = StudentAttendance::with('schedule.subject')
-            ->whereHas('enrollment', fn ($enrollment) => $enrollment->where('student_id', $student->id))
-            ->latest('date')->latest('id')->paginate(20);
-
-        return view('attendance.student', compact('rows'));
-    }
-
     public function registrar()
     {
         $work = [

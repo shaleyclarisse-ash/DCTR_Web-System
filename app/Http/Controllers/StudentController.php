@@ -13,6 +13,8 @@ class StudentController extends CrudController
 {
     use CreatesLoginAccount;
 
+    protected int $perPage = 50;
+
     protected function model(): string { return Student::class; }
     protected function title(): string { return 'Students'; }
     protected function route(): string { return 'students'; }

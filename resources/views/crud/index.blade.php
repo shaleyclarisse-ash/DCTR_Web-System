@@ -39,7 +39,7 @@
 @endif
 
 <p class="small text-secondary mb-2" role="status">{{ $rows->total() }} {{ $rows->total() === 1 ? 'record' : 'records' }}</p>
-<div class="panel table-responsive mobile-card-table">
+<div class="panel table-responsive mobile-card-table" @if ($cfg['route'] === 'students') role="region" aria-label="Students list" tabindex="0" @endif>
     <table class="table table-hover">
         <thead>
             <tr>

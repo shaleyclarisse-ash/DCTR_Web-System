@@ -108,8 +108,7 @@ class AttendanceAccessTest extends TestCase
         $this->get(route('dashboard'))->assertOk()->assertSee('Attendance Overview')
             ->assertViewHas('d', fn ($data) => $data['attendanceToday'] === ['present' => 1, 'absent' => 1, 'rate' => 50.0, 'pending' => 1]);
 
-        $this->actingAs($enrollment->student->user)->get(route('portal.student.attendance', ['student' => $otherEnrollment->student_id]))
-            ->assertOk()->assertSee('Mathematics')->assertDontSee('English');
+        $this->actingAs($enrollment->student->user)->get('/portal/student/attendance')->assertNotFound();
         $this->get(route('attendance.index'))->assertForbidden();
     }
 

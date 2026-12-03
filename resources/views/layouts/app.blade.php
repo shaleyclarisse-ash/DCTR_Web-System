@@ -10,7 +10,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="{{ asset('css/app.css') }}" rel="stylesheet">
 </head>
-<body class="app-shell">
+<body @class(['app-shell', 'students-index' => request()->routeIs('students.index')])>
 @php
     $me   = auth()->user();
     $role = $me->role;
@@ -42,62 +42,63 @@
     // [label, icon, route name, active pattern, roles allowed]  (the administrator sees everything except personal portals)
     $nav = [
         'About DCTR' => [
-            ['Vision Mission Values', 'bi-compass', 'portal.vmv', 'portal.vmv', ['admin', 'shs_staff', 'driving_staff', 'teacher', 'instructor', 'student', 'trainee']],
+            ['Vision, Mission, and Core Values', 'bi-compass', 'portal.vmv', 'portal.vmv', ['admin', 'shs_staff', 'driving_staff', 'teacher', 'instructor', 'student', 'trainee']],
         ],
         '' => [
             ['Dashboard', 'bi-speedometer2', 'dashboard', 'dashboard', ['shs_staff', 'driving_staff']],
             ['Dashboard', 'bi-speedometer2', 'portal.student', 'portal.student', ['student']],
-            ['Announcements', 'bi-megaphone', 'portal.student.announcements', 'portal.student.announcements', ['student'], true],
-            ['Class Schedule', 'bi-calendar-week', 'portal.student.schedule', 'portal.student.schedule', ['student'], true],
-            ['Grades', 'bi-award', 'portal.student.grades', 'portal.student.grades', ['student'], true],
-            ['My Attendance', 'bi-clipboard-check', 'portal.student.attendance', 'portal.student.attendance', ['student'], true],
-            ['Payment History', 'bi-receipt', 'portal.student.payments', 'portal.student.payments', ['student'], true],
+            ['Announcements', 'bi-megaphone', 'portal.student.announcements', 'portal.student.announcements', ['student']],
+            ['Class Schedule', 'bi-calendar-week', 'portal.student.schedule', 'portal.student.schedule', ['student']],
+            ['Grades', 'bi-award', 'portal.student.grades', 'portal.student.grades', ['student']],
+            ['Payment History', 'bi-receipt', 'portal.student.payments', 'portal.student.payments', ['student']],
             ['Dashboard', 'bi-speedometer2', 'portal.trainee', 'portal.trainee', ['trainee']],
             ['Announcements', 'bi-megaphone', 'portal.trainee.announcements', 'portal.trainee.announcements', ['trainee'], true],
             ['Upcoming Sessions', 'bi-calendar-week', 'portal.trainee.sessions', 'portal.trainee.sessions', ['trainee'], true],
             ['Training Records', 'bi-journal-check', 'portal.trainee.records', 'portal.trainee.records', ['trainee'], true],
             ['Payment History', 'bi-receipt', 'portal.trainee.payments', 'portal.trainee.payments', ['trainee'], true],
-            ['My classes', 'bi-calendar3', 'portal.teacher', 'portal.teacher', ['teacher']],
-            ['My sessions', 'bi-car-front', 'portal.instructor', 'portal.instructor', ['instructor']],
-            ['Schedule changes', 'bi-bell', 'portal.notices', 'portal.notices', ['student', 'teacher', 'trainee', 'instructor']],
+            ['My Classes', 'bi-calendar3', 'portal.teacher', 'portal.teacher', ['teacher']],
+            ['My Sessions', 'bi-car-front', 'portal.instructor', 'portal.instructor', ['instructor']],
+            ['Schedule Changes', 'bi-bell', 'portal.notices', 'portal.notices', ['student', 'teacher', 'trainee', 'instructor']],
         ],
         'Senior High School' => [
             ['Students', 'bi-people', 'students.index', 'students.*', ['shs_staff']],
             ['Enrollments', 'bi-journal-check', 'enrollments.index', 'enrollments.*', ['shs_staff']],
             ['Sections', 'bi-diagram-3', 'sections.index', 'sections.*', ['shs_staff']],
             ['Subjects', 'bi-book', 'subjects.index', 'subjects.*', ['shs_staff']],
-            ['Class schedules', 'bi-calendar-week', 'class-schedules.index', 'class-schedules.*', ['shs_staff']],
+            ['Class Schedules', 'bi-calendar-week', 'class-schedules.index', 'class-schedules.*', ['shs_staff']],
             ['Grades', 'bi-award', 'grades.index', 'grades.*', ['shs_staff', 'teacher']],
             ['Attendance', 'bi-clipboard-check', 'attendance.index', 'attendance.*', ['shs_staff', 'driving_staff', 'teacher']],
         ],
         'Driving School' => [
             ['Trainees', 'bi-person-vcard', 'trainees.index', 'trainees.*', ['driving_staff']],
-            ['Course enrollments', 'bi-journal-check', 'course-enrollments.index', 'course-enrollments.*', ['driving_staff']],
-            ['Training sessions', 'bi-signpost-split', 'training-sessions.index', 'training-sessions.*', ['driving_staff']],
+            ['Course Enrollments', 'bi-journal-check', 'course-enrollments.index', 'course-enrollments.*', ['driving_staff']],
+            ['Training Sessions', 'bi-signpost-split', 'training-sessions.index', 'training-sessions.*', ['driving_staff']],
             ['Courses', 'bi-collection', 'courses.index', 'courses.*', ['driving_staff']],
             ['Instructors', 'bi-person-workspace', 'instructors.index', 'instructors.*', ['driving_staff']],
             ['Vehicles', 'bi-truck-front', 'vehicles.index', 'vehicles.*', ['driving_staff']],
         ],
         'Registrar' => [
-            ['Registrar dashboard', 'bi-clipboard-check', 'registrar.index', 'registrar.index', ['registrar']],
-            ['Learner records', 'bi-person-lines-fill', 'registrar.learners', ['registrar.learners','registrar.learner'], ['registrar']],
-            ['Enrollment review', 'bi-journal-check', 'registrar.enrollments', 'registrar.enrollments', ['registrar']],
-            ['Document requirements', 'bi-folder-check', 'registrar.documents', 'registrar.documents', ['registrar']],
+            ...($role === 'registrar' ? [
+                ['Registrar Dashboard', 'bi-clipboard-check', 'registrar.index', 'registrar.index', ['registrar']],
+            ] : []),
+            ['Learner Records', 'bi-person-lines-fill', 'registrar.learners', ['registrar.learners','registrar.learner'], ['registrar']],
+            ['Enrollment Review', 'bi-journal-check', 'registrar.enrollments', 'registrar.enrollments', ['registrar']],
+            ['Document Requirements', 'bi-folder-check', 'registrar.documents', 'registrar.documents', ['registrar']],
             ...($role === 'registrar' ? [
                 ['Attendance', 'bi-clipboard-check', 'attendance.index', 'attendance.*', ['registrar']],
                 ['Reports', 'bi-bar-chart', 'reports.index', 'reports.*', ['registrar']],
             ] : []),
-            ['Record corrections', 'bi-pencil-square', 'registrar.corrections', 'registrar.corrections', ['registrar']],
+            ['Record Corrections', 'bi-pencil-square', 'registrar.corrections', 'registrar.corrections', ['registrar']],
         ],
         'Cashiering' => [
-            ['Payments and balances', 'bi-cash-coin', 'payments.index', ['payments.index', 'payments.account'], ['cashier']],
-            ["Today's collections", 'bi-wallet2', 'payments.collections', 'payments.collections', ['cashier']],
-            ['Receipt lookup', 'bi-receipt', 'payments.lookup', ['payments.lookup', 'payments.receipt'], ['cashier']],
-            ['Daily reconciliation', 'bi-calculator', 'payments.reconciliation', 'payments.reconciliation', ['cashier']],
-            ['Payment reversals', 'bi-arrow-counterclockwise', 'payments.reversals', 'payments.reversals', ['cashier']],
+            ['Payments and Balances', 'bi-cash-coin', 'payments.index', ['payments.index', 'payments.account'], ['cashier']],
+            ["Today's Collections", 'bi-wallet2', 'payments.collections', 'payments.collections', ['cashier']],
+            ['Receipt Lookup', 'bi-receipt', 'payments.lookup', ['payments.lookup', 'payments.receipt'], ['cashier']],
+            ['Daily Reconciliation', 'bi-calculator', 'payments.reconciliation', 'payments.reconciliation', ['cashier']],
+            ['Payment Reversals', 'bi-arrow-counterclockwise', 'payments.reversals', 'payments.reversals', ['cashier']],
         ],
         'Administration' => [
-            ['Shared profiles', 'bi-person-lines-fill', 'profiles.index', 'profiles.*', []],
+            ['Shared Profiles', 'bi-person-lines-fill', 'profiles.index', 'profiles.*', []],
             ['Reports', 'bi-bar-chart-line', 'reports.index', 'reports.*', ['shs_staff', 'driving_staff']],
             ['Announcements', 'bi-megaphone', 'announcements.index', 'announcements.*', ['shs_staff', 'driving_staff']],
             ['Users', 'bi-shield-lock', 'users.index', 'users.*', []],

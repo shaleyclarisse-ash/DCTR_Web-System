@@ -20,6 +20,8 @@ use Carbon\Carbon;
  */
 abstract class CrudController extends Controller
 {
+    protected int $perPage = 15;
+
     abstract protected function model(): string;                 // Student::class
     abstract protected function title(): string;                 // 'Students'
     abstract protected function route(): string;                 // 'students'  (route name prefix)
@@ -151,7 +153,7 @@ abstract class CrudController extends Controller
             $this->applySearch($query, $term);
         }
 
-        $rows = $this->order($query)->paginate(15)->withQueryString();
+        $rows = $this->order($query)->paginate($this->perPage)->withQueryString();
 
         return view('crud.index', ['cfg' => $this->cfg(), 'rows' => $rows, 'term' => $term]);
     }

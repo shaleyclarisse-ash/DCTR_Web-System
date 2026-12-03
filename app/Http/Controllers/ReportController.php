@@ -235,7 +235,7 @@ class ReportController extends Controller
 
         $rows = $payments->map(fn ($p) => [
             $p->or_number, $p->paid_at->format('Y-m-d'), ucfirst($p->payable_type), $p->payable->full_name ?? '-',
-            $this->money($p->amount), strtoupper($p->method), $p->receiver->name ?? '-',
+            $this->money($p->amount), $p->method_label, $p->receiver->name ?? '-',
         ])->all();
         $rows[] = ['', '', '', 'TOTAL', $this->money($payments->sum('amount')), '', ''];
 

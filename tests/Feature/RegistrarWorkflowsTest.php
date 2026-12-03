@@ -24,7 +24,7 @@ class RegistrarWorkflowsTest extends TestCase
         $t = Trainee::create(['first_name'=>'Jamie','last_name'=>'Driver','lto_client_id'=>'LTO-123']);
         $section = Section::create(['name'=>'Test section','grade_level'=>'11']);
         $e = $s->enrollments()->create(['section_id'=>$section->id,'school_year'=>'2026-2027','semester'=>'1st']);
-        $this->actingAs($registrar)->get(route('registrar.learners',['q'=>'LTO-123']))->assertOk()->assertSee('Driver, Jamie')->assertDontSee('Example, Taylor');
+        $this->actingAs($registrar)->get(route('registrar.learners',['type'=>'trainee','q'=>'LTO-123']))->assertOk()->assertSee('Driver, Jamie')->assertDontSee('Example, Taylor');
         $this->get(route('registrar.learner',['student',$s]))->assertOk()->assertSee('Test section');
         $this->get(route('registrar.enrollments'))->assertOk()->assertSee('Missing identifier');
         $this->post(route('registrar.review-enrollment',['student',$e]),['status'=>'flagged','note'=>'Confirm LRN'])->assertSessionHas('success');

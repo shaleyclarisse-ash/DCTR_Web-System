@@ -2,7 +2,7 @@
 @section('title',$owner->full_name)
 @section('content')
 <div class="page-head"><div><h1>{{ $owner->full_name }}</h1><p>{{ $student ? 'Senior High School · LRN' : 'Driving School · LTO Client ID' }} · {{ ($student ? $owner->lrn : $owner->lto_client_id) ?: 'Missing' }}</p></div>
-<a href="{{ route('registrar.learners') }}">Learner records</a></div>
+<a href="{{ route('registrar.learners', ['type' => $type]) }}">Learner records</a></div>
 <p>Birthdate · {{ $owner->birthdate?->toDateString() ?? 'Unrecorded' }} · Contact · {{ $owner->contact_no ?: 'Unrecorded' }} {{ $owner->email }}</p>
 @if ($linked)<p><a href="{{ route('registrar.learner',[$otherType,$linked]) }}">Open confirmed {{ $otherType }} profile</a></p>@endif
 <section class="panel panel-pad mb-3"><h2>Enrollment history</h2>
