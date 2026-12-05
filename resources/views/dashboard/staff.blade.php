@@ -35,22 +35,39 @@
 </section>
 
 {{-- ================= key numbers ================= --}}
-<section class="dashboard-metrics" aria-labelledby="metrics-title">
-    <div class="dashboard-section-head"><div><h2 id="metrics-title">At a glance</h2><p>Current totals across your workspace</p></div></div>
+<section id="at-a-glance" class="dashboard-metrics dashboard-anchor" aria-labelledby="metrics-title">
+    <div class="dashboard-section-head flex-wrap gap-2">
+        <div>
+            <h2 id="metrics-title">At a glance</h2>
+            <p>{{ isset($d['schoolYears']) ? ($d['schoolYear'] ? 'Activity for school year '.$d['schoolYear'] : 'Activity across all school years') : 'Current totals across your workspace' }}</p>
+        </div>
+        @isset($d['schoolYears'])
+            <form method="GET" action="{{ route('dashboard') }}#at-a-glance" class="d-flex flex-wrap align-items-center gap-2">
+                <label for="dashboard-school-year" class="small fw-semibold">School year</label>
+                <select id="dashboard-school-year" name="school_year" class="form-select form-select-sm w-auto">
+                    <option value="all" @selected($d['schoolYear'] === null)>All school years</option>
+                    @foreach ($d['schoolYears'] as $year)
+                        <option value="{{ $year }}" @selected($d['schoolYear'] === $year)>{{ $year }}</option>
+                    @endforeach
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+            </form>
+        @endisset
+    </div>
     <div class="stat-strip dashboard-stat-strip">
     @if ($d['showShs'])
-        <div class="stat"><div class="num">{{ $d['students'] }}</div><div class="lbl">Active students</div></div>
-        <div class="stat"><div class="num">{{ $d['enrolled'] }}</div><div class="lbl">Enrolled this school year</div></div>
+        <div class="stat"><div class="num">{{ $d['students'] }}</div><div class="lbl">{{ isset($d['schoolYear']) ? 'Students this school year' : 'Active students' }}</div></div>
+        <div class="stat"><div class="num">{{ $d['enrolled'] }}</div><div class="lbl">{{ isset($d['schoolYears']) ? 'Active enrollments' : 'Enrolled this school year' }}</div></div>
     @endif
     @if ($d['showDriving'])
-        <div class="stat"><div class="num">{{ $d['trainees'] }}</div><div class="lbl">Active trainees</div></div>
+        <div class="stat"><div class="num">{{ $d['trainees'] }}</div><div class="lbl">{{ isset($d['schoolYear']) ? 'Trainees this school year' : 'Active trainees' }}</div></div>
         <div class="stat"><div class="num">{{ $d['ongoing'] }}</div><div class="lbl">Ongoing driving courses</div></div>
-        <div class="stat"><div class="num">{{ $d['instructors'] }}</div><div class="lbl">Active instructors</div></div>
+        <div class="stat"><div class="num">{{ $d['instructors'] }}</div><div class="lbl">Currently active instructors</div></div>
         <div class="stat"><div class="num">{{ $d['vehicles'] }}<small class="fs-6 text-secondary"> / {{ $d['vehicleTotal'] }}</small></div>
             <div class="lbl">Vehicles available ({{ $d['vehiclesToday'] }} in use today)</div></div>
     @endif
     <div class="stat"><div class="num">{{ $peso($d['collected']) }}</div><div class="lbl">Total collected</div></div>
-    <div class="stat warn"><div class="num">{{ $peso($d['outstanding']) }}</div><div class="lbl">Outstanding balances ({{ $d['withBalance'] }} accounts)</div></div>
+    <div class="stat warn"><div class="num">{{ $peso($d['outstanding']) }}</div><div class="lbl">Current outstanding balances ({{ $d['withBalance'] }} accounts)</div></div>
     </div>
 </section>
 
@@ -81,7 +98,7 @@
         <div class="col-lg-4"><div class="panel panel-pad"><h2>Enrollments per driving course</h2><div class="chart-box"><canvas id="cCourse"></canvas></div></div></div>
         <div class="col-lg-4"><div class="panel panel-pad"><h2>Training sessions by status</h2><div class="chart-box"><canvas id="cSessions"></canvas></div></div></div>
     @endif
-    <div class="col-lg-4"><div class="panel panel-pad"><h2>Collections, last 6 months (₱)</h2><div class="chart-box"><canvas id="cMoney"></canvas></div></div></div>
+    <div class="col-lg-4"><div class="panel panel-pad"><h2>Collections, {{ $d['schoolYear'] ?? 'last 6 months' }} (₱)</h2><div class="chart-box"><canvas id="cMoney"></canvas></div></div></div>
 </div>
 
 <div class="dashboard-details">

@@ -112,6 +112,49 @@ class AttendanceAccessTest extends TestCase
         $this->get(route('attendance.index'))->assertForbidden();
     }
 
+    public function test_admin_can_filter_dashboard_analytics_by_school_year(): void
+    {
+        $teacher = $this->user('teacher');
+        [$schedule, $enrollment] = $this->schoolClass($teacher, schoolYear: '2022-2023');
+        [$laterSchedule, $laterEnrollment] = $this->schoolClass($teacher, schoolYear: '2023-2024');
+        $enrollment->section->update(['strand' => 'STEM']);
+        $enrollment->student->enrollments()->create([
+            'section_id' => $schedule->section_id, 'school_year' => '2022-2023', 'semester' => '2nd',
+        ]);
+        foreach ([[$schedule, $enrollment, 70, 'present'], [$laterSchedule, $laterEnrollment, 90, 'absent']] as [$class, $record, $grade, $status]) {
+            $record->grades()->create(['subject_id' => $class->subject_id, 'period' => 1, 'grade' => $grade]);
+            $record->attendances()->create(['class_schedule_id' => $class->id, 'date' => today(), 'status' => $status]);
+        }
+
+        $course = Course::create(['code' => 'TDC', 'name' => 'Theoretical Driving']);
+        $trainee = Trainee::create(['first_name' => 'Sample', 'last_name' => 'Driver']);
+        $instructor = Instructor::create(['name' => 'Assigned instructor']);
+        foreach (['2022-06-01', '2023-05-31', '2023-06-01'] as $date) {
+            $courseEnrollment = $trainee->courseEnrollments()->create(['course_id' => $course->id, 'enrolled_at' => $date]);
+            $courseEnrollment->sessions()->create(['session_date' => $date, 'instructor_id' => $instructor->id,
+                'start_time' => '08:00', 'end_time' => '09:00', 'status' => 'completed']);
+            $trainee->payments()->create(['amount' => 50, 'or_number' => $date, 'paid_at' => $date]);
+        }
+        $this->actingAs($this->user('admin'));
+        $response = $this->get(route('dashboard', ['school_year' => '2022-2023']))->assertOk()->assertSee('2022-2023" selected', false);
+        $data = $response->viewData('d');
+        $this->assertEquals([1, 2, 1, 2, 100], [$data['students'], $data['enrolled'], $data['trainees'], $data['ongoing'], $data['collected']]);
+        $this->assertEquals(['STEM' => 1], $data['byStrand']->all());
+        $this->assertEquals([$schedule->subject->code => 70], $data['avgBySubject']->all());
+        $this->assertEquals(['present' => 1], $data['shsAttendance']->all());
+        $this->assertEquals(['TDC' => 2], $data['byCourse']->all());
+        $this->assertEquals(['completed' => 2], $data['sessionStatus']->all());
+        $this->assertEquals(['Jun 2022', 'May 2023'], [$data['monthLabels'][0], $data['monthLabels'][11]]);
+        $this->assertEquals([50, 50], [$data['monthValues'][0], $data['monthValues'][11]]);
+        $this->assertEquals(100, array_sum($data['monthValues']));
+        $this->get(route('dashboard', ['school_year' => 'all']))->assertOk()
+            ->assertViewHas('d', fn ($d) => $d['schoolYear'] === null && $d['collected'] === 150.0);
+        $this->get(route('dashboard'))->assertOk()->assertViewHas('d', fn ($d) => $d['schoolYear'] === Options::schoolYear());
+        $this->actingAs($this->user('shs_staff'))->get(route('dashboard', ['school_year' => '2022-2023']))
+            ->assertOk()->assertDontSee('id="dashboard-school-year"', false)
+            ->assertViewHas('d', fn ($d) => $d['students'] === 2 && ! $d['showDriving']);
+    }
+
     public function test_teacher_sees_monthly_marks_and_the_learner_groups(): void
     {
         $this->travelTo(now()->setDate(2026, 11, 20));
