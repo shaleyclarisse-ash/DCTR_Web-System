@@ -52,6 +52,30 @@ class CashierAccessTest extends TestCase
         }
     }
 
+    public function test_backdated_payment_keeps_its_original_philippine_recording_time(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-06 16:05:09', 'UTC'));
+        $this->actingAs($this->account('admin'));
+        $student = Student::create(['first_name' => 'Sample', 'last_name' => 'Payer']);
+        $student->charges()->create(['description' => 'Fee', 'amount' => 100]);
+        $this->post(route('payments.pay', ['student', $student->id]), [
+            'amount' => 40, 'or_number' => 'OR-TIME', 'method' => 'cash', 'paid_at' => '2026-12-05',
+            'created_at' => '2026-12-01 00:00:00',
+        ])->assertSessionHasNoErrors();
+
+        $payment = $student->payments()->sole();
+        $this->travel(2)->days();
+        $this->get(route('payments.receipt', $payment))->assertOk()
+            ->assertSee('Date and time')->assertSee('Dec 7, 2026 12:05:09 AM')
+            ->assertDontSee('Payment date')->assertDontSee('Recorded at (PHT)');
+        $this->get(route('payments.lookup', ['date' => '2026-12-05']))->assertOk()->assertSee('Dec 7, 2026 12:05:09 AM');
+        $csv = $this->get(route('reports.show', ['collections', 'export' => 'csv', 'from' => '2026-12-05', 'to' => '2026-12-05']))
+            ->assertOk()->streamedContent();
+        $this->assertStringContainsString('Dec 7, 2026 12:05:09 AM', $csv);
+        $payment->update(['created_at' => null]);
+        $this->get(route('payments.receipt', $payment))->assertOk()->assertSee('Unavailable');
+    }
+
     public function test_drawer_count_and_reversal_preserve_the_receipt_and_saved_count(): void
     {
         $cashier = $this->account('cashier');

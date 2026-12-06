@@ -72,7 +72,7 @@ class DatabaseSeeder extends Seeder
                 'guardian_name' => 'Parent of '.$n[0], 'guardian_contact' => '09180000000',
             ]);
             $enrollment = Enrollment::create(['student_id' => $student->id, 'section_id' => $section->id, 'school_year' => $sy, 'semester' => '1st', 'fee' => 8500, 'status' => 'enrolled']);
-            $student->charges()->create(['description' => "Tuition/fees SY {$sy} - 1st Sem", 'amount' => 8500]);
+            $student->charges()->create(['enrollment_id' => $enrollment->id, 'description' => "Tuition/fees SY {$sy} - 1st Sem", 'amount' => 8500]);
 
             return $enrollment;
         });

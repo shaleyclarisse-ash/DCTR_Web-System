@@ -19,7 +19,7 @@ class ReportController extends Controller
         'deped-review' => ['SHS enrollment export for DepEd review', 'Enrollment data with LRN for staff to check against the school’s submission template.'],
         'lto-review' => ['Driving enrollment export for LTO review', 'Course enrollment data with LTO Client ID for staff review.'],
         'enrollment' => ['Enrollment list', 'All SHS and driving-course enrollments.'],
-        'academic'   => ['Academic performance', 'Quarterly grades and final average per student and subject.'],
+        'academic'   => ['Academic performance', 'Quarterly grades and average to date per student and subject.'],
         'training'   => ['Driving-training progress', 'Completed sessions, average score and status per trainee.'],
         'financial'  => ['Balances and accounts', 'Total charges, payments and outstanding balance per account.'],
         'collections' => ['Collections', 'Payments received within a date range.'],
@@ -88,7 +88,7 @@ class ReportController extends Controller
             }, $type.'-report-'.date('Ymd').'.csv', ['Content-Type' => 'text/csv']);
         }
 
-        return view('reports.show', [
+        return view($request->query('export') === 'print' ? 'reports.print' : 'reports.show', [
             'type'    => $type,
             'title'   => self::REPORTS[$type][0],
             'headers' => $report['headers'],
@@ -162,12 +162,12 @@ class ReportController extends Controller
                 $first->subject->code.' - '.$first->subject->name,
                 $by[1]->grade ?? '', $by[2]->grade ?? '', $by[3]->grade ?? '', $by[4]->grade ?? '',
                 round($avg, 2),
-                $avg >= 75 ? 'Passed' : 'Needs assistance',
+                $by->count() < 4 ? 'In progress' : ($avg >= 75 ? 'Passed' : 'Needs assistance'),
             ];
         })->sortBy(0)->values()->all();
 
         return [
-            'headers' => ['Student', 'Section', 'Subject', 'Q1', 'Q2', 'Q3', 'Q4', 'Average', 'Remarks'],
+            'headers' => ['Student', 'Section', 'Subject', 'Q1', 'Q2', 'Q3', 'Q4', 'Average to date', 'Remarks'],
             'rows'    => $rows,
             'filters' => [['name' => 'section_id', 'label' => 'Section', 'type' => 'select', 'value' => $sectionId,
                 'options' => Section::orderBy('grade_level')->orderBy('name')->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all()]],
@@ -228,19 +228,20 @@ class ReportController extends Controller
         $to   = $request->query('to', now()->toDateString());
         $dept = $this->dept();
 
-        $payments = Payment::posted()->with('payable', 'receiver')->whereBetween('paid_at', [$from, $to])
+        $payments = Payment::posted()->with('payable', 'receiver')
+            ->whereDate('paid_at', '>=', $from)->whereDate('paid_at', '<=', $to)
             ->when($dept === 'shs', fn ($q) => $q->where('payable_type', 'student'))
             ->when($dept === 'driving', fn ($q) => $q->where('payable_type', 'trainee'))
-            ->orderBy('paid_at')->get();
+            ->orderBy('paid_at')->orderBy('created_at')->orderBy('id')->get();
 
         $rows = $payments->map(fn ($p) => [
             $p->or_number, $p->paid_at->format('Y-m-d'), ucfirst($p->payable_type), $p->payable->full_name ?? '-',
-            $this->money($p->amount), $p->method_label, $p->receiver->name ?? '-',
+            $this->money($p->amount), $p->method_label, $p->receiver->name ?? '-', $p->recorded_at_label,
         ])->all();
-        $rows[] = ['', '', '', 'TOTAL', $this->money($payments->sum('amount')), '', ''];
+        $rows[] = ['', '', '', 'TOTAL', $this->money($payments->sum('amount')), '', '', ''];
 
         return [
-            'headers' => ['OR no.', 'Date', 'Type', 'Payer', 'Amount (₱)', 'Method', 'Received by'],
+            'headers' => ['OR no.', 'Payment date', 'Type', 'Payer', 'Amount (₱)', 'Method', 'Received by', 'Recorded at (PHT)'],
             'rows'    => $rows,
             'filters' => [
                 ['name' => 'from', 'label' => 'From', 'type' => 'date', 'value' => $from],

@@ -10,15 +10,24 @@
                     @if ($count)<a href="{{ route('registrar.learners',['type'=>$type,'missing'=>1,'enrolled'=>1]) }}">Review records</a>@endif
                 </p>
             @endforeach
-            <a href="{{ route('attendance.index') }}">Open attendance reports and CSV exports</a>
         </section></div>
     @endif
+    <div class="col-md-6 col-xl-4">
+        <section class="panel panel-pad h-100">
+            <h2 class="mb-1"><a href="{{ route('attendance.index') }}">Attendance report</a></h2>
+            <p class="text-secondary">Review attendance by learner, date, or attendance status.</p>
+            @if (auth()->user()->hasRole('admin', 'registrar'))
+                <a href="{{ route('attendance.index', ['department' => 'shs']) }}#monthly-sf2" class="btn btn-outline-secondary btn-sm">Monthly attendance (SF2)</a>
+            @endif
+        </section>
+    </div>
     @foreach ($reports as $key => [$title, $desc])
         <div class="col-md-6 col-xl-4">
-            <a href="{{ route('reports.show', $key) }}" class="panel panel-pad d-block text-decoration-none text-reset h-100">
-                <h2 class="mb-1">{{ $title }}</h2>
-                <div class="text-secondary">{{ $desc }}</div>
-            </a>
+            <section class="panel panel-pad h-100">
+                <h2 class="mb-1"><a href="{{ route('reports.show', $key) }}">{{ $title }}</a></h2>
+                <p class="text-secondary">{{ $desc }}</p>
+                <a href="{{ route('reports.show', [$key, 'export' => 'print']) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm" aria-label="Print {{ $title }}"><i class="bi bi-printer" aria-hidden="true"></i> Print report</a>
+            </section>
         </div>
     @endforeach
 </div>

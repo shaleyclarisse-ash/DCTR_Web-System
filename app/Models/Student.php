@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasAccount;
+use App\Support\Options;
 use Illuminate\Database\Eloquent\Model;
 
 class Student extends Model
@@ -22,6 +23,7 @@ class Student extends Model
 
     public function currentEnrollment()
     {
-        return $this->hasOne(Enrollment::class)->latestOfMany();
+        return $this->hasOne(Enrollment::class)->ofMany(['semester' => 'max', 'id' => 'max'],
+            fn ($query) => $query->forSchoolYear(Options::schoolYear())->where('status', 'enrolled'));
     }
 }

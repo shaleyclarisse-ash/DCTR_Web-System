@@ -26,7 +26,7 @@
 </form>
 
 <h2 class="h5 mt-4">{{ $type === 'student' ? 'Student' : 'Trainee' }} accounts</h2>
-<p>Total charged ₱{{ number_format($charged, 2) }} · Collected ₱{{ number_format($collected, 2) }} · Outstanding ₱{{ number_format($charged - $collected, 2) }}</p>
+<p>Total charged ₱{{ number_format($charged, 2) }} · Collected ₱{{ number_format($collected, 2) }} · Outstanding ₱{{ number_format($outstanding, 2) }}</p>
 
 <p class="small text-secondary mb-2" role="status">{{ $accounts->total() }} {{ $accounts->total() === 1 ? 'account' : 'accounts' }}</p>
 <div class="panel table-responsive mobile-card-table">

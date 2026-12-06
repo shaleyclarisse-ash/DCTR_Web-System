@@ -31,13 +31,18 @@ class PortalController extends Controller
         $student = $user->student;
         abort_unless($student, 404, 'No student record is linked to this account.');
 
-        $enrollment = $student->enrollments()->with('section')->latest('id')->first();
+        $current = $student->currentEnrollment()->with('section')->first();
+        $enrollment = $current;
+        if (! $enrollment && $page !== 'schedule') {
+            $enrollment = $student->enrollments()->with('section')
+                ->orderByRaw("replace(school_year, '/', '-') desc")->orderByDesc('semester')->latest('id')->first();
+        }
         $announcements = Announcement::visibleTo($user)->latest()->latest('id');
 
         return view('portal.student', [
             'student' => $student,
             'enrollment' => $enrollment,
-            'schedule' => $enrollment && $page === 'schedule'
+            'schedule' => $current && $page === 'schedule'
                 ? $this->sortByDay(ClassSchedule::with('subject', 'teacher')->where('section_id', $enrollment->section_id)
                     ->whereHas('subject', fn ($subject) => $subject->where('semester', $enrollment->semester))->get())
                 : collect(),

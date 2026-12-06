@@ -56,11 +56,11 @@
     </div>
     <div class="stat-strip dashboard-stat-strip">
     @if ($d['showShs'])
-        <div class="stat"><div class="num">{{ $d['students'] }}</div><div class="lbl">{{ isset($d['schoolYear']) ? 'Students this school year' : 'Active students' }}</div></div>
+        <div class="stat"><div class="num">{{ $d['students'] }}</div><div class="lbl">{{ isset($d['schoolYears']) ? 'Students with enrollment records' : 'Active students' }}</div></div>
         <div class="stat"><div class="num">{{ $d['enrolled'] }}</div><div class="lbl">{{ isset($d['schoolYears']) ? 'Active enrollments' : 'Enrolled this school year' }}</div></div>
     @endif
     @if ($d['showDriving'])
-        <div class="stat"><div class="num">{{ $d['trainees'] }}</div><div class="lbl">{{ isset($d['schoolYear']) ? 'Trainees this school year' : 'Active trainees' }}</div></div>
+        <div class="stat"><div class="num">{{ $d['trainees'] }}</div><div class="lbl">{{ isset($d['schoolYears']) ? 'Trainees with course enrollments' : 'Active trainees' }}</div></div>
         <div class="stat"><div class="num">{{ $d['ongoing'] }}</div><div class="lbl">Ongoing driving courses</div></div>
         <div class="stat"><div class="num">{{ $d['instructors'] }}</div><div class="lbl">Currently active instructors</div></div>
         <div class="stat"><div class="num">{{ $d['vehicles'] }}<small class="fs-6 text-secondary"> / {{ $d['vehicleTotal'] }}</small></div>

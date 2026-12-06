@@ -10,6 +10,8 @@ use App\Models\StudentAttendance;
 use App\Models\Subject;
 use App\Models\TrainingSession;
 use App\Models\User;
+use App\Support\Options;
+use App\Support\Sf2Workbook;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -17,6 +19,10 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+use PhpOffice\PhpSpreadsheet\Writer\Html;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Daily student attendance per class schedule. */
 class AttendanceController extends Controller
@@ -53,7 +59,53 @@ class AttendanceController extends Controller
 
         $schedule = $assigned->find($scheduleId);
         abort_unless($schedule, 403);
-        $schoolYear = $this->schoolYear($month);
+        $oldChanges = old('changes');
+        $draft = is_string($oldChanges) ? json_decode($oldChanges, true) : null;
+
+        return view('attendance.index', $viewData + $this->monthlySheet($schedule, $month) + compact('draft') + ['statuses' => self::STATUSES]);
+    }
+
+    public function sf2(Request $request, Sf2Workbook $export): StreamedResponse|View
+    {
+        $data = $request->validate([
+            'schedule' => 'required|integer',
+            'month' => 'required|date_format:Y-m|before_or_equal:'.today()->format('Y-m'),
+            'export' => 'nullable|in:print',
+        ]);
+        $teacher = $request->user()->hasRole('teacher');
+        $query = $teacher ? $this->schedules($request->user()) : ClassSchedule::with('section', 'subject');
+        $schedule = $query->find($data['schedule']);
+        abort_unless($schedule, $teacher ? 403 : 404);
+        $month = Carbon::parse($data['month'].'-01');
+        $sheet = $this->monthlySheet($schedule, $month);
+
+        if (($data['export'] ?? null) === 'print') {
+            $workbook = $export->build($sheet);
+            $writer = (new Html($workbook))->setEmbedImages(true);
+            $styles = $writer->generateStyles();
+            $table = $writer->generateSheetData();
+            $workbook->disconnectWorksheets();
+
+            return view('attendance.sf2-print', [
+                'title' => 'SF2 – '.$schedule->section->name.' – '.$month->format('F Y'),
+                'styles' => $styles,
+                'table' => $table,
+            ]);
+        }
+
+        return response()->streamDownload(function () use ($export, $sheet) {
+            $workbook = $export->build($sheet);
+            (new Xlsx($workbook))->save('php://output');
+            $workbook->disconnectWorksheets();
+        }, "SF2-{$data['month']}-class-{$schedule->id}.xlsx", [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    private function monthlySheet(ClassSchedule $schedule, Carbon $month): array
+    {
+        $schoolYear = Options::schoolYear($month);
         $activeIds = $this->currentRoster($schedule, $month)->pluck('id')->flip();
         $existing = $this->monthRecords($schedule, $month);
         $remarks = $this->monthRemarks($schedule, $month)->pluck('remark', 'enrollment_id');
@@ -67,10 +119,7 @@ class AttendanceController extends Controller
         $recordedDates = $existing->flatMap(fn (Collection $records) => $records->keys())->flip();
         $days = collect($month->daysUntil($month->copy()->endOfMonth())->toArray())
             ->filter(fn (Carbon $day) => $day->isWeekday() || $day->format('l') === $schedule->day || $recordedDates->has($day->toDateString()));
-        $oldChanges = old('changes');
-        $draft = is_string($oldChanges) ? json_decode($oldChanges, true) : null;
-
-        return view('attendance.index', $viewData + compact('schedule', 'schoolYear', 'activeIds', 'existing', 'remarks', 'rows', 'days', 'draft') + ['statuses' => self::STATUSES]);
+        return compact('schedule', 'month', 'schoolYear', 'activeIds', 'existing', 'remarks', 'rows', 'days');
     }
 
     public function store(Request $request)
@@ -166,17 +215,9 @@ class AttendanceController extends Controller
         });
     }
 
-    private function schoolYear(Carbon $date): string
-    {
-        $startYear = $date->month >= 6 ? $date->year : $date->year - 1;
-
-        return $startYear.'-'.($startYear + 1);
-    }
-
     private function currentRoster(ClassSchedule $schedule, Carbon $month): Builder
     {
-        return Enrollment::where('section_id', $schedule->section_id)->where('status', 'enrolled')
-            ->where('school_year', $this->schoolYear($month))->where('semester', $schedule->subject->semester);
+        return Enrollment::forClass($schedule->section_id, $schedule->subject->semester, Options::schoolYear($month));
     }
 
     private function monthRecords(ClassSchedule $schedule, Carbon $month): Collection
@@ -236,7 +277,7 @@ class AttendanceController extends Controller
             'status' => 'nullable|in:'.implode(',', self::STATUSES),
             'q' => 'nullable|string|max:100',
             'verification' => 'nullable|in:pending,verified',
-            'export' => 'nullable|in:csv',
+            'export' => 'nullable|in:csv,print',
         ]);
         $department = $filters['department'] ?? array_key_first($departments);
         $driving = $department === 'driving';
@@ -255,7 +296,9 @@ class AttendanceController extends Controller
 
         if (isset($filters['export'])) {
             abort_unless($user->hasRole('admin','registrar'), 403);
+        }
 
+        if (($filters['export'] ?? null) === 'csv') {
             return response()->streamDownload(function () use ($query, $headers, $columns) {
                 $output = fopen('php://output', 'w');
                 fputcsv($output, $headers, escape: '');
@@ -272,9 +315,32 @@ class AttendanceController extends Controller
             'subject' => ['Subject', Subject::orderBy('name')->pluck('name', 'id')],
             'teacher' => ['Teacher', User::where('role', 'teacher')->orderBy('name')->pluck('name', 'id')],
         ];
-        $rows = $query->paginate(20)->withQueryString();
+        if (($filters['export'] ?? null) === 'print') {
+            $summary = [];
+            foreach ($choices as $key => [$label, $options]) {
+                if (isset($filters[$key])) {
+                    $summary[] = ['label' => $label, 'value' => $options->get($filters[$key], $filters[$key])];
+                }
+            }
+            foreach (['date' => 'Date', 'status' => 'Status', 'verification' => 'Verification', 'q' => 'Name search'] as $key => $label) {
+                if (isset($filters[$key])) {
+                    $summary[] = ['label' => $label, 'value' => $filters[$key]];
+                }
+            }
 
-        return view('attendance.overview', compact('filters', 'department', 'departments', 'statuses', 'headers', 'columns', 'choices', 'rows'));
+            return view('reports.print', [
+                'title' => $departments[$department].' attendance',
+                'headers' => $headers,
+                'rows' => $query->lazy(250)->map($columns),
+                'filters' => $summary,
+            ]);
+        }
+        $rows = $query->paginate(20)->withQueryString();
+        $sf2Schedules = ! $driving && $user->hasRole('registrar', 'admin')
+            ? ClassSchedule::with('section', 'subject')->orderBy('section_id')->orderBy('day')->orderBy('start_time')->get()
+            : collect();
+
+        return view('attendance.overview', compact('filters', 'department', 'departments', 'statuses', 'headers', 'columns', 'choices', 'rows', 'sf2Schedules'));
     }
 
     private function records(array $filters, bool $driving): Builder

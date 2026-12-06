@@ -11,12 +11,12 @@
     </div>
     <table class="table table-sm">
         <tr><th>OR number</th><td>{{ $payment->or_number }}</td></tr>
-        <tr><th>Date</th><td>{{ $payment->paid_at->format('F d, Y') }}</td></tr>
-        <tr><th>Received from</th><td>{{ $owner->full_name }} ({{ ucfirst($payment->payable_type) }})</td></tr>
+        <tr><th>Date and time</th><td>{{ $payment->recorded_at_label }}</td></tr>
+        <tr><th>Received from</th><td>{{ $owner?->full_name ?? 'Former account #'.$payment->payable_id }} ({{ ucfirst($payment->payable_type) }})</td></tr>
         <tr><th>Amount</th><td class="fw-bold">₱{{ number_format($payment->amount, 2) }}</td></tr>
         <tr><th>Method</th><td>{{ $payment->method_label }}</td></tr>
         @if ($payment->balance_after !== null)<tr><th>Balance at payment</th><td>₱{{ number_format($payment->balance_after, 2) }}</td></tr>@endif
-        @if ($payment->balance_after === null)<tr><th>Current account balance</th><td>₱{{ number_format($owner->balance, 2) }}</td></tr>@endif
+        @if ($payment->balance_after === null && $owner)<tr><th>Current account balance</th><td>₱{{ number_format($owner->balance, 2) }}</td></tr>@endif
         <tr><th>Received by</th><td>{{ $payment->receiver->name ?? '-' }}</td></tr>
         @if ($payment->remarks)<tr><th>Remarks</th><td>{{ $payment->remarks }}</td></tr>@endif
         @if ($payment->requested_at)

@@ -213,7 +213,12 @@ class TrainingSessionController extends CrudController
 
     protected function saved(Model $record, array $data, bool $created, Request $request): ?string
     {
-        return $record->refreshEnrollmentStatus()
+        $completed = $record->refreshEnrollmentStatus();
+        if (! $created && $record->wasChanged('course_enrollment_id')) {
+            CourseEnrollment::lockForUpdate()->findOrFail($record->getPrevious()['course_enrollment_id'])->syncCompletion();
+        }
+
+        return $completed
             ? 'All required sessions are done - the course enrollment is now marked completed.'
             : null;
     }
@@ -244,10 +249,14 @@ class TrainingSessionController extends CrudController
     public function destroy($id)
     {
         return DB::transaction(function () use ($id) {
+            TrainingSession::lockBookingChanges();
             $session = TrainingSession::lockForUpdate()->findOrFail($id);
             abort_if($session->attendance !== null, 403, 'This session has an attendance record.');
 
-            return parent::destroy($id);
+            $response = parent::destroy($id);
+            $session->refreshEnrollmentStatus();
+
+            return $response;
         });
     }
 }

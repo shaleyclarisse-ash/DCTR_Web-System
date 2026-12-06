@@ -14,6 +14,7 @@ use App\Models\TrainingSession;
 use App\Models\User;
 use App\Support\Options;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
 class AttendanceAccessTest extends TestCase
@@ -196,6 +197,106 @@ class AttendanceAccessTest extends TestCase
             'class_schedule_id' => $schedule->id, 'enrollment_id' => $enrollment->id,
             'month' => '2026-11-01', 'remark' => 'Parent notified.',
         ]);
+    }
+
+    public function test_sf2_download_contains_the_selected_months_saved_register_and_working_totals(): void
+    {
+        $this->travelTo(now()->setDate(2026, 9, 1));
+        $teacher = $this->user('teacher');
+        [$schedule, $enrollment] = $this->schoolClass($teacher, schoolYear: '2026-2027');
+        $schedule->update(['day' => 'Monday']);
+        $enrollment->student->update(['sex' => 'Male']);
+        $student = Student::create(['first_name' => 'Another', 'last_name' => 'Learner', 'sex' => 'Female']);
+        $second = $student->enrollments()->create(['section_id' => $schedule->section_id,
+            'school_year' => '2026-2027', 'semester' => '1st']);
+        $params = ['schedule' => $schedule->id, 'month' => '2026-08'];
+        $this->actingAs($teacher)->post(route('attendance.store'), $params + [
+            'changes' => json_encode([
+                'marks' => ['2026-08-03' => [$enrollment->id => 'absent', $second->id => 'late'],
+                    '2026-08-31' => [$enrollment->id => 'present', $second->id => 'excused']],
+                'remarks' => [$second->id => '=Monthly note'],
+            ]),
+        ])->assertSessionHasNoErrors();
+
+        $response = $this->get(route('attendance.sf2', $params))->assertDownload("SF2-2026-08-class-{$schedule->id}.xlsx");
+        $this->get(route('attendance.sf2', $params + ['export' => 'print']))->assertOk()
+            ->assertSee('School Form 2 (SF2) Daily Attendance Report of Learners')
+            ->assertSee('Learner, Sample')->assertSee('=Monthly note')->assertSee('Combined total per day');
+        $file = tmpfile();
+        try {
+            fwrite($file, $response->streamedContent());
+            $book = IOFactory::load(stream_get_meta_data($file)['uri']);
+            $sheet = $book->getSheetByName('SF2');
+            $this->assertSame('411667', $sheet->getCell('C3')->getValue());
+            $this->assertSame('August', $sheet->getCell('Z3')->getValue());
+            $this->assertSame($schedule->section->name, $sheet->getCell('Z4')->getValue());
+            $this->assertSame('Learner, Sample', $sheet->getCell('B9')->getValue());
+            $this->assertSame('A', $sheet->getCell('C9')->getValue());
+            $this->assertSame('T', $sheet->getCell('C11')->getValue());
+            $this->assertSame('P', $sheet->getCell('W9')->getValue());
+            $this->assertSame('E', $sheet->getCell('W11')->getValue());
+            $this->assertNull($sheet->getCell('D9')->getValue());
+            $this->assertSame('=Monthly note', $sheet->getCell('Z11')->getValue());
+            $this->assertFalse($sheet->getCell('Z11')->isFormula());
+            $this->assertEquals(1, $sheet->getCell('X9')->getCalculatedValue());
+            $this->assertEquals(1, $sheet->getCell('Y11')->getCalculatedValue());
+            $this->assertEquals(1, $sheet->getCell('C13')->getCalculatedValue());
+            $this->assertSame('', $sheet->getCell('D13')->getCalculatedValue());
+            $sheet->setCellValue('C9', 'P');
+            $book->getCalculationEngine()->clearCalculationCache();
+            $this->assertEquals(0, $sheet->getCell('X9')->getCalculatedValue());
+            $this->assertEquals(2, $sheet->getCell('C13')->getCalculatedValue());
+            $book->disconnectWorksheets();
+        } finally {
+            fclose($file);
+        }
+    }
+
+    public function test_sf2_export_checks_role_schedule_and_month(): void
+    {
+        [$schedule] = $this->schoolClass($this->user('teacher'));
+        $params = ['schedule' => $schedule->id, 'month' => today()->format('Y-m')];
+        $url = route('attendance.sf2', $params);
+        $this->actingAs($this->user('teacher'))->get($url)->assertForbidden();
+        $this->get(route('attendance.sf2', $params + ['export' => 'print']))->assertForbidden();
+        $this->actingAs($this->user('driving_staff'))->get($url)->assertForbidden();
+        $this->actingAs($this->user('registrar'))->get(route('attendance.index'))->assertSee('Export SF2');
+        $this->get($url)->assertDownload();
+        $this->actingAs($this->user('admin'))->get($url)->assertDownload();
+        $this->getJson(route('attendance.sf2', ['schedule' => $schedule->id, 'month' => today()->addMonthNoOverflow()->format('Y-m')]))
+            ->assertUnprocessable()->assertJsonValidationErrors('month');
+    }
+
+    public function test_printed_attendance_includes_every_matching_record(): void
+    {
+        [$schedule, $enrollment] = $this->schoolClass($this->user('teacher'));
+        for ($day = 1; $day <= 22; $day++) {
+            $enrollment->attendances()->create([
+                'class_schedule_id' => $schedule->id, 'date' => sprintf('2026-08-%02d', $day),
+                'status' => $day === 22 ? 'absent' : 'present',
+            ]);
+        }
+        $url = route('attendance.index', ['status' => 'present', 'export' => 'print']);
+        $this->actingAs($this->user('registrar'))->get($url)->assertOk()
+            ->assertSee('2026-08-21')->assertSee('2026-08-01')->assertDontSee('2026-08-22');
+        $this->actingAs($this->user('shs_staff'))->get($url)->assertForbidden();
+    }
+
+    public function test_reports_page_links_staff_to_their_attendance_overview(): void
+    {
+        $sf2 = route('attendance.index', ['department' => 'shs']).'#monthly-sf2';
+        foreach (['admin', 'registrar', 'shs_staff', 'driving_staff'] as $role) {
+            $page = $this->actingAs($this->user($role))->get(route('reports.index'))->assertOk()
+                ->assertSee('href="'.route('attendance.index').'">Attendance report</a>', false);
+            if (in_array($role, ['admin', 'registrar'], true)) {
+                $page->assertSee($sf2);
+                $this->get(route('attendance.index', ['department' => 'shs']))->assertOk()->assertSee('id="monthly-sf2"', false);
+            } else {
+                $page->assertDontSee($sf2);
+                $this->get(route('attendance.index'))->assertOk()
+                    ->assertViewHas('department', $role === 'shs_staff' ? 'shs' : 'driving');
+            }
+        }
     }
 
     public function test_monthly_attendance_rejects_future_dates_and_outside_roster_remarks(): void

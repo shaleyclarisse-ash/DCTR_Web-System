@@ -8,6 +8,6 @@
     <div class="col-md-auto"><label><input type="checkbox" name="pending" value="1" @checked(request()->boolean('pending'))> Pending reversal only</label></div>
     <div class="col-md-auto"><button class="btn btn-ink">Search receipts</button></div>
 </form>
-@include('payments.receipt-table')
+@include('payments.receipt-table', ['showPaymentDate' => false])
 {{ $receipts->links() }}
 @endsection

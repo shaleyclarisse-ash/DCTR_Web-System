@@ -5,7 +5,7 @@
     <div><h1>{{ $title }}</h1><div class="sub">DCTR College &amp; Driving School, Inc. &middot; generated {{ now()->format('M d, Y h:i A') }}</div></div>
     <div class="d-flex gap-2 no-print">
         <a href="{{ route('reports.index') }}" class="btn btn-outline-secondary">Back</a>
-        <button class="btn btn-ink" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+        <a class="btn btn-ink" href="{{ request()->fullUrlWithQuery(['export' => 'print']) }}" target="_blank" rel="noopener"><i class="bi bi-printer" aria-hidden="true"></i> Print report</a>
         <a class="btn btn-accent" href="{{ request()->fullUrlWithQuery(['export' => 'csv']) }}"><i class="bi bi-filetype-csv"></i> Export CSV</a>
     </div>
 </div>
@@ -30,16 +30,7 @@
 @endif
 
 <div class="panel table-responsive">
-    <table class="table table-sm">
-        <thead><tr>@foreach ($headers as $h)<th scope="col">{{ $h }}</th>@endforeach</tr></thead>
-        <tbody>
-        @forelse ($rows as $row)
-            <tr @if (($row[3] ?? '') === 'TOTAL') class="fw-bold" @endif>@foreach ($row as $cell)<td>{{ $cell }}</td>@endforeach</tr>
-        @empty
-            <tr><td colspan="{{ count($headers) }}" class="empty">No data for this report.</td></tr>
-        @endforelse
-        </tbody>
-    </table>
+    @include('reports.table')
 </div>
 <div class="text-secondary small mt-2">{{ count($rows) }} row(s)</div>
 @endsection

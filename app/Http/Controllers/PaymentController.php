@@ -55,6 +55,8 @@ class PaymentController extends Controller
             'accounts' => $query->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate(15)->withQueryString(),
             'charged' => (float) Charge::where('payable_type', $type)->sum('amount'),
             'collected' => (float) Payment::posted()->where('payable_type', $type)->sum('amount'),
+            'outstanding' => DB::query()->fromSub($class::selectRaw("({$due}) as balance", [$type, $type]), 'account_balances')
+                ->where('balance', '>', 0)->sum('balance'),
         ]);
     }
 
@@ -73,15 +75,13 @@ class PaymentController extends Controller
 
     public function storeCharge(Request $request, string $type, int $id)
     {
-        $owner = $this->owner($type, $id);
-
         $data = $request->validate([
             'description' => 'required|string|max:255',
             'amount' => 'required|numeric|min:0.01|max:9999999',
             'due_date' => 'nullable|date',
         ]);
 
-        $owner->charges()->create($data);
+        DB::transaction(fn () => $this->owner($type, $id, lock: true)->charges()->create($data));
 
         return back()->with('success', 'Charge added.');
     }
@@ -117,7 +117,7 @@ class PaymentController extends Controller
 
     public function receipt(Payment $payment)
     {
-        $owner = $this->owner($payment->payable_type, $payment->payable_id);
+        $owner = $payment->payable;
 
         return view('payments.receipt', ['payment' => $payment->load('receiver'), 'owner' => $owner]);
     }

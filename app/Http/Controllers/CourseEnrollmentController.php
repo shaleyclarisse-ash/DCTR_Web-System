@@ -7,6 +7,7 @@ use App\Models\Course;
 use App\Models\CourseEnrollment;
 use App\Models\Payment;
 use App\Models\Trainee;
+use App\Models\TrainingSession;
 use App\Models\User;
 use App\Support\Options;
 use Illuminate\Database\Eloquent\Builder;
@@ -133,6 +134,9 @@ class CourseEnrollmentController extends CrudController
     {
         $errors = [];
         $traineeId = $data['trainee_id'] ?? $record?->trainee_id;
+        if ($data['status'] === 'completed' && ($record?->completedSessions()->count() ?? 0) < Course::findOrFail($data['course_id'])->required_sessions) {
+            $errors['status'] = 'Complete the required training sessions before marking this enrollment completed.';
+        }
 
         if (! $traineeId) {
             foreach ([
@@ -221,17 +225,26 @@ class CourseEnrollmentController extends CrudController
 
     public function store(Request $request)
     {
-        return DB::transaction(fn () => parent::store($request));
+        return DB::transaction(function () use ($request) {
+            TrainingSession::lockBookingChanges();
+
+            return parent::store($request);
+        }, 3);
     }
 
     public function update(Request $request, $id)
     {
-        return DB::transaction(fn () => parent::update($request, $id));
+        return DB::transaction(function () use ($request, $id) {
+            TrainingSession::lockBookingChanges();
+
+            return parent::update($request, $id);
+        }, 3);
     }
 
     protected function saved(Model $record, array $data, bool $created, Request $request): ?string
     {
         $messages = [];
+        $record->syncCompletion();
 
         if ($created && $record->course->fee > 0) {
             $record->trainee->charges()->create([

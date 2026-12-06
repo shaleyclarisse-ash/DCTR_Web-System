@@ -67,18 +67,8 @@ class TrainingSession extends Model
         return $errors;
     }
 
-    /** Mark the course enrollment "completed" once every required session is done. */
     public function refreshEnrollmentStatus(): bool
     {
-        $enrollment = $this->courseEnrollment()->with('course')->first();
-
-        if ($enrollment->status === 'ongoing'
-            && $enrollment->completedSessions()->count() >= $enrollment->course->required_sessions) {
-            $enrollment->update(['status' => 'completed']);
-
-            return true;
-        }
-
-        return false;
+        return $this->courseEnrollment()->lockForUpdate()->firstOrFail()->syncCompletion();
     }
 }

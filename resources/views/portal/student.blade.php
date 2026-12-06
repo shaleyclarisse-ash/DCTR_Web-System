@@ -51,12 +51,12 @@
         <div class="panel">
             <div class="panel-head"><h2>Recent payments</h2></div>
             <div class="table-responsive"><table class="table">
-                <thead><tr><th scope="col">OR no.</th><th scope="col">Date</th><th scope="col">Method</th><th scope="col" class="text-end">Amount</th></tr></thead>
+                <thead><tr><th scope="col">OR no.</th><th scope="col">Payment date</th><th scope="col">Recorded at (PHT)</th><th scope="col">Method</th><th scope="col" class="text-end">Amount</th></tr></thead>
                 <tbody>
                 @forelse ($payments as $p)
-                    <tr><td>{{ $p->or_number }}</td><td>{{ $p->paid_at->format('M d, Y') }}</td><td>{{ $p->method_label }}</td><td class="text-end">₱{{ number_format($p->amount, 2) }}</td></tr>
+                    <tr><td>{{ $p->or_number }}</td><td>{{ $p->paid_at->format('M d, Y') }}</td><td>{{ $p->recorded_at_label }}</td><td>{{ $p->method_label }}</td><td class="text-end">₱{{ number_format($p->amount, 2) }}</td></tr>
                 @empty
-                    <tr><td colspan="4" class="empty">No payments yet.</td></tr>
+                    <tr><td colspan="5" class="empty">No payments yet.</td></tr>
                 @endforelse
                 </tbody>
             </table></div>

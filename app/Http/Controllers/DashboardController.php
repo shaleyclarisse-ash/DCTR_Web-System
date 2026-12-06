@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Announcement;
-use App\Models\Charge;
 use App\Models\ClassSchedule;
 use App\Models\CourseEnrollment;
 use App\Models\Enrollment;
@@ -62,21 +61,21 @@ class DashboardController extends Controller
 
         // ---------------- Senior High School ----------------
         if ($showShs) {
-            $inYear = fn ($query) => $query->where('school_year', $schoolYear);
-            $students = $schoolYear ? Student::whereHas('enrollments', $inYear) : Student::where('status', 'active');
-            $d['students'] = (clone $students)->count();
+            $inYear = fn ($query) => $query->forSchoolYear($schoolYear);
+            $enrollments = Enrollment::when($schoolYear, $inYear);
+            $d['students'] = $user->hasRole('admin') ? (clone $enrollments)->distinct()->count('student_id') : Student::where('status', 'active')->count();
             $enrollmentYear = $user->hasRole('admin') ? $schoolYear : $currentYear;
             $d['enrolled'] = Enrollment::where('status', 'enrolled')
-                ->when($enrollmentYear, fn ($query) => $query->where('school_year', $enrollmentYear))->count();
+                ->when($enrollmentYear, fn ($query) => $query->forSchoolYear($enrollmentYear))->count();
 
-            if ($schoolYear) {
-                $d['byStrand'] = Enrollment::where('school_year', $schoolYear)
+            if ($user->hasRole('admin')) {
+                $d['byStrand'] = $enrollments
                     ->join('sections', 'sections.id', '=', 'enrollments.section_id')
                     ->join('students', 'students.id', '=', 'enrollments.student_id')
                     ->selectRaw('coalesce(sections.strand, students.strand, ?) as label, count(distinct students.id) as total', ['Unassigned'])
                     ->groupBy('label')->pluck('total', 'label');
             } else {
-                $d['byStrand'] = $students->selectRaw('coalesce(strand, ?) as label, count(*) as total', ['Unassigned'])
+                $d['byStrand'] = Student::where('status', 'active')->selectRaw('coalesce(strand, ?) as label, count(*) as total', ['Unassigned'])
                     ->groupBy('strand')->pluck('total', 'label');
             }
 
@@ -99,7 +98,7 @@ class DashboardController extends Controller
         if ($showDriving) {
             $enrolledInPeriod = fn ($query) => $query->whereBetween('enrolled_at', $dates);
             $courses = CourseEnrollment::when($dates, $enrolledInPeriod);
-            $d['trainees'] = $dates ? (clone $courses)->distinct()->count('trainee_id') : Trainee::where('status', 'active')->count();
+            $d['trainees'] = $user->hasRole('admin') ? (clone $courses)->distinct()->count('trainee_id') : Trainee::where('status', 'active')->count();
             $d['ongoing'] = (clone $courses)->where('status', 'ongoing')->count();
             $d['instructors'] = Instructor::where('status', 'active')->count();
             $d['vehicles'] = Vehicle::where('status', 'available')->count();
@@ -107,7 +106,7 @@ class DashboardController extends Controller
             $d['vehiclesToday'] = TrainingSession::whereDate('session_date', today())->where('status', '!=', 'cancelled')
                 ->whereNotNull('vehicle_id')->distinct()->count('vehicle_id');
 
-            $d['byCourse'] = $courses->join('courses', 'courses.id', '=', 'course_enrollments.course_id')
+            $d['byCourse'] = (clone $courses)->join('courses', 'courses.id', '=', 'course_enrollments.course_id')
                 ->selectRaw('courses.code as label, count(*) as total')->groupBy('courses.code')->pluck('total', 'label');
 
             $d['sessionStatus'] = TrainingSession::when($dates, fn ($query) => $query->whereBetween('session_date', $dates))
@@ -117,18 +116,14 @@ class DashboardController extends Controller
                 ->where('status', 'scheduled')->whereBetween('session_date', [today(), today()->addDays(7)])
                 ->orderBy('session_date')->orderBy('start_time')->take(8)->get();
 
-            $d['progress'] = CourseEnrollment::with('trainee', 'course')->withCount('completedSessions')
+            $d['progress'] = $courses->with('trainee', 'course')->withCount('completedSessions')
                 ->where('status', 'ongoing')->latest('id')->take(6)->get();
         }
 
         // ---------------- Finance (limited to the department) ----------------
-        $charged = (float) Charge::whereIn('payable_type', $types)->sum('amount');
         $payments = Payment::posted()->whereIn('payable_type', $types);
-        $collected = (float) (clone $payments)->sum('amount');
-        $d['charged'] = $charged;
         $payments->when($dates, fn ($query) => $query->whereBetween('paid_at', $dates));
-        $d['collected'] = $dates ? (float) (clone $payments)->sum('amount') : $collected;
-        $d['outstanding'] = $charged - $collected;
+        $d['collected'] = (float) (clone $payments)->sum('amount');
 
         $firstMonth = $dates ? Carbon::parse($dates[0]) : now()->startOfMonth()->subMonths(5);
         $months = collect(range(0, $dates ? 11 : 5))->map(fn ($i) => $firstMonth->copy()->addMonths($i));
@@ -145,8 +140,10 @@ class DashboardController extends Controller
                     'type' => $type, 'id' => $a->id, 'name' => $a->full_name, 'balance' => $a->charged - $a->paid,
                 ]));
         }
-        $d['withBalance'] = $accounts->where('balance', '>', 0)->count();
-        $d['topBalances'] = $accounts->where('balance', '>', 0)->sortByDesc('balance')->take(6);
+        $owing = $accounts->where('balance', '>', 0);
+        $d['outstanding'] = $owing->sum('balance');
+        $d['withBalance'] = $owing->count();
+        $d['topBalances'] = $owing->sortByDesc('balance')->take(6);
 
         $d['announcements'] = Announcement::visibleTo($user)->latest()->take(4)->get();
 
@@ -156,8 +153,7 @@ class DashboardController extends Controller
     private function schoolYears(string $currentYear): Collection
     {
         $years = Enrollment::distinct()->pluck('school_year')->push($currentYear)
-            ->filter(fn ($year) => preg_match('/^(\d{4})-(\d{4})$/D', $year, $parts)
-                && (int) $parts[2] === (int) $parts[1] + 1);
+            ->map(fn ($year) => Options::normalizeSchoolYear($year))->filter();
 
         // Driving and payment records can predate the first SHS enrollment.
         foreach ([CourseEnrollment::class => 'enrolled_at', TrainingSession::class => 'session_date', Payment::class => 'paid_at'] as $model => $column) {
@@ -186,7 +182,7 @@ class DashboardController extends Controller
         $marked = $attended + ($marks['absent'] ?? 0);
         $recorded = $records->get(['class_schedule_id', 'enrollment_id'])->groupBy('class_schedule_id');
         $schedules = ClassSchedule::with(['subject', 'section.enrollments' => fn ($query) => $query
-            ->where('status', 'enrolled')->where('school_year', Options::schoolYear())])
+            ->where('status', 'enrolled')->forSchoolYear(Options::schoolYear())])
             ->where('day', today()->format('l'))->get();
         $pending = $schedules->filter(function ($schedule) use ($recorded) {
             $expected = $schedule->section->enrollments->where('semester', $schedule->subject->semester)->pluck('id');

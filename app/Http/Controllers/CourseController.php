@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Course;
+use App\Models\TrainingSession;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /** Driving courses, e.g. Theoretical Driving Course (TDC) and Practical Driving Course (PDC). */
 class CourseController extends CrudController
@@ -13,6 +16,26 @@ class CourseController extends CrudController
     protected function route(): string { return 'courses'; }
     protected function search(): array { return ['code', 'name']; }
     protected function counts(): array { return ['courseEnrollments']; }
+
+    public function update(Request $request, $id)
+    {
+        return DB::transaction(function () use ($request, $id) {
+            TrainingSession::lockBookingChanges();
+
+            return parent::update($request, $id);
+        }, 3);
+    }
+
+    protected function saved(Model $record, array $data, bool $created, Request $request): ?string
+    {
+        if ($record->wasChanged('required_sessions')) {
+            foreach ($record->courseEnrollments()->where('status', '!=', 'dropped')->lazyById() as $enrollment) {
+                $enrollment->setRelation('course', $record)->syncCompletion();
+            }
+        }
+
+        return null;
+    }
 
     protected function columns(): array
     {

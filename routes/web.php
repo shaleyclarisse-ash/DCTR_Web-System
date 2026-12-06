@@ -94,6 +94,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/attendance', [AttendanceController::class, 'index'])
         ->middleware('role:registrar,shs_staff,driving_staff,teacher')->name('attendance.index');
+    Route::get('/attendance/sf2', [AttendanceController::class, 'sf2'])
+        ->middleware('role:registrar,teacher')->name('attendance.sf2');
     Route::post('/attendance', [AttendanceController::class, 'store'])
         ->middleware('role:teacher')->name('attendance.store');
     Route::post('/attendance/{department}/{id}/verify', [AttendanceController::class, 'verify'])

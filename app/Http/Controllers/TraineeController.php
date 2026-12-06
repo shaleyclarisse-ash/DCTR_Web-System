@@ -8,7 +8,7 @@ use App\Support\Options;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 
-class TraineeController extends CrudController
+class TraineeController extends LearnerController
 {
     use CreatesLoginAccount;
 

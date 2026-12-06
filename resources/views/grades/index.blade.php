@@ -4,6 +4,12 @@
 <div class="page-head"><div><h1>Grades</h1><div class="sub">Enter quarterly grades per class. Passing grade is 75.</div></div></div>
 
 <form method="GET" class="panel panel-pad mb-3 d-flex gap-2 flex-wrap">
+    <label for="grades-year" class="align-self-center">School year</label>
+    <select id="grades-year" name="school_year" class="form-select w-auto">
+        @foreach ($years as $option)
+            <option value="{{ $option }}" @selected($option === $year)>{{ $option }}</option>
+        @endforeach
+    </select>
     <select name="class" class="form-select" style="max-width:640px" onchange="this.form.submit()">
         <option value="">-- Select a class (section | subject) --</option>
         @foreach ($classes as $k => $label)
@@ -16,10 +22,11 @@
 @if ($key && $rows->isNotEmpty())
 <form method="POST" action="{{ route('grades.store') }}">
     @csrf
+    <input type="hidden" name="school_year" value="{{ $year }}">
     <input type="hidden" name="class" value="{{ $key }}">
     <div class="panel table-responsive">
         <table class="table">
-            <thead><tr><th scope="col">Student</th><th scope="col">Q1</th><th scope="col">Q2</th><th scope="col">Q3</th><th scope="col">Q4</th><th scope="col">Final average</th><th scope="col">Remarks</th></tr></thead>
+            <thead><tr><th scope="col">Student</th><th scope="col">Q1</th><th scope="col">Q2</th><th scope="col">Q3</th><th scope="col">Q4</th><th scope="col">Average to date</th><th scope="col">Remarks</th></tr></thead>
             <tbody>
             @foreach ($rows as $e)
                 <tr data-row>
@@ -47,8 +54,13 @@ document.querySelectorAll('[data-row]').forEach(row => {
         const avg = v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
         row.querySelector('[data-avg]').textContent = avg === null ? '-' : avg.toFixed(2);
         const r = row.querySelector('[data-remark]');
-        r.textContent = avg === null ? '' : (avg >= 75 ? 'Passed' : 'Needs assistance');
-        r.className = avg === null ? '' : (avg >= 75 ? 'text-success' : 'text-danger');
+        if (v.length < 4) {
+            r.textContent = v.length ? 'In progress' : '';
+            r.className = 'text-secondary';
+        } else {
+            r.textContent = avg >= 75 ? 'Passed' : 'Needs assistance';
+            r.className = avg >= 75 ? 'text-success' : 'text-danger';
+        }
     };
     row.addEventListener('input', calc); calc();
 });

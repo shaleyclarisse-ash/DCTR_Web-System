@@ -43,14 +43,14 @@
         <div class="panel">
             <div class="panel-head"><h2>Payments</h2></div>
             <div class="table-responsive"><table class="table">
-                <thead><tr><th>OR no.</th><th>Date</th><th>Method</th><th class="text-end">Amount</th><th></th></tr></thead>
+                <thead><tr><th>OR no.</th><th>Payment date</th><th>Recorded at (PHT)</th><th>Method</th><th class="text-end">Amount</th><th></th></tr></thead>
                 <tbody>
                 @forelse ($payments as $p)
-                    <tr><td>{{ $p->or_number }}</td><td>{{ $p->paid_at->format('M d, Y') }}</td><td>{{ $p->method_label }}</td>
+                    <tr><td>{{ $p->or_number }}</td><td>{{ $p->paid_at->format('M d, Y') }}</td><td>{{ $p->recorded_at_label }}</td><td>{{ $p->method_label }}</td>
                         <td class="text-end">₱{{ number_format($p->amount, 2) }}</td>
                         <td class="text-end"><a target="_blank" href="{{ route('payments.receipt', $p->id) }}" title="Print receipt"><i class="bi bi-printer"></i></a></td></tr>
                 @empty
-                    <tr><td colspan="5" class="empty">No payments yet.</td></tr>
+                    <tr><td colspan="6" class="empty">No payments yet.</td></tr>
                 @endforelse
                 </tbody>
             </table></div>
@@ -60,7 +60,7 @@
                 <div class="col-12 fw-semibold small">Record payment</div>
                 <div class="col-md-4"><input name="or_number" class="form-control" placeholder="OR number" required value="{{ old('or_number', $nextOr) }}"></div>
                 <div class="col-md-4"><input name="amount" type="number" step="0.01" min="0.01" max="{{ $balance }}" class="form-control" required value="{{ old('amount', $balance) }}"></div>
-                <div class="col-md-4"><input name="paid_at" type="date" class="form-control" required value="{{ old('paid_at', \App\Models\Payment::businessDate()) }}"></div>
+                <div class="col-md-4"><input name="paid_at" type="date" class="form-control" aria-label="Payment date" required value="{{ old('paid_at', \App\Models\Payment::businessDate()) }}"></div>
                 <div class="col-md-4">
                     <select name="method" class="form-select">
                         @foreach (['cash' => 'Cash', 'gcash' => 'GCash', 'bank' => 'Bank transfer', 'other' => 'Other'] as $k => $v)

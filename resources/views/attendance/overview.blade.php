@@ -64,10 +64,32 @@
         <a class="btn btn-outline-secondary" href="{{ route('attendance.index', ['department' => $department]) }}">Clear filters</a>
         @if (auth()->user()->hasRole('admin','registrar'))
             <button class="btn btn-outline-primary" type="submit" name="export" value="csv"><i class="bi bi-download me-1" aria-hidden="true"></i> Export CSV</button>
-            <button class="btn btn-outline-secondary no-print" type="button" onclick="window.print()"><i class="bi bi-printer me-1" aria-hidden="true"></i> Print page</button>
+            <button class="btn btn-outline-secondary" type="submit" name="export" value="print" formtarget="_blank"><i class="bi bi-printer me-1" aria-hidden="true"></i> Print report</button>
         @endif
     </div>
 </form>
+@if ($department === 'shs' && auth()->user()->hasRole('admin','registrar'))
+    <form id="monthly-sf2" method="GET" action="{{ route('attendance.sf2') }}" class="panel panel-pad mb-3">
+        <h2>Monthly attendance (SF2)</h2>
+        <div class="row g-3 align-items-end">
+            <div class="col-sm">
+                <label for="sf2-schedule" class="form-label">Class schedule</label>
+                <select id="sf2-schedule" name="schedule" class="form-select" required>
+                    <option value="">Select class schedule</option>
+                    @foreach ($sf2Schedules as $schedule)
+                        <option value="{{ $schedule->id }}" @selected((string) old('schedule') === (string) $schedule->id)>{{ $schedule->section->label }} | {{ $schedule->subject->code }} | {{ $schedule->day }} {{ $schedule->time_range }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-sm-auto">
+                <label for="sf2-month" class="form-label">Report month</label>
+                <input id="sf2-month" type="month" name="month" value="{{ old('month', substr($filters['date'] ?? today()->toDateString(), 0, 7)) }}" max="{{ today()->format('Y-m') }}" class="form-control" required>
+            </div>
+            <div class="col-sm-auto"><button class="btn btn-outline-primary">Export SF2 (Excel)</button></div>
+            <div class="col-sm-auto"><button class="btn btn-outline-secondary" name="export" value="print" formtarget="_blank">Print SF2</button></div>
+        </div>
+    </form>
+@endif
 <p class="small text-secondary" role="status">{{ $rows->total() }} {{ Str::plural('record', $rows->total()) }}</p>
 <div class="panel table-responsive mobile-card-table">
     <table class="table table-hover">

@@ -45,6 +45,18 @@ class DocumentationAlignmentTest extends TestCase
         $this->assertDatabaseCount('shared_profiles', 1);
     }
 
+    public function test_printed_collections_use_the_selected_dates_and_report_permissions(): void
+    {
+        $student = Student::create(['first_name' => 'Sample', 'last_name' => 'Payer']);
+        foreach (['2026-08-31' => 'EARLIER-OR', '2026-09-01' => 'SEPTEMBER-OR'] as $date => $number) {
+            $student->payments()->create(['paid_at' => $date, 'or_number' => $number, 'amount' => 100]);
+        }
+        $url = route('reports.show', ['collections', 'export' => 'print', 'from' => '2026-09-01', 'to' => '2026-09-30']);
+        $this->actingAs($this->user('admin'))->get($url)->assertOk()->assertViewIs('reports.print')
+            ->assertSee('2026-09-30')->assertSee('SEPTEMBER-OR')->assertSee('TOTAL')->assertDontSee('EARLIER-OR');
+        $this->actingAs($this->user('registrar'))->get($url)->assertNotFound();
+    }
+
     public function test_shs_and_driving_reschedules_reach_only_the_assigned_portals_and_exports_include_ids(): void
     {
         $section = Section::create(['name' => 'Test section', 'grade_level' => '11']);

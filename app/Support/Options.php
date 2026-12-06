@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Carbon\CarbonInterface;
+
 /** Shared dropdown values and helpers. */
 class Options
 {
@@ -42,9 +44,21 @@ class Options
         ];
     }
 
-    public static function schoolYear(): string
+    public static function schoolYear(?CarbonInterface $date = null): string
     {
-        $y = (int) date('Y');
-        return ((int) date('n') >= 6) ? "{$y}-".($y + 1) : ($y - 1)."-{$y}";
+        $date ??= today();
+        $start = $date->month >= 6 ? $date->year : $date->year - 1;
+
+        return $start.'-'.($start + 1);
+    }
+
+    public static function normalizeSchoolYear(string $value): ?string
+    {
+        if (preg_match('~^([1-9]\d{3})[-/](\d{4})$~D', trim($value), $years)
+            && (int) $years[2] === (int) $years[1] + 1) {
+            return $years[1].'-'.$years[2];
+        }
+
+        return null;
     }
 }

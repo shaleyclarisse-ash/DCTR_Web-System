@@ -24,6 +24,10 @@
         <div class="col-sm-auto">
             <button class="btn btn-ink w-100">Load sheet</button>
         </div>
+        <div class="col-sm-auto">
+            <button type="submit" class="btn btn-outline-primary" formaction="{{ route('attendance.sf2') }}">Export saved SF2 (Excel)</button>
+            <button type="submit" class="btn btn-outline-secondary" formaction="{{ route('attendance.sf2') }}" formtarget="_blank" name="export" value="print">Print saved SF2</button>
+        </div>
     </div>
 </form>
 

@@ -7,6 +7,6 @@
 </div>
 @include('payments.collection-totals')
 <h2 class="h5">Receipts for today</h2>
-@include('payments.receipt-table')
+@include('payments.receipt-table', ['showPaymentDate' => true])
 {{ $receipts->links() }}
 @endsection

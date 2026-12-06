@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
-class StudentController extends CrudController
+class StudentController extends LearnerController
 {
     use CreatesLoginAccount;
 

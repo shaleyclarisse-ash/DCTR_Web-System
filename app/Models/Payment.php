@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Payment extends Model
 {
+    private const BUSINESS_TIMEZONE = 'Asia/Manila';
+
     protected $guarded = [];
     protected $casts = ['amount' => 'decimal:2', 'paid_at' => 'date', 'requested_at' => 'datetime', 'reversed_at' => 'datetime'];
 
@@ -20,7 +22,12 @@ class Payment extends Model
 
     public static function businessDate(): string
     {
-        return now('Asia/Manila')->toDateString();
+        return now(self::BUSINESS_TIMEZONE)->toDateString();
+    }
+
+    public function getRecordedAtLabelAttribute(): string
+    {
+        return $this->created_at?->copy()->setTimezone(self::BUSINESS_TIMEZONE)->format('M j, Y g:i:s A') ?? 'Unavailable';
     }
 
     public static function collectionsFor(int $cashierId, string $date): array
