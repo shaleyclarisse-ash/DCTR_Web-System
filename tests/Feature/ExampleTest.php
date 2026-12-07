@@ -37,6 +37,6 @@ class ExampleTest extends TestCase
             ->assertRedirect(route('dashboard'));
         $this->get('/')->assertRedirect(route('dashboard'));
         $this->get(route('dashboard'))->assertRedirect(route($portal));
-        $this->get(route('portal.vmv'))->assertOk()->assertSeeText('Trustworthiness');
+        $this->get(route('portal.vmv'))->assertOk()->assertSee('src="'.asset('documents/dctr-background-vmv.pdf').'#view=FitH"', false);
     }
 }

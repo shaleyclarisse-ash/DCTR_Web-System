@@ -1,14 +1,9 @@
 @extends('layouts.app')
 @section('title', 'About DCTR')
-@push('styles')
-    <link rel="stylesheet" href="{{ asset('css/school.css') }}">
-@endpush
 @section('content')
     <div class="page-head">
         <h1>About DCTR</h1>
-        <a class="btn btn-ink" href="{{ asset('documents/dctr-background-vmv.pdf') }}" download>Download school background</a>
+        <a class="btn btn-ink" href="{{ asset('documents/dctr-background-vmv.pdf') }}" download>Download PDF</a>
     </div>
-    <div class="school-site school-profile">
-        @include('partials.school-profile')
-    </div>
+    <iframe class="panel w-100" style="height: 78vh" src="{{ asset('documents/dctr-background-vmv.pdf') }}#view=FitH" title="DCTR Background, Mission, Vision, and Core Values"></iframe>
 @endsection

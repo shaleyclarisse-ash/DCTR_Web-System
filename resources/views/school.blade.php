@@ -35,8 +35,8 @@
                     <a class="school-button" href="#programs">Explore Our Programs <span aria-hidden="true">&darr;</span></a>
                 </div>
                 <figure class="campus-photo">
-                    <img src="{{ asset('images/dctr-campus.jpg') }}" alt="The DCTR campus entrance with the college and driving school sign above the gate." width="822" height="848" fetchpriority="high">
-                    <figcaption>DCTR Campus <span>Digos City, Davao del Sur</span></figcaption>
+                    <img src="{{ asset('images/dctr-campus.jpg') }}" alt="The DCTR College and Driving School sign above the entrance gate." width="822" height="848" fetchpriority="high">
+                    <figcaption><span>Digos City, Davao del Sur</span></figcaption>
                 </figure>
             </div>
         </section>
