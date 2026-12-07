@@ -266,9 +266,6 @@ textarea.form-control { min-height: 7rem; }
 .instructor-update-form .instructor-attendance { width:118px; }
 .instructor-update-form .instructor-score { width:84px; }
 .instructor-update-form .instructor-remarks { width:160px; flex:1 1 125px; }
-.vmv-page-head { margin-bottom:1rem; }
-.vmv-pdf { overflow:hidden; padding:.35rem; }
-.vmv-pdf iframe { display:block; width:100%; height:min(78vh,1000px); min-height:540px; border:0; border-radius:9px; background:#f4f6f9; }
 .stat { background: #fff; padding: 1rem 1.1rem; min-width: 0; }
 .stat .num { font-size: clamp(1.35rem, 2vw, 1.65rem); font-weight: 750; line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; }
 .stat .lbl { font-size: .8rem; line-height: 1.35; color: var(--muted); margin-top: .25rem; }
@@ -417,7 +414,6 @@ textarea.form-control { min-height: 7rem; }
     .table-responsive { margin-right: -.15rem; }
     .table-responsive > .table { min-width: 560px; }
     .page-head .btn { font-size: .88rem; }
-    .vmv-pdf iframe { min-height:420px; height:78vh; }
 }
 
 @media (max-width: 640px) {

@@ -32,13 +32,13 @@ Route::post('/auth/google/link', [GoogleAuthController::class, 'start'])->middle
 Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('google.callback');
 
 Route::middleware('guest')->group(function () {
+    Route::view('/', 'school')->name('school.home');
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login']);
 });
 
 // ---------------------------------------------------------------- authenticated
 Route::middleware('auth')->group(function () {
-    Route::get('/', fn () => redirect()->route('dashboard'));
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/password', [AuthController::class, 'showPassword'])->name('password.edit');
     Route::post('/password', [AuthController::class, 'updatePassword'])->name('password.update');

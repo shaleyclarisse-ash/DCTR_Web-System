@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Log in | DCTR</title>
+    <title>Log In | DCTR</title>
     <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -13,8 +13,8 @@
 <main class="login-wrap">
     <section class="login-side">
         <div class="login-brand">
-            <img class="login-logo" src="{{ asset('images/dctr-logo.jpg') }}" alt="Dela Calzada Tanchado Rioja College and Driving School seal">
-            <div class="login-brand-name">DCTR <span>COLLEGE &amp; DRIVING SCHOOL</span></div>
+            <img class="login-logo" src="{{ asset('images/dctr-logo.jpg') }}" alt="Dela Calzada Tachado Rioja College and Driving School seal">
+            <div class="login-brand-name">DCTR <span>College &amp; Driving School</span></div>
         </div>
         <div class="login-brand-copy">
             <h1>School and Driving Training Portal</h1>
@@ -30,7 +30,8 @@
             @csrf
             <div class="login-form-heading">
                 <div class="login-form-icon" aria-hidden="true"><i class="bi bi-person-lock"></i></div>
-                <h2 class="h3 fw-bold mb-2">Welcome back</h2>
+                <h2 class="h3 fw-bold mb-2">Welcome Back</h2>
+                <p class="text-secondary">Students and trainees can sign in here with their DCTR account.</p>
             </div>
             <div class="mb-3">
                 <label class="form-label" for="email">Email</label>
@@ -52,7 +53,7 @@
                 <input class="form-check-input" type="checkbox" name="remember" id="remember" value="1">
                 <label class="form-check-label" for="remember">Keep me logged in</label>
             </div>
-            <button class="btn btn-accent w-100 py-2 login-submit">Log in <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
+            <button class="btn btn-accent w-100 py-2 login-submit">Log In <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
             @if(config('services.google.client_id') && config('services.google.client_secret'))
                 <a class="btn btn-outline-secondary w-100 mt-2" href="{{ route('google.login') }}">Continue with Google</a>
             @endif
@@ -61,7 +62,7 @@
     </section>
 </main>
 <dialog id="recovery-dialog" aria-labelledby="recovery-title">
-    <h2 id="recovery-title" class="h4">Reset your password</h2>
+    <h2 id="recovery-title" class="h4">Reset Your Password</h2>
     <p>Visit the DCTR school office and ask for the portal administrator. Give the email registered to your account so they can verify your identity and reset your password.</p>
     <p>After signing in, choose <strong>Change password</strong> from your account menu.</p>
     <form method="dialog"><button class="btn btn-ink" autofocus>Close</button></form>
