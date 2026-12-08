@@ -30,7 +30,7 @@ class DashboardController extends Controller
             'teacher' => redirect()->route('portal.teacher'),
             'instructor' => redirect()->route('portal.instructor'),
             'registrar' => redirect()->route('registrar.index'),
-            'cashier' => redirect()->route('payments.index'),
+            'cashier' => redirect()->route('cashier.dashboard'),
             default => $this->staff($user),
         };
     }

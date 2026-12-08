@@ -29,11 +29,11 @@
             </table></div>
             <form method="POST" action="{{ route('payments.charge', [$type, $owner->id]) }}" class="panel-pad border-top row g-2">
                 @csrf
-                <div class="col-12 fw-semibold small">Add charge</div>
+                <div class="col-12 fw-semibold small">Request charge</div>
                 <div class="col-md-5"><input name="description" class="form-control" placeholder="Description" required value="{{ old('description') }}"></div>
                 <div class="col-md-3"><input name="amount" type="number" step="0.01" min="0.01" class="form-control" placeholder="Amount" required value="{{ old('amount') }}"></div>
                 <div class="col-md-4"><input name="due_date" type="date" class="form-control" title="Due date (optional)"></div>
-                <div class="col-12"><button class="btn btn-sm btn-ink">Add charge</button></div>
+                <div class="col-12"><button class="btn btn-sm btn-ink">Request charge</button></div>
                 @if ($errors->hasAny(['description', 'amount', 'due_date']))<div class="text-danger small">{{ $errors->first() }}</div>@endif
             </form>
         </div>
@@ -58,9 +58,11 @@
             <form method="POST" action="{{ route('payments.pay', [$type, $owner->id]) }}" class="panel-pad border-top row g-2">
                 @csrf
                 <div class="col-12 fw-semibold small">Record payment</div>
-                <div class="col-md-4"><input name="or_number" class="form-control" placeholder="OR number" required value="{{ old('or_number', $nextOr) }}"></div>
+                <div class="col-md-4">
+                    <input aria-label="OR number" class="form-control" value="{{ $nextOr }}" readonly>
+                </div>
                 <div class="col-md-4"><input name="amount" type="number" step="0.01" min="0.01" max="{{ $balance }}" class="form-control" required value="{{ old('amount', $balance) }}"></div>
-                <div class="col-md-4"><input name="paid_at" type="date" class="form-control" aria-label="Payment date" required value="{{ old('paid_at', \App\Models\Payment::businessDate()) }}"></div>
+                <div class="col-md-4"><input name="paid_at" type="date" class="form-control" max="{{ \App\Models\Payment::businessDate() }}" aria-label="Payment date" required value="{{ old('paid_at', \App\Models\Payment::businessDate()) }}"></div>
                 <div class="col-md-4">
                     <select name="method" class="form-select">
                         @foreach (['cash' => 'Cash', 'gcash' => 'GCash', 'bank' => 'Bank transfer', 'other' => 'Other'] as $k => $v)
@@ -68,7 +70,7 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-8"><input name="remarks" class="form-control" placeholder="Remarks (optional)" value="{{ old('remarks') }}"></div>
+                <div class="col-md-8"><input name="remarks" class="form-control" placeholder="Remarks (required for closed days)" value="{{ old('remarks') }}"></div>
                 <div class="col-12"><button class="btn btn-accent">Record payment</button></div>
                 @if ($errors->hasAny(['or_number', 'amount', 'paid_at', 'method']))<div class="text-danger small">{{ $errors->first() }}</div>@endif
             </form>

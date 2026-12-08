@@ -58,7 +58,6 @@
             ['Training Records', 'bi-journal-check', 'portal.trainee.records', 'portal.trainee.records', ['trainee'], true],
             ['Payment History', 'bi-receipt', 'portal.trainee.payments', 'portal.trainee.payments', ['trainee'], true],
             ['My Classes', 'bi-calendar3', 'portal.teacher', 'portal.teacher', ['teacher']],
-            ['Notifications', 'bi-envelope', 'notices.index', 'notices.*', ['admin', 'registrar', 'teacher']],
             ['My Sessions', 'bi-car-front', 'portal.instructor', 'portal.instructor', ['instructor']],
             ['Schedule Changes', 'bi-bell', 'portal.notices', 'portal.notices', ['student', 'teacher', 'trainee', 'instructor']],
         ],
@@ -81,7 +80,7 @@
         ],
         'Registrar' => [
             ...($role === 'registrar' ? [
-                ['Registrar Dashboard', 'bi-clipboard-check', 'registrar.index', 'registrar.index', ['registrar']],
+                ['Dashboard', 'bi-clipboard-check', 'registrar.index', 'registrar.index', ['registrar']],
             ] : []),
             ['Learner Records', 'bi-person-lines-fill', 'registrar.learners', ['registrar.learners','registrar.learner'], ['registrar']],
             ['Enrollment Review', 'bi-journal-check', 'registrar.enrollments', 'registrar.enrollments', ['registrar']],
@@ -93,6 +92,12 @@
             ['Record Corrections', 'bi-pencil-square', 'registrar.corrections', 'registrar.corrections', ['registrar']],
         ],
         'Cashiering' => [
+            ...($role === 'cashier' ? [
+                ['Dashboard', 'bi-speedometer2', 'cashier.dashboard', 'cashier.dashboard', ['cashier']],
+            ] : []),
+            ...($role === 'admin' ? [
+                ['Financial approvals', 'bi-clipboard-check', 'payments.reviews', 'payments.reviews', ['admin']],
+            ] : []),
             ['Payments and Balances', 'bi-cash-coin', 'payments.index', ['payments.index', 'payments.account'], ['cashier']],
             ["Today's Collections", 'bi-wallet2', 'payments.collections', 'payments.collections', ['cashier']],
             ['Receipt Lookup', 'bi-receipt', 'payments.lookup', ['payments.lookup', 'payments.receipt'], ['cashier']],
@@ -104,6 +109,9 @@
             ['Reports', 'bi-bar-chart-line', 'reports.index', 'reports.*', ['shs_staff', 'driving_staff']],
             ['Announcements', 'bi-megaphone', 'announcements.index', 'announcements.*', ['shs_staff', 'driving_staff']],
             ['Users', 'bi-shield-lock', 'users.index', 'users.*', []],
+        ],
+        'Messages' => [
+            ['Notifications', 'bi-envelope', 'notices.index', 'notices.*', ['admin', 'registrar', 'teacher']],
         ],
     ];
     $allowed = fn ($roles) => $role === 'admin'
@@ -126,13 +134,19 @@
                 <i class="bi bi-bell" aria-hidden="true"></i>
                 <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" hidden></span>
             </button>
-            <section id="notice-panel" aria-label="Notifications" class="dropdown-menu dropdown-menu-end p-3 shadow">
-                <h2 class="h6">Notifications</h2>
+            <section id="notice-panel" aria-label="Notifications" class="dropdown-menu dropdown-menu-end p-0 shadow">
+                <header class="notice-heading">
+                    <h2 class="h6 m-0">Notifications</h2>
+                    <form method="POST" action="{{ route('notices.read-all', [], false) }}">
+                        @csrf
+                        <button type="submit" class="notice-bulk">Mark all as read</button>
+                    </form>
+                </header>
                 <div data-notice-list aria-live="polite">Loading…</div>
             </section>
         </div>
         @push('scripts')
-            <script src="{{ asset('js/learner-notifications.js') }}"></script>
+            <script src="{{ asset('js/learner-notifications.js') }}?v=2"></script>
         @endpush
     @endif
     <div class="dropdown account-dropdown">

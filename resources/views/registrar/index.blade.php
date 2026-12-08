@@ -1,8 +1,8 @@
 @extends('layouts.app')
-@section('title', 'Registrar dashboard')
+@section('title', 'Dashboard')
 @section('content')
 <div class="page-head">
-    <h1>Registrar dashboard</h1>
+    <h1>Dashboard</h1>
     <a class="btn btn-outline-primary" href="{{ route('attendance.index') }}">All attendance records</a>
 </div>
 <div class="row g-3 mb-4">

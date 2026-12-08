@@ -31,7 +31,7 @@
 @endif
 <h2 class="h5">{{ $canSend ? 'Sent notifications' : 'Inbox' }}</h2>
 @forelse ($notices as $notice)
-    <article class="panel panel-pad mb-2 text-break">
+    <article @class(['panel panel-pad mb-2 text-break', 'notice-unread' => ! $canSend && is_null($notice->read_at)])>
         <h3 class="h6">{{ $notice->subject }}</h3>
         <small>{{ $canSend ? 'To' : 'From' }} {{ $notice->contact_name ?? 'Former staff member' }} · {{ $notice->created_at }}</small>
         <p class="mt-2 mb-0" style="white-space: pre-wrap">{{ $notice->message }}</p>

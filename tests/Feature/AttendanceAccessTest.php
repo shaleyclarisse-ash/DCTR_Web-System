@@ -48,7 +48,7 @@ class AttendanceAccessTest extends TestCase
         $this->actingAs($admin)->post($verification)->assertForbidden();
         $this->actingAs($registrar)->get(route('attendance.index'))->assertOk()->assertSee('Verify');
         $this->get(route('dashboard'))->assertRedirect(route('registrar.index'));
-        $this->get(route('registrar.index'))->assertOk()->assertSee('Registrar dashboard')->assertSee('Review Driving School attendance');
+        $this->get(route('registrar.index'))->assertOk()->assertSee('Dashboard')->assertSee('Review Driving School attendance');
         $this->get(route('attendance.index', ['department' => 'shs', 'verification' => 'pending']))
             ->assertOk()->assertViewHas('rows', fn ($rows) => $rows->contains('id', $record->id));
         $this->get(route('payments.index'))->assertForbidden();

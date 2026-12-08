@@ -20,22 +20,25 @@ class CashierAccessTest extends TestCase
 
     public function test_cashier_can_record_and_receipt_payments_for_both_departments(): void
     {
-        $this->actingAs($this->account('admin'))->get(route('users.create'))->assertOk()->assertSee('Cashier');
+        $this->actingAs($admin = $this->account('admin'))->get(route('users.create'))->assertOk()->assertSee('Cashier');
         $cashier = $this->account('cashier');
-        $this->actingAs($cashier)->get(route('dashboard'))->assertRedirect(route('payments.index'));
+        $this->actingAs($cashier)->get(route('dashboard'))->assertRedirect(route('cashier.dashboard'));
+        $this->get(route('cashier.dashboard'))->assertOk()->assertSee('Dashboard')->assertSee('Awaiting reconciliation');
         $this->get(route('users.index'))->assertForbidden();
 
         foreach (['student' => Student::class, 'trainee' => Trainee::class] as $type => $model) {
             $owner = $model::create(['first_name' => 'Sample', 'last_name' => 'Learner']);
             $this->get(route('payments.index', ['type' => $type]))->assertOk()->assertSee('Learner');
             $this->post(route('payments.charge', [$type, $owner->id]), ['description' => 'Fee', 'amount' => 100])->assertSessionHasNoErrors();
-            $this->post(route('payments.pay', [$type, $owner->id]), [
-                'or_number' => 'OR-'.$type, 'amount' => 40, 'method' => 'cash', 'paid_at' => '2026-11-30',
+            $this->assertEquals(0, $owner->balance);
+            $this->actingAs($admin)->post(route('payments.review.approve', \Illuminate\Support\Facades\DB::table('financial_requests')->max('id')))->assertSessionHas('success');
+            $this->actingAs($cashier)->post(route('payments.pay', [$type, $owner->id]), [
+                'amount' => 40, 'method' => 'cash', 'paid_at' => Payment::businessDate(),
             ])->assertRedirect(route('payments.account', [$type, $owner->id]));
             $payment = $owner->payments()->sole();
             $this->assertEquals($cashier->id, $payment->received_by);
             $this->assertEquals(60, $owner->balance);
-            $this->get(route('payments.receipt', $payment))->assertOk()->assertSee('OR-'.$type);
+            $this->get(route('payments.receipt', $payment))->assertOk()->assertSee($payment->or_number);
         }
     }
 
@@ -52,6 +55,35 @@ class CashierAccessTest extends TestCase
         }
     }
 
+    public function test_closed_drawer_adjustments_need_a_reason_and_independent_approval(): void
+    {
+        $admin = $this->account('admin');
+        $cashier = $this->account('cashier');
+        $student = Student::create(['first_name' => 'Sample', 'last_name' => 'Payer']);
+        $student->charges()->create(['amount' => 100, 'description' => 'Fee']);
+        $url = route('payments.pay', ['student', $student->id]);
+        $date = Payment::businessDate();
+        $payment = ['paid_at' => $date, 'amount' => 10, 'method' => 'cash'];
+        $this->actingAs($cashier)->post($url, ['or_number' => 'custom'] + $payment)->assertSessionHasErrors('or_number');
+        $this->post($url, ['paid_at' => '2099-01-01'] + $payment)->assertSessionHasErrors('paid_at');
+        $this->post(route('payments.reconcile'), ['date' => $date, 'counted_cash' => 1])->assertSessionHasErrors('note');
+        $this->post(route('payments.reconcile'), ['date' => $date, 'counted_cash' => 0])->assertSessionHas('success');
+        $this->post($url, $payment)->assertSessionHasErrors('remarks');
+        $this->post($url, ['remarks' => 'Late bank confirmation'] + $payment)->assertSessionHas('success');
+        $this->assertDatabaseCount('payments', 0);
+        $approval = route('payments.review.approve', \Illuminate\Support\Facades\DB::table('financial_requests')->sole()->id);
+        $this->post($approval)->assertForbidden();
+        $this->actingAs($admin)->get(route('payments.reviews'))->assertOk()->assertSee('Late bank confirmation');
+        $this->post($approval)->assertSessionHas('success');
+        $this->post($approval)->assertSessionHas('error');
+        $receipt = Payment::sole();
+        $this->post(route('payments.reverse', $receipt), ['reason' => 'Incorrect amount'])->assertSessionHas('success');
+        $this->post(route('payments.approve', $receipt))->assertForbidden();
+        $this->actingAs($cashier)->get(route('cashier.dashboard'))->assertSee('Needs review');
+        $this->expectException(\Illuminate\Database\QueryException::class);
+        Payment::whereKey($receipt->id)->update(['or_number' => 'changed']);
+    }
+
     public function test_backdated_payment_keeps_its_original_philippine_recording_time(): void
     {
         $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-06 16:05:09', 'UTC'));
@@ -59,7 +91,7 @@ class CashierAccessTest extends TestCase
         $student = Student::create(['first_name' => 'Sample', 'last_name' => 'Payer']);
         $student->charges()->create(['description' => 'Fee', 'amount' => 100]);
         $this->post(route('payments.pay', ['student', $student->id]), [
-            'amount' => 40, 'or_number' => 'OR-TIME', 'method' => 'cash', 'paid_at' => '2026-12-05',
+            'amount' => 40, 'method' => 'cash', 'paid_at' => '2026-12-05',
             'created_at' => '2026-12-01 00:00:00',
         ])->assertSessionHasNoErrors();
 
@@ -87,29 +119,33 @@ class CashierAccessTest extends TestCase
         $this->actingAs($cashier);
         foreach (['cash' => 40, 'gcash' => 15] as $method => $amount) {
             $this->post(route('payments.pay', ['student', $student->id]), [
-                'or_number' => 'OR-'.$method, 'amount' => $amount, 'method' => $method, 'paid_at' => $date,
+                'amount' => $amount, 'method' => $method, 'paid_at' => $date,
             ])->assertSessionHasNoErrors();
         }
+        $cashOr = $student->payments()->where('method', 'cash')->value('or_number');
+        $gcashOr = $student->payments()->where('method', 'gcash')->value('or_number');
+        $this->assertSame('OR-'.substr($date, 0, 4).'-00001', $cashOr);
+        $this->assertSame('OR-'.substr($date, 0, 4).'-00002', $gcashOr);
         $trainee->payments()->create(['or_number' => 'OTHER', 'amount' => 100, 'method' => 'cash', 'paid_at' => $date, 'received_by' => $admin->id]);
         $this->get(route('payments.index', ['q' => $student->lrn]))->assertViewHas('accounts', fn ($accounts) => $accounts->total() === 1);
         $this->get(route('payments.collections'))->assertOk()->assertDontSee('OTHER')
             ->assertViewHas('summary', fn ($totals) => $totals['total'] == 55 && $totals['receipts'] === 2);
         $this->get(route('payments.index', ['type' => 'trainee', 'q' => $trainee->lto_client_id]))
             ->assertOk()->assertViewHas('accounts', fn ($accounts) => $accounts->first()?->id === $trainee->id);
-        $this->get(route('payments.lookup', ['q' => 'Test Payer', 'date' => $date]))->assertSee('OR-cash')->assertDontSee('OTHER');
-        $this->get(route('payments.lookup', ['q' => 'OR-gcash']))->assertSee('OR-gcash')->assertDontSee('OR-cash');
+        $this->get(route('payments.lookup', ['q' => 'Test Payer', 'date' => $date]))->assertSee($cashOr)->assertDontSee('OTHER');
+        $this->get(route('payments.lookup', ['q' => $gcashOr]))->assertSee($gcashOr)->assertDontSee($cashOr);
         $count = ['counted_cash' => 38, 'note' => 'Two pesos short', 'date' => $date];
         $this->post(route('payments.reconcile'), $count)->assertSessionHas('success');
         $this->post(route('payments.reconcile'), ['counted_cash' => 99] + $count)->assertSessionHas('error');
-        $payment = Payment::where('or_number', 'OR-cash')->firstOrFail();
+        $payment = Payment::where('or_number', $cashOr)->firstOrFail();
         $this->post(route('payments.reverse', $payment), ['reason' => 'Wrong account'])->assertSessionHas('success');
-        $this->get(route('payments.reversals'))->assertOk()->assertSee('Wrong account')->assertDontSee('OR-gcash');
-        $this->get(route('payments.lookup', ['pending' => 1]))->assertSee('OR-cash')->assertDontSee('OR-gcash');
+        $this->get(route('payments.reversals'))->assertOk()->assertSee('Wrong account')->assertDontSee($gcashOr);
+        $this->get(route('payments.lookup', ['pending' => 1]))->assertSee($cashOr)->assertDontSee($gcashOr);
         $this->post(route('payments.approve', $payment))->assertForbidden();
         $this->assertEquals(145, $student->balance);
         $this->actingAs($admin)->post(route('payments.approve', $payment))->assertSessionHas('success');
-        $this->get(route('payments.reversals'))->assertOk()->assertDontSee('OR-cash');
-        $this->get(route('payments.reversals', ['status' => 'approved']))->assertOk()->assertSee('OR-cash');
+        $this->get(route('payments.reversals'))->assertOk()->assertDontSee($cashOr);
+        $this->get(route('payments.reversals', ['status' => 'approved']))->assertOk()->assertSee($cashOr);
         $this->post(route('payments.approve', $payment))->assertSessionHas('error');
         $this->assertEquals(185, $student->balance);
         $this->assertEquals($admin->id, $payment->refresh()->approved_by);

@@ -62,6 +62,14 @@ class LearnerNoticeController extends Controller
         return response()->json($data)->header('Cache-Control', 'private, no-store');
     }
 
+    public function readAll(Request $request)
+    {
+        DB::table('learner_notices')->where('recipient_id', $request->user()->id)
+            ->whereNull('read_at')->update(['read_at' => now()]);
+
+        return $request->expectsJson() ? response()->noContent() : back()->with('success', 'All notifications marked as read.');
+    }
+
     public function read(Request $request, int $id)
     {
         $notice = DB::table('learner_notices')->where('recipient_id', $request->user()->id)->where('id', $id);

@@ -10,6 +10,25 @@ use Illuminate\Support\Facades\DB;
 
 class CashierController extends Controller
 {
+    public function dashboard(Request $request)
+    {
+        $date = Payment::businessDate();
+        $cashier = $request->user()->id;
+
+        $saved = DB::table('cash_reconciliations')->where('cashier_id', $cashier)->where('business_date', $date)->first();
+        $summary = Payment::collectionsFor($cashier, $date);
+        $needsReview = $saved && ($saved->variance != 0 || json_decode($saved->collections, true) != $summary);
+
+        return view('dashboard.cashier', [
+            'date' => $date,
+            'summary' => $summary,
+            'reconciled' => (bool) $saved,
+            'needsReview' => $needsReview,
+            'receipts' => Payment::with('payable')->where('received_by', $cashier)
+                ->whereDate('paid_at', $date)->latest('id')->limit(5)->get(),
+        ]);
+    }
+
     public function collections(Request $request)
     {
         $date = Payment::businessDate();
@@ -63,7 +82,8 @@ class CashierController extends Controller
 
     public function approve(Request $request, Payment $payment)
     {
-        $changed = Payment::whereKey($payment->id)->whereNotNull('requested_at')->whereNull('reversed_at')
+        abort_if((int) $payment->requested_by === (int) $request->user()->id, 403);
+        $changed = Payment::whereKey($payment->id)->where('requested_by', '!=', $request->user()->id)->whereNotNull('requested_at')->whereNull('reversed_at')
             ->update(['approved_by' => $request->user()->id, 'reversed_at' => now()]);
 
         return back()->with($changed ? 'success' : 'error', $changed ? 'Payment reversed. The balance and collections have been updated.' : 'No pending request for this receipt.');
@@ -89,12 +109,19 @@ class CashierController extends Controller
             'note' => 'nullable|string|max:500',
         ]);
         $cashierId = $request->user()->id;
-        $summary = Payment::collectionsFor($cashierId, $data['date']);
-        $saved = DB::table('cash_reconciliations')->insertOrIgnore([
-            'business_date' => $data['date'], 'cashier_id' => $cashierId,
-            'counted_cash' => $data['counted_cash'], 'note' => $data['note'] ?? null,
-            'collections' => json_encode($summary, JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now(),
-        ]);
+        $saved = DB::transaction(function () use ($request, $cashierId, $data) {
+            DB::table('users')->where('id', $cashierId)->lockForUpdate()->first();
+            $summary = Payment::collectionsFor($cashierId, $data['date']);
+            $variance = round($data['counted_cash'] - ($summary['methods']['cash'] ?? 0), 2);
+            if ($variance != 0) {
+                $request->validate(['note' => 'required|string|max:500'], ['note.required' => 'Explain the difference between counted and recorded cash.']);
+            }
+            return DB::table('cash_reconciliations')->insertOrIgnore([
+                'variance' => $variance, 'business_date' => $data['date'], 'cashier_id' => $cashierId,
+                'counted_cash' => $data['counted_cash'], 'note' => $data['note'] ?? null,
+                'collections' => json_encode($summary, JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }, 5);
 
         return redirect()->route('payments.reconciliation', ['date' => $data['date']])
             ->with($saved ? 'success' : 'error', $saved ? 'Daily reconciliation saved.' : 'This day already has a saved reconciliation.');

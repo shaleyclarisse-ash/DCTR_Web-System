@@ -15,6 +15,7 @@
             if (!response.ok) throw new Error();
             const data = await response.json();
             if (request !== latestRequest) return;
+            root.querySelector('.notice-bulk').disabled = data.unread === 0;
             badge.hidden = data.unread === 0;
             badge.textContent = data.unread;
             bell.setAttribute('aria-label', data.unread ? `Notifications, ${data.unread} unread` : 'Notifications');
@@ -28,22 +29,10 @@
         page = 1;
         refresh(true);
     });
-    list.addEventListener('click', async event => {
-        const button = event.target.closest('button');
+    list.addEventListener('click', event => {
+        const button = event.target.closest('button[data-page]');
         if (!button) return;
-        if (button.dataset.page) page = Number(button.dataset.page);
-        if (button.dataset.read) {
-            try {
-                const response = await fetch(button.dataset.read, {
-                    method: 'POST',
-                    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content }
-                });
-                if (!response.ok) throw new Error();
-            } catch {
-                button.textContent = 'Could not mark as read. Retry';
-                return;
-            }
-        }
+        page = Number(button.dataset.page);
         refresh(true);
     });
     const update = () => {

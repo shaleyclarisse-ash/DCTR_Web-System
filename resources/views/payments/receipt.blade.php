@@ -37,7 +37,7 @@
             @error('reason')<p class="text-danger">{{ $message }}</p>@enderror
             <button class="btn btn-outline-danger">Request reversal</button>
         </form>
-    @elseif (! $payment->reversed_at && auth()->user()->hasRole('admin'))
+    @elseif (! $payment->reversed_at && auth()->user()->hasRole('admin') && $payment->requested_by != auth()->id())
         <form method="POST" action="{{ route('payments.approve', $payment) }}" class="mt-3">@csrf
             <button class="btn btn-danger">Approve reversal of ₱{{ number_format($payment->amount, 2) }}</button>
         </form>

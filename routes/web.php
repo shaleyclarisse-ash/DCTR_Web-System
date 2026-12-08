@@ -44,6 +44,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/notifications', [LearnerNoticeController::class, 'store'])->middleware('role:admin,registrar,teacher')->name('notices.store');
     Route::middleware('role:'.implode(',', array_keys(\App\Models\User::ROLES)))->group(function () {
         Route::get('/notifications/panel', [LearnerNoticeController::class, 'panel'])->name('notices.panel');
+        Route::post('/notifications/read-all', [LearnerNoticeController::class, 'readAll'])->name('notices.read-all');
         Route::post('/notifications/{id}/read', [LearnerNoticeController::class, 'read'])->whereNumber('id')->name('notices.read');
     });
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
@@ -122,6 +123,7 @@ Route::middleware('auth')->group(function () {
 
     // ---- Cashiering (administrators also pass the role middleware)
     Route::middleware('role:cashier')->group(function () {
+        Route::get('/cashier/dashboard', [CashierController::class, 'dashboard'])->name('cashier.dashboard');
         Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
         Route::get('/payments/collections', [CashierController::class, 'collections'])->name('payments.collections');
         Route::get('/payments/reversals', [CashierController::class, 'reversals'])->name('payments.reversals');
@@ -131,6 +133,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/payments/receipt/{payment}/reversal', [CashierController::class, 'requestReversal'])->name('payments.reverse');
         Route::post('/payments/receipt/{payment}/approve', [CashierController::class, 'approve'])->middleware('role:admin')->name('payments.approve');
         Route::get('/payments/receipt/{payment}', [PaymentController::class, 'receipt'])->name('payments.receipt');
+        Route::get('/payments/reviews', [PaymentController::class, 'reviews'])->middleware('role:admin')->name('payments.reviews');
+        Route::post('/payments/reviews/{id}/approve', [PaymentController::class, 'approveRequest'])->middleware('role:admin')->name('payments.review.approve');
         Route::get('/payments/{type}/{id}', [PaymentController::class, 'account'])->name('payments.account');
         Route::post('/payments/{type}/{id}/charges', [PaymentController::class, 'storeCharge'])->name('payments.charge');
         Route::post('/payments/{type}/{id}/payments', [PaymentController::class, 'storePayment'])->name('payments.pay');

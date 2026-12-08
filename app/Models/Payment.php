@@ -11,6 +11,15 @@ class Payment extends Model
     protected $guarded = [];
     protected $casts = ['amount' => 'decimal:2', 'paid_at' => 'date', 'requested_at' => 'datetime', 'reversed_at' => 'datetime'];
 
+    protected static function booted(): void
+    {
+        static::updating(function (Payment $payment) {
+            if ($payment->isDirty('or_number')) {
+                throw new \LogicException('An issued receipt number cannot be changed.');
+            }
+        });
+    }
+
     public function scopePosted($query) { return $query->whereNull('reversed_at'); }
     public function requester() { return $this->belongsTo(User::class, 'requested_by'); }
     public function approver() { return $this->belongsTo(User::class, 'approved_by'); }
@@ -18,6 +27,11 @@ class Payment extends Model
     public function getMethodLabelAttribute(): string
     {
         return $this->method === 'gcash' ? 'GCash' : ucfirst((string) $this->method);
+    }
+
+    public static function formatReceiptNumber(int $sequence): string
+    {
+        return sprintf('OR-%s-%05d', substr(self::businessDate(), 0, 4), $sequence);
     }
 
     public static function businessDate(): string
