@@ -355,6 +355,56 @@ class AttendanceAccessTest extends TestCase
         $this->actingAs($this->user('trainee'))->get(route('portal.trainee.records'))->assertNotFound();
     }
 
+    public function test_individual_notices_respect_teacher_rosters_and_private_inboxes(): void
+    {
+        $teacher = $this->user('teacher');
+        [, $enrollment] = $this->schoolClass($teacher);
+        $student = User::findOrFail($enrollment->student->user_id);
+        $trainee = $this->user('trainee');
+        $notice = ['subject' => 'Missing document', 'message' => 'Please submit your enrollment form.'];
+        $send = route('notices.store');
+        $inbox = route('notices.index');
+
+        $this->actingAs($teacher)->get($inbox)->assertOk()->assertSee($student->email)->assertDontSee($trainee->email);
+        $this->postJson($send, $notice + ['recipient_id' => $trainee->id])->assertUnprocessable();
+        $this->post($send, $notice + ['recipient_id' => $student->id])->assertRedirect($inbox);
+        $this->actingAs($student)->get($inbox)->assertOk()->assertSee($notice['message']);
+        $this->getJson(route('notices.panel'))->assertOk()->assertJsonPath('unread', 1)
+            ->assertJsonPath('html', fn ($html) => str_contains($html, $notice['message']));
+        $noticeId = \Illuminate\Support\Facades\DB::table('learner_notices')->where('recipient_id', $student->id)->value('id');
+        $this->actingAs($trainee)->postJson(route('notices.read', $noticeId))->assertNotFound();
+        $this->actingAs($student)->postJson(route('notices.read', $noticeId))->assertNoContent();
+        $this->getJson(route('notices.panel', ['count_only' => 1]))->assertExactJson(['unread' => 0]);
+        $this->postJson($send, $notice + ['recipient_id' => $trainee->id])->assertForbidden();
+        $this->actingAs($trainee)->get($inbox)->assertOk()->assertDontSee($notice['message']);
+
+        foreach (['admin', 'registrar'] as $role) {
+            $this->actingAs($this->user($role))->post($send, $notice + ['recipient_id' => $trainee->id])->assertRedirect($inbox);
+        }
+        $this->actingAs($trainee)->get($inbox)->assertOk()->assertSee($notice['message'])->assertSee('Registrar');
+    }
+
+    public function test_admin_can_notify_each_active_role_individually(): void
+    {
+        $admin = $this->user('admin');
+        $registrar = $this->user('registrar');
+        $inactive = $this->user('cashier');
+        $inactive->update(['is_active' => false]);
+        $message = ['subject' => 'Schedule update', 'message' => 'Please check the updated schedule.'];
+        $this->actingAs($admin)->postJson(route('notices.store'), $message + ['recipient_id' => $inactive->id])->assertUnprocessable();
+        foreach (array_keys(User::ROLES) as $role) {
+            $recipient = $this->user($role);
+            $payload = $message + ['recipient_id' => $recipient->id];
+            $this->actingAs($admin)->get(route('notices.index'))->assertSee($recipient->email)->assertDontSee($inactive->email);
+            $this->post(route('notices.store'), $payload)->assertRedirect(route('notices.index'));
+            $this->actingAs($recipient)->getJson(route('notices.panel'))->assertOk()->assertJsonPath('unread', 1)
+                ->assertJsonPath('html', fn ($html) => str_contains($html, $message['message']));
+            if (! $recipient->hasRole('student', 'trainee')) {
+                $this->actingAs($registrar)->postJson(route('notices.store'), $payload)->assertUnprocessable();
+            }
+        }
+    }
+
     private function user(string $role): User
     {
         return User::create([

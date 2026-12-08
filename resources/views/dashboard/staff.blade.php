@@ -66,8 +66,14 @@
         <div class="stat"><div class="num">{{ $d['vehicles'] }}<small class="fs-6 text-secondary"> / {{ $d['vehicleTotal'] }}</small></div>
             <div class="lbl">Vehicles available ({{ $d['vehiclesToday'] }} in use today)</div></div>
     @endif
-    <div class="stat"><div class="num">{{ $peso($d['collected']) }}</div><div class="lbl">Total collected</div></div>
-    <div class="stat warn"><div class="num">{{ $peso($d['outstanding']) }}</div><div class="lbl">Current outstanding balances ({{ $d['withBalance'] }} accounts)</div></div>
+    </div>
+</section>
+
+<section class="dashboard-metrics" aria-labelledby="payments-summary-title">
+    <div class="dashboard-section-head"><h2 id="payments-summary-title">Payments</h2></div>
+    <div class="stat-strip dashboard-stat-strip">
+        <div class="stat"><div class="num">{{ $peso($d['collected']) }}</div><div class="lbl">Total collected</div></div>
+        <div class="stat warn"><div class="num">{{ $peso($d['outstanding']) }}</div><div class="lbl">Current outstanding balances ({{ $d['withBalance'] }} accounts)</div></div>
     </div>
 </section>
 

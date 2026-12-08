@@ -36,10 +36,10 @@ button, input, select, textarea { font: inherit; }
     min-height: 100vh;
 }
 .sidebar { background: linear-gradient(155deg, var(--dctr-blue) 25%, var(--accent-dark)); color: white; display: flex; flex-direction: column; padding: 1rem .7rem; border: 1px solid #fff; border-radius: 22px; box-shadow: var(--shadow); }
-.brand { margin: 0 .35rem .45rem; padding: .25rem .35rem .85rem; border-bottom: 1px solid #ffffff55; color: white; display: flex; align-items: center; gap: .65rem; }
+.brand { margin: 0 .35rem .45rem; padding: .5rem .35rem 1rem; border-bottom: 1px solid #ffffff55; color: white; display: flex; align-items: center; gap: 1rem; }
 .school-logo { width: 48px; height: 48px; object-fit: cover; border-radius: 50%; background: #fff; flex: 0 0 auto; }
-.brand strong { font-size: 1.35rem; letter-spacing: .03em; }
-.brand small { display: block; color: #ececf8; font-size: .69rem; line-height: 1.35; margin-top: .1rem; }
+.brand strong { display: block; font: bold 1.9rem/1 Georgia, serif; letter-spacing: .05em; }
+.brand small { display: block; color: #ececf8; font: normal .76rem/1.5 Georgia, "Times New Roman", serif; margin-top: .35rem; }
 .nav-group { padding: .85rem .7rem .35rem; font-size: .68rem; letter-spacing: .08em; color: #f9d890; font-weight: 700; }
 .sidebar a.nav-link { color: white; min-height: 42px; padding: .55rem .7rem; display: flex; gap: .65rem; align-items: center; border-radius: 11px; font-size: .89rem; text-decoration: none; }
 .sidebar a.nav-link i { width: 1.1rem; text-align: center; font-size: 1rem; }
@@ -49,6 +49,7 @@ button, input, select, textarea { font: inherit; }
 .dashboard-anchor { scroll-margin-top: 4.75rem; }
 .topbar { position: sticky; top: 0; z-index: 1030; background: var(--dctr-blue); color: white; padding: .55rem 1rem; display: flex; justify-content: space-between; align-items: center; gap: .65rem; box-shadow: var(--shadow); }
 .topbar .workspace-context { color: white; }
+#notice-panel { width: min(24rem, calc(100vw - 2rem)); max-height: min(65vh, 32rem); overflow-y: auto; }
 .topbar :focus-visible, .sidebar :focus-visible { outline-color: var(--dctr-gold) !important; }
 .topbar-brand { display: flex; align-items: center; gap: .55rem; }
 .school-logo-small { width: 34px; height: 34px; object-fit: cover; border-radius: 50%; background: #fff; }
@@ -60,7 +61,7 @@ button, input, select, textarea { font: inherit; }
 .account-menu { width: min(16rem, calc(100vw - 2rem)); border-color: var(--line); border-radius: 14px; box-shadow: var(--shadow); }
 .account-details { padding: .55rem 1rem; overflow-wrap: anywhere; }
 @media (min-width: 992px) {
-    .app-shell { --shell-gutter: 1rem; --sidebar-width: 15.5rem; --workspace-start: calc(var(--sidebar-width) + 2 * var(--shell-gutter)); padding-top: var(--shell-gutter); }
+    .app-shell { --shell-gutter: 1rem; --sidebar-width: 17rem; --workspace-start: calc(var(--sidebar-width) + 2 * var(--shell-gutter)); padding-top: var(--shell-gutter); }
     .sidebar { position: fixed; inset: var(--shell-gutter) auto var(--shell-gutter) var(--shell-gutter); width: var(--sidebar-width); overflow: hidden; }
     .sidebar .brand { flex-shrink: 0; }
     .sidebar > nav { min-height: 0; overflow-y: auto; margin-inline: -.35rem; padding: .35rem; scrollbar-color: #b0c3d9 transparent; scrollbar-width: thin; }

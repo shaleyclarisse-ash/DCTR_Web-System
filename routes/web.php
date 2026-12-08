@@ -12,6 +12,7 @@ use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\GradeController;
 use App\Http\Controllers\InstructorController;
+use App\Http\Controllers\LearnerNoticeController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\ReportController;
@@ -39,6 +40,12 @@ Route::middleware('guest')->group(function () {
 
 // ---------------------------------------------------------------- authenticated
 Route::middleware('auth')->group(function () {
+    Route::get('/notifications', [LearnerNoticeController::class, 'index'])->middleware('role:admin,registrar,teacher,student,trainee')->name('notices.index');
+    Route::post('/notifications', [LearnerNoticeController::class, 'store'])->middleware('role:admin,registrar,teacher')->name('notices.store');
+    Route::middleware('role:'.implode(',', array_keys(\App\Models\User::ROLES)))->group(function () {
+        Route::get('/notifications/panel', [LearnerNoticeController::class, 'panel'])->name('notices.panel');
+        Route::post('/notifications/{id}/read', [LearnerNoticeController::class, 'read'])->whereNumber('id')->name('notices.read');
+    });
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/password', [AuthController::class, 'showPassword'])->name('password.edit');
     Route::post('/password', [AuthController::class, 'updatePassword'])->name('password.update');

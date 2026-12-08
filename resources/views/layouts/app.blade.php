@@ -58,6 +58,7 @@
             ['Training Records', 'bi-journal-check', 'portal.trainee.records', 'portal.trainee.records', ['trainee'], true],
             ['Payment History', 'bi-receipt', 'portal.trainee.payments', 'portal.trainee.payments', ['trainee'], true],
             ['My Classes', 'bi-calendar3', 'portal.teacher', 'portal.teacher', ['teacher']],
+            ['Notifications', 'bi-envelope', 'notices.index', 'notices.*', ['admin', 'registrar', 'teacher']],
             ['My Sessions', 'bi-car-front', 'portal.instructor', 'portal.instructor', ['instructor']],
             ['Schedule Changes', 'bi-bell', 'portal.notices', 'portal.notices', ['student', 'teacher', 'trainee', 'instructor']],
         ],
@@ -118,6 +119,22 @@
         <strong>DCTR</strong>
     </div>
     <span class="workspace-context {{ $workspace[1] }} d-none d-lg-inline-flex">{{ $workspace[0] }}</span>
+    @if ($me->is_active)
+        <div class="dropdown ms-auto" id="learner-notifications" data-url="{{ route('notices.panel') }}">
+            <button class="btn btn-outline-light position-relative" type="button" data-bs-toggle="dropdown"
+                    data-bs-auto-close="outside" aria-expanded="false" aria-controls="notice-panel" aria-label="Notifications" title="Notifications">
+                <i class="bi bi-bell" aria-hidden="true"></i>
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" hidden></span>
+            </button>
+            <section id="notice-panel" aria-label="Notifications" class="dropdown-menu dropdown-menu-end p-3 shadow">
+                <h2 class="h6">Notifications</h2>
+                <div data-notice-list aria-live="polite">Loading…</div>
+            </section>
+        </div>
+        @push('scripts')
+            <script src="{{ asset('js/learner-notifications.js') }}"></script>
+        @endpush
+    @endif
     <div class="dropdown account-dropdown">
         <button id="account-menu-toggle" class="btn account-toggle dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for {{ $me->name }}">
             <i class="bi bi-person-circle" aria-hidden="true"></i>
@@ -145,7 +162,8 @@
         <img class="school-logo" src="{{ asset('images/dctr-logo.jpg') }}" alt="DCTR College &amp; Driving School logo">
         <div>
             <strong>DCTR</strong>
-            <small>College &amp; Driving School, Inc.<br>School and Driving Training Management</small>
+            <small>College &amp; Driving School, Inc.</small>
+            <small>School and Driving Training Management</small>
         </div>
     </div>
 
