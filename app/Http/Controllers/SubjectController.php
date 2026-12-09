@@ -25,6 +25,14 @@ class SubjectController extends CrudController
         ];
     }
 
+    protected function validateExtra(array $data, ?Model $record): void
+    {
+        if ($record && $record->semester !== $data['semester'] && ($record->schedules()->exists()
+            || \App\Models\Grade::where('subject_id', $record->id)->exists())) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['semester' => 'This subject has scheduled classes or grades in its recorded semester.']);
+        }
+    }
+
     protected function fields(?Model $record = null): array
     {
         return [

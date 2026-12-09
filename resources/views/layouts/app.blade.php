@@ -73,6 +73,7 @@
         'Driving School' => [
             ['Trainees', 'bi-person-vcard', 'trainees.index', 'trainees.*', ['driving_staff']],
             ['Course Enrollments', 'bi-journal-check', 'course-enrollments.index', 'course-enrollments.*', ['driving_staff']],
+            ['Batches & certificates', 'bi-journal-check', 'driving-records.index', 'driving-records.*', ['driving_staff']],
             ['Training Sessions', 'bi-signpost-split', 'training-sessions.index', 'training-sessions.*', ['driving_staff']],
             ['Courses', 'bi-collection', 'courses.index', 'courses.*', ['driving_staff']],
             ['Instructors', 'bi-person-workspace', 'instructors.index', 'instructors.*', ['driving_staff']],
@@ -105,6 +106,8 @@
             ['Payment Reversals', 'bi-arrow-counterclockwise', 'payments.reversals', 'payments.reversals', ['cashier']],
         ],
         'Administration' => [
+            ['Classrooms', 'bi-door-open', 'rooms.index', 'rooms.*', []],
+            ['Academic Terms', 'bi-calendar3', 'academic-terms.index', 'academic-terms.*', []],
             ['Shared Profiles', 'bi-person-lines-fill', 'profiles.index', 'profiles.*', []],
             ['Reports', 'bi-bar-chart-line', 'reports.index', 'reports.*', ['shs_staff', 'driving_staff']],
             ['Announcements', 'bi-megaphone', 'announcements.index', 'announcements.*', ['shs_staff', 'driving_staff']],

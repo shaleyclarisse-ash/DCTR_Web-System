@@ -9,6 +9,15 @@ class User extends Authenticatable
 {
     use Notifiable;
 
+    protected static function booted(): void
+    {
+        static::saved(function (User $user) {
+            if ($user->role === 'teacher') {
+                Teacher::firstOrCreate(['user_id' => $user->id]);
+            }
+        });
+    }
+
     public const ROLES = [
         'admin'         => 'Administrator',
         'registrar'     => 'Registrar',

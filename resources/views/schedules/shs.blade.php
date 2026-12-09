@@ -5,7 +5,7 @@
     <h1>SHS Class Schedules</h1>
     <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-outline-secondary" href="{{ route('class-schedules.index', ['view' => 'list']) }}">List view</a>
-        <a class="btn btn-accent" href="{{ route('class-schedules.create', ['section_id' => $section?->id]) }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add class</a>
+        <a class="btn btn-accent" href="{{ route('class-schedules.create', ['section_id' => $section?->id, 'academic_term_id' => $academicTerm?->id]) }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add class</a>
     </div>
 </div>
 <form method="GET" action="{{ route('class-schedules.index') }}" class="panel panel-pad mb-3">
@@ -20,9 +20,9 @@
         </div>
         <div class="col-sm">
             <label for="schedule-term" class="form-label">Term</label>
-            <select id="schedule-term" name="term" class="form-select">
-                @foreach (\App\Support\Options::semesters() as $key => $label)
-                    <option value="{{ $key }}" @selected($term === $key)>{{ $label }}</option>
+            <select id="schedule-term" name="academic_term_id" class="form-select">
+                @foreach ($terms as $key => $label)
+                    <option value="{{ $key }}" @selected($academicTerm?->id == $key)>{{ $label }}</option>
                 @endforeach
             </select>
         </div>
@@ -32,11 +32,11 @@
 @if ($section)
     @php
         $addSlot = fn ($day, $start = null, $end = null) => route('class-schedules.create', [
-            'section_id' => $section->id, 'day' => $day, 'start_time' => $start, 'end_time' => $end,
+            'section_id' => $section->id, 'academic_term_id' => $academicTerm?->id, 'day' => $day, 'start_time' => $start, 'end_time' => $end,
         ]);
     @endphp
     <section class="panel timetable-panel" aria-label="Section class program">
-        @include('schedules.shs-heading', ['schoolYear' => \App\Support\Options::schoolYear()])
+        @include('schedules.shs-heading', ['schoolYear' => $academicTerm?->school_year ?? \App\Support\Options::schoolYear()])
         @include('schedules.shs-grid', ['editable' => true])
     </section>
 @else

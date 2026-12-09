@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicTerm;
 use App\Models\Announcement;
 use App\Models\ClassSchedule;
 use App\Models\CourseEnrollment;
@@ -42,13 +43,19 @@ class DashboardController extends Controller
         $showDriving = in_array($user->role, ['admin', 'driving_staff']);
         $types = collect([$showShs ? 'student' : null, $showDriving ? 'trainee' : null])->filter()->values()->all();
 
-        $currentYear = Options::schoolYear();
+        $active = $showShs ? AcademicTerm::active() : null;
+        $selectedTerm = $active;
+        $currentYear = $active?->school_year ?? Options::schoolYear();
         $schoolYear = null;
         $dates = null;
         $d = ['showShs' => $showShs, 'showDriving' => $showDriving];
         if ($user->hasRole('admin')) {
+            $id = request()->validate(['academic_term_id' => 'nullable|integer|exists:academic_terms,id'])['academic_term_id'] ?? null;
+            $selectedTerm = $id ? AcademicTerm::findOrFail($id) : (request()->has('school_year') ? null : $active);
+            $d['termId'] = $selectedTerm?->id;
+            $d['terms'] = AcademicTerm::choices();
             $years = $this->schoolYears($currentYear);
-            $requested = request()->input('school_year', $currentYear);
+            $requested = $selectedTerm?->school_year ?? request()->input('school_year', $currentYear);
             $schoolYear = $requested === 'all' ? null : ($years->containsStrict($requested) ? $requested : $currentYear);
             $d['schoolYears'] = $years;
             $d['schoolYear'] = $schoolYear;
@@ -61,12 +68,13 @@ class DashboardController extends Controller
 
         // ---------------- Senior High School ----------------
         if ($showShs) {
-            $inYear = fn ($query) => $query->forSchoolYear($schoolYear);
-            $enrollments = Enrollment::when($schoolYear, $inYear);
+            $inYear = fn ($query) => $selectedTerm ? $query->where('academic_term_id', $selectedTerm->id) : $query->forSchoolYear($schoolYear);
+            $filterShs = $selectedTerm || $schoolYear;
+            $enrollments = Enrollment::when($filterShs, $inYear);
             $d['students'] = $user->hasRole('admin') ? (clone $enrollments)->distinct()->count('student_id') : Student::where('status', 'active')->count();
             $enrollmentYear = $user->hasRole('admin') ? $schoolYear : $currentYear;
             $d['enrolled'] = Enrollment::where('status', 'enrolled')
-                ->when($enrollmentYear, fn ($query) => $query->forSchoolYear($enrollmentYear))->count();
+                ->when($selectedTerm, fn ($q) => $q->where('academic_term_id', $selectedTerm->id), fn ($q) => $q->when($enrollmentYear, fn ($q) => $q->forSchoolYear($enrollmentYear)))->count();
 
             if ($user->hasRole('admin')) {
                 $d['byStrand'] = $enrollments
@@ -79,17 +87,17 @@ class DashboardController extends Controller
                     ->groupBy('strand')->pluck('total', 'label');
             }
 
-            $d['shsAttendance'] = StudentAttendance::when($schoolYear, fn ($query) => $query->whereHas('enrollment', $inYear))
+            $d['shsAttendance'] = StudentAttendance::when($filterShs, fn ($query) => $query->whereHas('enrollment', $inYear))
                 ->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
             $d['avgBySubject'] = Grade::join('subjects', 'subjects.id', '=', 'grades.subject_id')
-                ->when($schoolYear, fn ($query) => $query->whereHas('enrollment', $inYear))
+                ->when($filterShs, fn ($query) => $query->whereHas('enrollment', $inYear))
                 ->selectRaw('subjects.code as label, round(avg(grades.grade), 1) as average')
                 ->groupBy('subjects.code')->pluck('average', 'label');
 
             // students whose average is below the passing grade (75) may need academic assistance
             $d['atRisk'] = Enrollment::with('student', 'section')->where('status', 'enrolled')
-                ->when($schoolYear, $inYear)
+                ->when($filterShs, $inYear)
                 ->whereHas('grades')->withAvg('grades', 'grade')->get()
                 ->filter(fn ($e) => $e->grades_avg_grade < 75)->sortBy('grades_avg_grade')->take(6);
         }
@@ -152,7 +160,7 @@ class DashboardController extends Controller
 
     private function schoolYears(string $currentYear): Collection
     {
-        $years = Enrollment::distinct()->pluck('school_year')->push($currentYear)
+        $years = AcademicTerm::distinct()->pluck('school_year')->push($currentYear)
             ->map(fn ($year) => Options::normalizeSchoolYear($year))->filter();
 
         // Driving and payment records can predate the first SHS enrollment.
@@ -181,11 +189,14 @@ class DashboardController extends Controller
         $attended = ($marks['present'] ?? 0) + ($marks['late'] ?? 0);
         $marked = $attended + ($marks['absent'] ?? 0);
         $recorded = $records->get(['class_schedule_id', 'enrollment_id'])->groupBy('class_schedule_id');
+        $active = AcademicTerm::active();
         $schedules = ClassSchedule::with(['subject', 'section.enrollments' => fn ($query) => $query
-            ->where('status', 'enrolled')->forSchoolYear(Options::schoolYear())])
+            ->where('status', 'enrolled')->when($active, fn ($q) => $q->where('academic_term_id', $active->id), fn ($q) => $q->forSchoolYear(Options::schoolYear()))])
+            ->when($active, fn ($q) => $q->forTerm($active))
             ->where('day', today()->format('l'))->get();
         $pending = $schedules->filter(function ($schedule) use ($recorded) {
-            $expected = $schedule->section->enrollments->where('semester', $schedule->subject->semester)->pluck('id');
+            $expected = $schedule->section->enrollments->where('semester', $schedule->subject->semester)
+                ->when($schedule->academic_term_id, fn ($rows, $id) => $rows->where('academic_term_id', $id))->pluck('id');
             $markedIds = $recorded->get($schedule->id, collect())->pluck('enrollment_id');
 
             return $expected->diff($markedIds)->isNotEmpty();

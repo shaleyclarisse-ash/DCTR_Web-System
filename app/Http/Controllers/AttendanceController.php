@@ -31,7 +31,7 @@ class AttendanceController extends Controller
 
     private function schedules(User $teacher): Builder
     {
-        return ClassSchedule::with('section', 'subject')
+        return ClassSchedule::with('section', 'subject', 'academicTerm')
             ->where('teacher_id', $teacher->id);
     }
 
@@ -48,7 +48,7 @@ class AttendanceController extends Controller
         ]);
         $assigned = $this->schedules($request->user());
         $schedules = (clone $assigned)->orderBy('section_id')->orderBy('day')->orderBy('start_time')->get()
-            ->mapWithKeys(fn ($s) => [$s->id => $s->section->label.'  |  '.$s->subject->code.'  |  '.$s->day.' '.$s->time_range]);
+            ->mapWithKeys(fn ($s) => [$s->id => ($s->academicTerm?->label ?? 'Recurring').'  |  '.$s->section->label.'  |  '.$s->subject->code.'  |  '.$s->day.' '.$s->time_range]);
         $scheduleId = $selection['schedule'] ?? null;
         $month = Carbon::parse(($selection['month'] ?? substr($selection['date'] ?? today()->toDateString(), 0, 7)).'-01');
         $viewData = compact('schedules', 'scheduleId', 'month');
@@ -105,7 +105,7 @@ class AttendanceController extends Controller
 
     private function monthlySheet(ClassSchedule $schedule, Carbon $month): array
     {
-        $schoolYear = Options::schoolYear($month);
+        $schoolYear = $schedule->academicTerm?->school_year ?? Options::schoolYear($month);
         $activeIds = $this->currentRoster($schedule, $month)->pluck('id')->flip();
         $existing = $this->monthRecords($schedule, $month);
         $remarks = $this->monthRemarks($schedule, $month)->pluck('remark', 'enrollment_id');
@@ -116,6 +116,10 @@ class AttendanceController extends Controller
                 'female', 'f' => 'Female',
                 default => 'Sex not recorded',
             });
+        $recordedYears = $rows->flatten(1)->pluck('school_year')->unique();
+        if ($recordedYears->isNotEmpty()) {
+            $schoolYear = $recordedYears->implode(', ');
+        }
         $recordedDates = $existing->flatMap(fn (Collection $records) => $records->keys())->flip();
         $days = collect($month->daysUntil($month->copy()->endOfMonth())->toArray())
             ->filter(fn (Carbon $day) => $day->isWeekday() || $day->format('l') === $schedule->day || $recordedDates->has($day->toDateString()));
@@ -165,7 +169,8 @@ class AttendanceController extends Controller
         DB::transaction(function () use ($teacher, $scheduleId, $month, $marks, $remarks) {
             $schedule = $this->schedules($teacher)->lockForUpdate()->find($scheduleId);
             abort_unless($schedule, 403);
-            $activeIds = $this->currentRoster($schedule, $month)->pluck('id')->flip();
+            $roster = $this->currentRoster($schedule, $month)->get()->keyBy('id');
+            $activeIds = $roster->keys()->flip();
             $existing = $this->monthRecords($schedule, $month);
             $allowedDates = collect($month->daysUntil($month->copy()->endOfMonth()->min(today()))->toArray())
                 ->map(fn (Carbon $day) => $day->toDateString())->flip();
@@ -182,6 +187,10 @@ class AttendanceController extends Controller
                         throw ValidationException::withMessages(['status' => 'Attendance includes a student outside this class roster.']);
                     }
 
+                    $term = $roster->get($enrollmentId)?->academicTerm;
+                    if (! $record && $term?->start_date && ($date < $term->start_date->toDateString() || $date > $term->end_date->toDateString())) {
+                        throw ValidationException::withMessages(['status' => 'Choose an attendance date within the academic term.']);
+                    }
                     if ($status !== null && $record?->status !== $status) {
                         $records[] = ['enrollment_id' => $enrollmentId, 'class_schedule_id' => $schedule->id,
                             'date' => $record?->getRawOriginal('date') ?? $date, 'status' => $status,
@@ -217,7 +226,12 @@ class AttendanceController extends Controller
 
     private function currentRoster(ClassSchedule $schedule, Carbon $month): Builder
     {
-        return Enrollment::forClass($schedule->section_id, $schedule->subject->semester, Options::schoolYear($month));
+        return Enrollment::where('section_id', $schedule->section_id)->where('status', 'enrolled')
+            ->when($schedule->academic_term_id, fn ($q, $id) => $q->where('academic_term_id', $id))
+            ->whereHas('academicTerm', fn ($term) => $term->where('semester', $schedule->subject->semester)
+                ->where(fn ($dates) => $dates->where(fn ($known) => $known->where('start_date', '<=', $month->copy()->endOfMonth()->toDateString())
+                    ->where('end_date', '>=', $month->toDateString()))
+                    ->orWhere(fn ($legacy) => $legacy->whereNull('start_date')->where('school_year', Options::schoolYear($month)))));
     }
 
     private function monthRecords(ClassSchedule $schedule, Carbon $month): Collection
@@ -250,12 +264,18 @@ class AttendanceController extends Controller
     {
         abort_unless($request->user()->hasRole('registrar'), 403);
         $query = $department === 'driving' ? TrainingSession::whereNotNull('attendance') : StudentAttendance::query();
-        DB::transaction(function () use ($request, $query, $id) {
+        DB::transaction(function () use ($request, $query, $id, $department) {
+            if ($department === 'driving') {
+                TrainingSession::lockBookingChanges();
+            }
             $record = $query->lockForUpdate()->findOrFail($id);
             if (! $record->attendance_verified_at) {
                 $record->update(['attendance_verified_at' => now(), 'attendance_verified_by' => $request->user()->id]);
             }
-        });
+            if ($record instanceof TrainingSession) {
+                $record->refreshEnrollmentStatus();
+            }
+        }, 3);
 
         return back()->with('success', 'Attendance record verified.');
     }
@@ -283,12 +303,12 @@ class AttendanceController extends Controller
         $driving = $department === 'driving';
         $statuses = $driving ? ['present', 'absent'] : self::STATUSES;
         $query = $this->records($filters, $driving);
-        $headers = $driving ? ['Date', 'Trainee', 'Course', 'Instructor', 'Time', 'Status']
+        $headers = $driving ? ['Date', 'Trainee', 'Course', 'Instructor', 'Time', 'Status', 'Actual minutes']
             : ['Date', 'Student', 'Section', 'Subject', 'Teacher', 'Time', 'Status'];
         $headers[] = 'Verification';
         $columns = $driving
             ? fn (TrainingSession $row) => [$row->session_date->toDateString(), $row->courseEnrollment->trainee->full_name,
-                $row->courseEnrollment->course->name, $row->instructor->name, $row->time_range, ucfirst($row->attendance),
+                $row->courseEnrollment->course->name, $row->instructor->name, $row->time_range, ucfirst($row->attendance), $row->actual_minutes ?? 'Duration needs review',
                 $row->attendance_verified_at ? 'Verified' : 'Unverified']
             : fn (StudentAttendance $row) => [$row->date->toDateString(), $row->enrollment->student->full_name,
                 $row->enrollment->section->label, $row->schedule->subject->name, $row->schedule->teacher?->name ?? '—',
@@ -310,7 +330,7 @@ class AttendanceController extends Controller
             }, $department.'-attendance.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
         }
 
-        $choices = $driving ? ['teacher' => ['Instructor', Instructor::orderBy('name')->pluck('name', 'id')]] : [
+        $choices = $driving ? ['teacher' => ['Instructor', Instructor::all()->sortBy('name')->pluck('name', 'id')]] : [
             'section' => ['Section', Section::orderBy('name')->get()->pluck('label', 'id')],
             'subject' => ['Subject', Subject::orderBy('name')->pluck('name', 'id')],
             'teacher' => ['Teacher', User::where('role', 'teacher')->orderBy('name')->pluck('name', 'id')],
@@ -337,7 +357,7 @@ class AttendanceController extends Controller
         }
         $rows = $query->paginate(20)->withQueryString();
         $sf2Schedules = ! $driving && $user->hasRole('registrar', 'admin')
-            ? ClassSchedule::with('section', 'subject')->orderBy('section_id')->orderBy('day')->orderBy('start_time')->get()
+            ? ClassSchedule::with('section', 'subject', 'academicTerm')->orderBy('section_id')->orderBy('day')->orderBy('start_time')->get()
             : collect();
 
         return view('attendance.overview', compact('filters', 'department', 'departments', 'statuses', 'headers', 'columns', 'choices', 'rows', 'sf2Schedules'));
@@ -368,8 +388,7 @@ class AttendanceController extends Controller
             }
         }
         foreach (preg_split('/[\s,]+/', $filters['q'] ?? '', -1, PREG_SPLIT_NO_EMPTY) as $term) {
-            $query->whereHas($person, fn ($name) => $name->where(fn ($part) => $part->where('first_name', 'like', "%{$term}%")
-                ->orWhere('middle_name', 'like', "%{$term}%")->orWhere('last_name', 'like', "%{$term}%")));
+            $query->whereHas($person, fn ($name) => $name->matchingProfile($term));
         }
 
         return $query->latest($dateColumn)->latest('id');

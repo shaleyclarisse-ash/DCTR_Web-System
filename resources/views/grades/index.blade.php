@@ -4,10 +4,10 @@
 <div class="page-head"><div><h1>Grades</h1><div class="sub">Enter quarterly grades per class. Passing grade is 75.</div></div></div>
 
 <form method="GET" class="panel panel-pad mb-3 d-flex gap-2 flex-wrap">
-    <label for="grades-year" class="align-self-center">School year</label>
-    <select id="grades-year" name="school_year" class="form-select w-auto">
-        @foreach ($years as $option)
-            <option value="{{ $option }}" @selected($option === $year)>{{ $option }}</option>
+    <label for="grades-year" class="align-self-center">Academic term</label>
+    <select id="grades-year" name="academic_term_id" class="form-select w-auto">
+        @foreach ($terms as $id => $label)
+            <option value="{{ $id }}" @selected($id == $term?->id)>{{ $label }}</option>
         @endforeach
     </select>
     <select name="class" class="form-select" style="max-width:640px" onchange="this.form.submit()">
@@ -22,7 +22,7 @@
 @if ($key && $rows->isNotEmpty())
 <form method="POST" action="{{ route('grades.store') }}">
     @csrf
-    <input type="hidden" name="school_year" value="{{ $year }}">
+    <input type="hidden" name="academic_term_id" value="{{ $term?->id }}">
     <input type="hidden" name="class" value="{{ $key }}">
     <div class="panel table-responsive">
         <table class="table">

@@ -71,8 +71,7 @@ class AttendanceAccessTest extends TestCase
         $student = Student::create(['user_id' => $this->user('student')->id, 'first_name' => 'Another', 'last_name' => 'Learner']);
         $unmarked = $student->enrollments()->create([
             'section_id' => $schedule->section_id,
-            'school_year' => $enrollment->school_year,
-            'semester' => $enrollment->semester,
+            'academic_term_id' => $enrollment->academic_term_id,
         ]);
         $date = today()->toDateString();
 
@@ -120,7 +119,7 @@ class AttendanceAccessTest extends TestCase
         [$laterSchedule, $laterEnrollment] = $this->schoolClass($teacher, schoolYear: '2023-2024');
         $enrollment->section->update(['strand' => 'STEM']);
         $enrollment->student->enrollments()->create([
-            'section_id' => $schedule->section_id, 'school_year' => '2022-2023', 'semester' => '2nd',
+            'section_id' => $schedule->section_id, 'academic_term_id' => $this->term('2022-2023', '2nd')->id,
         ]);
         foreach ([[$schedule, $enrollment, 70, 'present'], [$laterSchedule, $laterEnrollment, 90, 'absent']] as [$class, $record, $grade, $status]) {
             $record->grades()->create(['subject_id' => $class->subject_id, 'period' => 1, 'grade' => $grade]);
@@ -208,7 +207,7 @@ class AttendanceAccessTest extends TestCase
         $enrollment->student->update(['sex' => 'Male']);
         $student = Student::create(['first_name' => 'Another', 'last_name' => 'Learner', 'sex' => 'Female']);
         $second = $student->enrollments()->create(['section_id' => $schedule->section_id,
-            'school_year' => '2026-2027', 'semester' => '1st']);
+            'academic_term_id' => $this->term('2026-2027', '1st')->id]);
         $params = ['schedule' => $schedule->id, 'month' => '2026-08'];
         $this->actingAs($teacher)->post(route('attendance.store'), $params + [
             'changes' => json_encode([
@@ -333,7 +332,7 @@ class AttendanceAccessTest extends TestCase
         $enrollment = $learner->courseEnrollments()->create(['course_id' => $course->id, 'enrolled_at' => today()]);
         $session = TrainingSession::create(['course_enrollment_id' => $enrollment->id, 'instructor_id' => $profile->id,
             'session_date' => today(), 'start_time' => '08:00', 'end_time' => '09:00', 'status' => 'scheduled']);
-        $data = ['status' => 'completed', 'attendance' => 'present'];
+        $data = ['status' => 'completed', 'attendance' => 'present', 'actual_minutes' => 37];
         $url = route('portal.instructor.session', $session->id);
 
         $admin = $this->user('admin');
@@ -341,6 +340,7 @@ class AttendanceAccessTest extends TestCase
         $this->putJson(route('training-sessions.update', $session->id), $data)->assertForbidden();
         $this->actingAs($otherInstructor)->putJson($url, $data)->assertForbidden();
         $this->actingAs($instructor)->get(route('portal.instructor'))->assertOk()->assertSee('Driver, Sample');
+        $this->putJson($url, array_replace($data,['actual_minutes'=>61]))->assertJsonValidationErrors('actual_minutes');
         $this->put($url, $data)->assertRedirect();
         $this->assertSame('present', $session->refresh()->attendance);
         $this->actingAs($admin)->deleteJson(route('training-sessions.destroy', $session->id))->assertForbidden();
@@ -349,7 +349,12 @@ class AttendanceAccessTest extends TestCase
 
         $this->actingAs($this->user('registrar'))->post(route('attendance.verify', ['driving', $session->id]))->assertRedirect();
         $this->assertNotNull($session->refresh()->attendance_verified_at);
-        $this->actingAs($instructor)->put($url, ['status' => 'completed', 'attendance' => 'absent'])->assertRedirect();
+        $this->post(route('attendance.verify', ['driving',$session->id]))->assertRedirect();
+        $this->assertSame(37, $enrollment->completed_minutes);
+        $this->assertSame(443, $enrollment->remaining_minutes);
+        $this->assertSame(7, $enrollment->progress);
+        $this->assertSame('ongoing', $enrollment->refresh()->status);
+        $this->actingAs($instructor)->put($url, ['status' => 'completed', 'attendance' => 'absent','actual_minutes'=>0])->assertRedirect();
         $this->assertNull($session->refresh()->attendance_verified_at);
         $this->actingAs($trainee)->get(route('portal.trainee.records'))->assertOk()->assertSee('Absent');
         $this->actingAs($this->user('trainee'))->get(route('portal.trainee.records'))->assertNotFound();
@@ -425,7 +430,7 @@ class AttendanceAccessTest extends TestCase
             'day' => today()->format('l'), 'start_time' => '08:00', 'end_time' => '09:00',
         ]);
         $student = Student::create(['user_id' => $this->user('student')->id, 'first_name' => 'Sample', 'last_name' => 'Learner']);
-        $enrollment = $student->enrollments()->create(['section_id' => $section->id, 'school_year' => $schoolYear ?? Options::schoolYear(), 'semester' => '1st']);
+        $enrollment = $student->enrollments()->create(['section_id' => $section->id, 'academic_term_id' => $this->term($schoolYear ?? Options::schoolYear(), '1st')->id]);
 
         return [$schedule, $enrollment];
     }

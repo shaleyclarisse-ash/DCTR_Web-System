@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ChecksLearnerRegistration;
 use App\Http\Controllers\Concerns\CreatesLoginAccount;
 use App\Models\Trainee;
 use App\Support\Options;
@@ -10,13 +11,13 @@ use Illuminate\Http\Request;
 
 class TraineeController extends LearnerController
 {
-    use CreatesLoginAccount;
+    use ChecksLearnerRegistration, CreatesLoginAccount;
 
     protected function model(): string { return Trainee::class; }
     protected function title(): string { return 'Trainees'; }
     protected function route(): string { return 'trainees'; }
     protected function hasShow(): bool { return true; }
-    protected function search(): array { return ['first_name', 'last_name', 'lto_client_id', 'license_no', 'email', 'contact_no']; }
+    protected function search(): array { return ['lto_client_id', 'license_no']; }
 
     protected function columns(): array
     {
@@ -42,6 +43,7 @@ class TraineeController extends LearnerController
             ['name' => 'sex', 'label' => 'Gender', 'type' => 'select', 'options' => Options::make(['Male', 'Female'])],
             ['name' => 'marital_status', 'label' => 'Marital status', 'type' => 'select', 'rules' => 'nullable|string|max:30',
                 'options' => Options::make(['Single', 'Married', 'Widowed', 'Separated'])],
+            ['name'=>'student_permit_no','label'=>'Student permit number (if issued)','rules'=>'nullable|string|max:50|regex:/^[A-Za-z0-9][A-Za-z0-9 -]*$/'],
             ['name' => 'license_no', 'label' => 'Student permit / license number', 'rules' => 'nullable|string|max:50'],
 
             ['name' => 'address_section', 'label' => 'Address', 'type' => 'section'],
@@ -67,24 +69,17 @@ class TraineeController extends LearnerController
         ];
 
         if (! $record?->user_id) {
-            $fields[] = ['name' => 'create_account', 'label' => 'Create a trainee portal login (uses the email above)',
-                'type' => 'checkbox', 'rules' => 'nullable|boolean', 'virtual' => true, 'col' => 12];
+            array_push($fields, ...$this->loginFields('trainee'));
         }
 
         return $fields;
     }
 
-    protected function saving(array $data, ?Model $record): array
-    {
-        $parts = ['house_no', 'street_name', 'barangay', 'city', 'province', 'region', 'zip_code'];
-        $values = array_filter(array_map(fn ($part) => trim((string) ($data[$part] ?? '')), $parts));
-        $data['address'] = $values ? implode(', ', $values) : ($record?->address ?: null);
-
-        return $data;
-    }
-
     protected function validateExtra(array $data, ?Model $record): void
     {
+        if (! $record) {
+            $this->checkNewLearner($data, 'trainee');
+        }
         $this->checkAccount($data, $record);
     }
 
@@ -102,7 +97,7 @@ class TraineeController extends LearnerController
         }
 
         return view('trainees.show', [
-            'sharesContacts' => \Illuminate\Support\Facades\DB::table('shared_profiles')->where('trainee_id', $trainee->id)->exists(),
+            'hasCounterpart' => $trainee->person->student()->exists(),
             'trainee'  => $trainee,
             'charges'  => $trainee->charges()->latest()->get(),
             'payments' => $trainee->payments()->latest('paid_at')->get(),

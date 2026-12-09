@@ -10,6 +10,12 @@ class Enrollment extends Model
     protected $guarded = [];
     protected $casts = ['fee' => 'decimal:2'];
 
+    protected $with = ['academicTerm'];
+
+    public function academicTerm() { return $this->belongsTo(AcademicTerm::class); }
+    public function getSchoolYearAttribute() { return $this->academicTerm?->school_year; }
+    public function getSemesterAttribute() { return $this->academicTerm?->semester; }
+
     public function student()     { return $this->belongsTo(Student::class); }
     public function section()     { return $this->belongsTo(Section::class); }
     public function grades()      { return $this->hasMany(Grade::class); }
@@ -17,12 +23,12 @@ class Enrollment extends Model
 
     public function scopeForSchoolYear(Builder $query, string $year): Builder
     {
-        return $query->whereIn('school_year', [$year, str_replace('-', '/', $year)]);
+        return $query->whereHas('academicTerm', fn ($term) => $term->where('school_year', $year));
     }
 
     public function scopeForClass(Builder $query, int $sectionId, string $semester, string $year): Builder
     {
         return $query->forSchoolYear($year)->where('section_id', $sectionId)
-            ->where('semester', $semester)->where('status', 'enrolled');
+            ->whereHas('academicTerm', fn ($term) => $term->where('semester', $semester))->where('status', 'enrolled');
     }
 }

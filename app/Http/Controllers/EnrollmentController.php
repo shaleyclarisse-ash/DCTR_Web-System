@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicTerm;
 use App\Models\Enrollment;
 use App\Models\Charge;
 use App\Models\Section;
@@ -25,9 +26,8 @@ class EnrollmentController extends CrudController
     protected function applySearch(Builder $q, string $term): void
     {
         $q->where(function ($w) use ($term) {
-            $w->where('school_year', 'like', "%{$term}%")
-              ->orWhereHas('student', fn ($s) => $s->where('first_name', 'like', "%{$term}%")
-                  ->orWhere('last_name', 'like', "%{$term}%")->orWhere('lrn', 'like', "%{$term}%"))
+            $w->whereHas('academicTerm', fn ($p) => $p->where('school_year', 'like', "%{$term}%")->orWhere('semester','like', "%{$term}%"))
+              ->orWhereHas('student', fn ($s) => $s->matchingProfile($term, ['lrn']))
               ->orWhereHas('section', fn ($s) => $s->where('name', 'like', "%{$term}%")->orWhere('strand', 'like', "%{$term}%"));
         });
     }
@@ -48,12 +48,13 @@ class EnrollmentController extends CrudController
     {
         return [
             ['name' => 'student_id', 'label' => 'Student', 'type' => 'select', 'rules' => 'required',
-                'options' => fn () => Student::where('status', 'active')->orWhere('id', $record?->student_id)->orderBy('last_name')->get()
+                'options' => fn () => Student::where('status', 'active')->orWhere('id', $record?->student_id)->inNameOrder()->get()
                     ->mapWithKeys(fn ($s) => [$s->id => $s->full_name.($s->lrn ? " ({$s->lrn})" : '')])->all()],
             ['name' => 'section_id', 'label' => 'Section', 'type' => 'select', 'rules' => 'required',
                 'options' => fn () => Section::orderBy('grade_level')->orderBy('name')->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all()],
-            ['name' => 'school_year', 'label' => 'School year', 'rules' => 'required|string|max:9', 'default' => Options::schoolYear()],
-            ['name' => 'semester', 'label' => 'Semester', 'type' => 'select', 'rules' => 'required', 'options' => Options::semesters()],
+            ['name' => 'academic_term_id', 'label' => 'Academic term', 'type' => 'select',
+                'rules' => 'required|integer|exists:academic_terms,id', 'options' => fn () => AcademicTerm::choices(),
+                'default' => AcademicTerm::active()?->id],
             ['name' => 'fee', 'label' => 'Tuition / fees (₱) - added to the account on enrollment', 'type' => 'number', 'step' => '0.01', 'rules' => 'required|numeric|min:0', 'default' => 0],
             ['name' => 'status', 'label' => 'Status', 'type' => 'select', 'rules' => 'required', 'default' => 'enrolled',
                 'options' => Options::make(['enrolled', 'dropped', 'completed'])],
@@ -64,14 +65,14 @@ class EnrollmentController extends CrudController
     {
         $errors = [];
 
-        $year = Options::normalizeSchoolYear($data['school_year']);
-        if ($year === null) {
-            throw ValidationException::withMessages(['school_year' => 'Enter consecutive school years, for example 2026-2027.']);
+        if ($record && $record->academic_term_id != $data['academic_term_id']
+            && ($record->grades()->exists() || $record->attendances()->exists())) {
+            $errors['academic_term_id'] = 'An enrollment with grades or attendance must keep its recorded term.';
         }
         Student::whereKey(array_filter([$record?->student_id, $data['student_id']]))->orderBy('id')->lockForUpdate()->get(['id']);
         $section = Section::lockForUpdate()->findOrFail($data['section_id']);
         $duplicate = Enrollment::where('student_id', $data['student_id'])
-            ->forSchoolYear($year)->where('semester', $data['semester'])
+            ->where('academic_term_id', $data['academic_term_id'])
             ->when($record, fn ($q) => $q->where('id', '!=', $record->id))->lockForUpdate()->first(['id']);
         if ($duplicate) {
             $errors['student_id'] = 'This student is already enrolled for that school year and semester.';
@@ -79,7 +80,7 @@ class EnrollmentController extends CrudController
 
         if ($data['status'] === 'enrolled') {
             $enrolled = Enrollment::where('section_id', $section->id)->where('status', 'enrolled')
-                ->forSchoolYear($year)->where('semester', $data['semester'])
+                ->where('academic_term_id', $data['academic_term_id'])
                 ->when($record, fn ($q) => $q->where('id', '!=', $record->id))->lockForUpdate()->pluck('id')->count();
             if ($enrolled >= $section->capacity) {
                 $errors['section_id'] = "This section is already full ({$section->capacity} students).";
@@ -105,22 +106,17 @@ class EnrollmentController extends CrudController
         }, 3);
     }
 
-    protected function saving(array $data, ?Model $record): array
-    {
-        $data['school_year'] = Options::normalizeSchoolYear($data['school_year']);
-
-        return $data;
-    }
-
     protected function saved(Model $record, array $data, bool $created, Request $request): ?string
     {
+        $record->load('academicTerm');
         $charge = Charge::where('enrollment_id', $record->id)->lockForUpdate()->first();
         if (! $created && ! $charge) {
-            if (! $record->wasChanged(['student_id', 'school_year', 'semester', 'fee'])) {
+            if (! $record->wasChanged(['student_id', 'academic_term_id', 'fee'])) {
                 return null;
             }
             $previous = $record->getPrevious() + $record->getAttributes();
-            $previousDescription = "Tuition/fees SY {$previous['school_year']} - {$previous['semester']} Sem";
+            $term = AcademicTerm::findOrFail($previous['academic_term_id']);
+            $previousDescription = "Tuition/fees SY {$term->school_year} - {$term->semester} Sem";
             if ($previous['fee'] > 0 || Charge::where('payable_type', 'student')->where('payable_id', $previous['student_id'])
                 ->whereNull('enrollment_id')->where('description', $previousDescription)->exists()) {
                 throw ValidationException::withMessages(['fee' => 'The original tuition charge could not be identified. Reconcile this enrollment with the student account before changing billing details.']);

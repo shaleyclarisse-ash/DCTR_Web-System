@@ -14,6 +14,18 @@ class CourseEnrollment extends Model
     public function course()   { return $this->belongsTo(Course::class); }
     public function sessions() { return $this->hasMany(TrainingSession::class); }
 
+    public function getCertificateSummaryAttribute(): string
+    {
+        $records = \Illuminate\Support\Facades\DB::table('driving_certificates')->where('course_enrollment_id',$this->id)->orderBy('id')->get();
+        return $records->map(fn ($c)=>$c->number.' ('.$c->status.', LTMS '.str_replace('_',' ',$c->ltms_status).')')->implode(', ')
+            ?: ($this->status === 'completed' ? 'Review: no certificate on file' : 'No certificate on file');
+    }
+
+    public function isPractical(): bool
+    {
+        return strtoupper((string)$this->program_type) === 'PDC' || strtoupper($this->course->code) === 'PDC';
+    }
+
     public function completedSessions()
     {
         return $this->hasMany(TrainingSession::class)->where('status', 'completed');
@@ -25,7 +37,7 @@ class CourseEnrollment extends Model
             return false;
         }
 
-        $status = $this->completedSessions()->count() >= $this->course->required_sessions ? 'completed' : 'ongoing';
+        $status = $this->course->required_minutes > 0 && $this->completed_minutes >= $this->course->required_minutes ? 'completed' : 'ongoing';
         if ($status === $this->status) {
             return false;
         }
@@ -39,13 +51,31 @@ class CourseEnrollment extends Model
         return $status === 'completed';
     }
 
-    /** Training progress in percent (completed sessions / required sessions). */
+    public function getCompletedMinutesAttribute(): int
+    {
+        return (int)$this->sessions()->credited()->sum('actual_minutes');
+    }
+
+    public function getRemainingMinutesAttribute(): ?int
+    {
+        return $this->course->required_minutes ? max(0,$this->course->required_minutes-$this->completed_minutes) : null;
+    }
+
     public function getProgressAttribute(): int
     {
-        $done     = $this->completed_sessions_count ?? $this->completedSessions()->count();
-        $required = max(1, (int) $this->course->required_sessions);
+        return $this->course->required_minutes ? min(100,intdiv(100*$this->completed_minutes,$this->course->required_minutes)) : 0;
+    }
 
-        return min(100, (int) round($done / $required * 100));
+    public static function duration(?int $minutes): string
+    {
+        return $minutes === null ? 'Needs review' : intdiv($minutes,60).'h '.($minutes%60).'m';
+    }
+
+    public function getHoursSummaryAttribute(): string
+    {
+        $done = $this->completed_minutes;
+        $required = $this->course->required_minutes;
+        return self::duration($done).' credited / '.self::duration($required).' required · '.self::duration($required ? max(0,$required-$done) : null).' remaining'.($this->status === 'completed' && (!$required || $done < $required) ? ' · Historical completion: hours need review' : '');
     }
 
     public function getAvgScoreAttribute()

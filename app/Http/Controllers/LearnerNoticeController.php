@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicTerm;
 use App\Models\User;
 use App\Support\Options;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,12 +21,16 @@ class LearnerNoticeController extends Controller
         $users->whereIn('role', ['student', 'trainee']);
         if ($sender->hasRole('teacher')) {
             $users->where('role', 'student')->whereHas('student.enrollments', function ($enrollments) use ($sender) {
-                $enrollments->forSchoolYear(Options::schoolYear())->where('status', 'enrolled')
+                $enrollments->when(AcademicTerm::active(), fn ($q, $term) => $q->where('academic_term_id', $term->id),
+                    fn ($q) => $q->forSchoolYear(Options::schoolYear()))->where('status', 'enrolled')
                     ->whereExists(function ($classes) use ($sender) {
                         $classes->selectRaw('1')->from('class_schedules')
                             ->join('subjects', 'subjects.id', '=', 'class_schedules.subject_id')
                             ->whereColumn('class_schedules.section_id', 'enrollments.section_id')
-                            ->whereColumn('subjects.semester', 'enrollments.semester')
+                            ->join('academic_terms', 'academic_terms.id', '=', 'enrollments.academic_term_id')
+                            ->where(fn ($q) => $q->whereColumn('class_schedules.academic_term_id', 'academic_terms.id')
+                                ->orWhere(fn ($legacy) => $legacy->whereNull('class_schedules.academic_term_id')
+                                    ->whereRaw("academic_terms.semester = CASE subjects.semester_number WHEN 1 THEN '1st' WHEN 2 THEN '2nd' ELSE '3rd' END")))
                             ->where('class_schedules.teacher_id', $sender->id);
                     });
             });

@@ -11,6 +11,22 @@
     </div>
 </div>
 
+@if ($cfg['route'] === 'rooms')
+    <p><a href="{{ route('users.index', ['q'=>'teacher']) }}">Manage teacher accounts</a></p>
+@endif
+@if ($cfg['route'] === 'rooms' && ($sections->total() || $schedules->total()))
+<section class="panel panel-pad mb-3"><h2>Assignments awaiting review</h2>
+<p>Verify the original label before selecting a teacher or classroom.</p>
+@foreach ($sections as $section)
+<p><a href="{{ route('sections.edit', $section) }}">{{ $section->label }}</a>
+@if (!$section->adviser_id && $section->adviser) · Adviser: {{ $section->adviser }} @endif
+@if (!$section->room_id && $section->room) · Classroom: {{ $section->room }} @endif</p>
+@endforeach
+{{ $sections->links() }}
+@foreach ($schedules as $slot)<p><a href="{{ route('class-schedules.edit', $slot) }}">{{ $slot->section->label }} · {{ $slot->subject->name }} · {{ $slot->day }} {{ $slot->time_range }}</a> · Classroom: {{ $slot->room }}</p>@endforeach
+{{ $schedules->links() }}
+</section>
+@endif
 @if ($cfg['route'] === 'enrollments')
     <div class="mb-3">
         <a href="{{ asset('forms/sshs-enrolment-form.pdf') }}" class="btn btn-sm btn-outline-secondary" download>

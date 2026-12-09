@@ -11,7 +11,7 @@
     </div>
 </div>
 
-@if ($sharesContacts)<p>This learner has a linked SHS profile. Changes to the phone number and contact email apply to both profiles.</p>@endif
+@include('profiles.counterpart', ['profile' => $trainee, 'type' => 'trainee'])
 @foreach ($trainee->courseEnrollments->where('review_status','flagged') as $flag)
     <p class="alert alert-warning">Enrollment review · {{ $flag->course->name }} · {{ $flag->review_note }}</p>
 @endforeach
@@ -21,7 +21,7 @@
             <h2>Personal information</h2>
             <dl class="row mb-0">
                 @foreach ([
-                    'Middle initial' => $trainee->middle_initial,
+                    'Student permit number' => $trainee->student_permit_no, 'Middle initial' => $trainee->middle_initial,
                     'Birthdate' => $trainee->birthdate?->format('M d, Y'), 'Place of birth' => $trainee->place_of_birth,
                     'Gender' => $trainee->sex, 'Marital status' => $trainee->marital_status,
                     'Address' => $trainee->address, 'ZIP / area code' => $trainee->zip_code,
@@ -45,7 +45,7 @@
                     <tr>
                         <td>{{ $ce->course->code }} - {{ $ce->course->name }}
                             @if ($ce->program_type)<div class="small text-secondary">Program type: {{ $ce->program_type }}</div>@endif
-                            <div class="small text-secondary">{{ $ce->completed_sessions_count }}/{{ $ce->course->required_sessions }} sessions &middot; {{ ucfirst($ce->status) }}</div>
+                            <div class="small text-secondary">{{ $ce->hours_summary }} &middot; {{ ucfirst($ce->status) }}</div>
                             @if ($ce->training_purpose)<div class="small text-secondary">Purpose: {{ $ce->training_purpose }}</div>@endif
                             @if ($ce->preferred_day || $ce->preferred_date || $ce->preferred_time)
                                 <div class="small text-secondary">Requested session: {{ $ce->preferred_day }}{{ $ce->preferred_date ? ' · '.\Illuminate\Support\Carbon::parse($ce->preferred_date)->format('M d, Y') : '' }}{{ $ce->preferred_time ? ' · '.\Illuminate\Support\Carbon::parse($ce->preferred_time)->format('g:i A') : '' }}</div>

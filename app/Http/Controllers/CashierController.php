@@ -63,8 +63,7 @@ class CashierController extends Controller
             ->when($request->boolean('pending'), fn ($query) => $query->whereNotNull('requested_at')->posted());
         foreach (preg_split('/[\s,]+/', trim($filters['q'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $term) {
             $receipts->where(fn ($query) => $query->where('or_number', 'like', "%{$term}%")
-                ->orWhereHasMorph('payable', [Student::class, Trainee::class], fn ($payer) => $payer
-                    ->where('first_name', 'like', "%{$term}%")->orWhere('middle_name', 'like', "%{$term}%")->orWhere('last_name', 'like', "%{$term}%")));
+                ->orWhereHasMorph('payable', [Student::class, Trainee::class], fn ($payer) => $payer->matchingProfile($term)));
         }
 
         return view('payments.receipts', ['receipts' => $receipts->latest('paid_at')->latest('id')->paginate(20)->withQueryString()]);

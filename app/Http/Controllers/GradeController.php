@@ -2,23 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicTerm;
 use App\Models\ClassSchedule;
 use App\Models\Enrollment;
 use App\Models\Grade;
 use App\Models\Subject;
 use App\Support\Options;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 
 /** Quarterly grade recording per class (section + subject). */
 class GradeController extends Controller
 {
     /** Classes the user may grade: all for staff, only own classes for teachers. */
-    private function classes()
+    private function classes(?AcademicTerm $term)
     {
         $user = auth()->user();
 
-        return ClassSchedule::with('section', 'subject')
+        return ClassSchedule::with('section', 'subject')->when($term, fn ($q) => $q->forTerm($term), fn ($q) => $q->whereRaw('1 = 0'))
             ->when($user->role === 'teacher', fn ($q) => $q->where('teacher_id', $user->id))
             ->get()
             ->unique(fn ($s) => $s->section_id.'-'.$s->subject_id)
@@ -27,10 +27,9 @@ class GradeController extends Controller
 
     public function index(Request $request)
     {
-        $classes = $this->classes();
-        $year = $this->selectedYear($request);
-        $years = Enrollment::distinct()->pluck('school_year')->map(fn ($value) => Options::normalizeSchoolYear($value))
-            ->filter()->push(Options::schoolYear())->unique()->sortDesc();
+        $term = $this->selectedTerm($request);
+        $classes = $this->classes($term);
+        $terms = AcademicTerm::choices();
         $key     = $request->query('class');
         $rows    = collect();
         $grades  = collect();
@@ -38,23 +37,31 @@ class GradeController extends Controller
         if ($key && $classes->has($key)) {
             [$sectionId, $subjectId] = explode('-', $key);
 
-            $rows = Enrollment::forClass($sectionId, Subject::findOrFail($subjectId)->semester, $year)->with('student')
+            $rows = Enrollment::where('academic_term_id', $term->id)->where('section_id', $sectionId)->where('status', 'enrolled')->with('student')
                 ->get()->sortBy(fn ($e) => $e->student->last_name)->values();
 
             $grades = Grade::where('subject_id', $subjectId)->whereIn('enrollment_id', $rows->pluck('id'))
                 ->get()->groupBy('enrollment_id')->map(fn ($g) => $g->keyBy('period'));
         }
 
-        return view('grades.index', compact('classes', 'key', 'rows', 'grades', 'year', 'years'));
+        return view('grades.index', compact('classes', 'key', 'rows', 'grades', 'term', 'terms'));
     }
 
-    private function selectedYear(Request $request): string
+    private function selectedTerm(Request $request): ?AcademicTerm
     {
-        $year = $request->validate(['school_year' => 'sometimes|required|string|max:9'])['school_year'] ?? Options::schoolYear();
-
-        return Options::normalizeSchoolYear($year) ?? throw ValidationException::withMessages([
-            'school_year' => 'Choose a school year with two consecutive years.',
-        ]);
+        $filters = $request->validate(['academic_term_id' => 'nullable|integer|exists:academic_terms,id',
+            'school_year' => 'nullable|string|max:9', 'class' => ['nullable', 'regex:/^\d+-\d+$/']]);
+        if (isset($filters['academic_term_id'])) {
+            return AcademicTerm::findOrFail($filters['academic_term_id']);
+        }
+        $active = AcademicTerm::active();
+        if ($active && ! isset($filters['school_year'])) {
+            return $active;
+        }
+        $subjectId = explode('-', $filters['class'] ?? '')[1] ?? null;
+        return AcademicTerm::where('school_year', $filters['school_year'] ?? Options::schoolYear())
+            ->when($subjectId, fn ($q) => $q->where('semester', Subject::find($subjectId)?->semester))
+            ->orderBy('semester')->first();
     }
 
     public function store(Request $request)
@@ -66,11 +73,11 @@ class GradeController extends Controller
         ]);
 
         $key = $request->input('class');
-        abort_unless($this->classes()->has($key), 403);
+        $term = $this->selectedTerm($request);
+        abort_unless($this->classes($term)->has($key), 403);
 
         [$sectionId, $subjectId] = explode('-', $key);
-        $year = $this->selectedYear($request);
-        $validIds = Enrollment::forClass($sectionId, Subject::findOrFail($subjectId)->semester, $year)->pluck('id')->all();
+        $validIds = Enrollment::where('academic_term_id', $term->id)->where('section_id', $sectionId)->where('status', 'enrolled')->pluck('id')->all();
 
         foreach ($request->input('grades', []) as $enrollmentId => $periods) {
             if (! in_array((int) $enrollmentId, $validIds, true)) {
@@ -90,6 +97,6 @@ class GradeController extends Controller
             }
         }
 
-        return redirect()->route('grades.index', ['class' => $key, 'school_year' => $year])->with('success', 'Grades saved.');
+        return redirect()->route('grades.index', ['class' => $key, 'academic_term_id' => $term->id])->with('success', 'Grades saved.');
     }
 }

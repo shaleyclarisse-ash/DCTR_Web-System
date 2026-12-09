@@ -1,6 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Training Sessions')
 @section('content')
+<a href="{{ route('training-sessions.index',['review'=>1]) }}">Review upcoming assignment issues</a>
 @php
     $endOfWeek = $week->copy()->addDays(6);
     $defaultDate = today()->betweenIncluded($week, $endOfWeek) ? today() : $week;
@@ -8,6 +9,7 @@
 <div class="page-head">
     <h1>Training Sessions</h1>
     <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-primary" href="{{ route('driving-records.index') }}">Schedule group lecture</a>
         <a class="btn btn-outline-secondary" href="{{ route('training-sessions.index', ['view' => 'list']) }}">List view</a>
         <a class="btn btn-accent" href="{{ route('training-sessions.create', ['session_date' => $defaultDate->toDateString(), 'instructor_id' => $instructorId]) }}">
             <i class="bi bi-plus-lg" aria-hidden="true"></i> Add session

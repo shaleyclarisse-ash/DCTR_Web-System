@@ -9,7 +9,7 @@ if (availability) {
     const calendar = availability.querySelector('[data-availability-calendar]');
     const save = form.querySelector('button[type="submit"]');
     const emptyMessage = message.textContent;
-    const fields = ['teacher_id', 'section_id', 'subject_id', 'room', 'day', 'instructor_id',
+    const fields = ['academic_term_id', 'teacher_id', 'section_id', 'subject_id', 'room_id', 'day', 'instructor_id',
         'vehicle_id', 'course_enrollment_id', 'session_date', 'status', 'start_time', 'end_time'];
     let pending;
     let timer;

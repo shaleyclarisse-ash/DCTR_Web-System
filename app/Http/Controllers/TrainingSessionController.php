@@ -50,12 +50,26 @@ class TrainingSessionController extends CrudController
             return parent::index($request);
         }
 
+        if ($request->boolean('review')) {
+            $affected = TrainingSession::with($this->with())->where('status','scheduled')
+                ->whereDate('session_date','>=',today())->where(function ($query) {
+                    $query->whereHas('instructor', fn ($i) => $i->where('status','!=','active')->orWhereNull('accreditation_no')
+                        ->orWhereRaw("trim(accreditation_no) = ''")->orWhereNull('accreditation_expires_on')
+                        ->orWhereColumn('accreditation_expires_on','<','training_sessions.session_date'))
+                        ->orWhereHas('vehicle', fn ($v) => $v->where('status','!=','available')->orWhereNull('registration_expires_on')
+                            ->orWhereNull('insurance_expires_on')->orWhereColumn('registration_expires_on','<','training_sessions.session_date')
+                            ->orWhereColumn('insurance_expires_on','<','training_sessions.session_date'))
+                        ->orWhere(fn ($q) => $q->whereNull('vehicle_id')->whereHas('courseEnrollment',
+                            fn ($en) => $en->whereRaw("upper(program_type) = 'PDC'")->orWhereHas('course', fn ($c) => $c->whereRaw("upper(code) = 'PDC'"))));
+                })->orderBy('session_date')->orderBy('id')->paginate(25)->withQueryString();
+            return view('schedules.driving-review',compact('affected'));
+        }
         $filters = $request->validate([
             'week' => 'nullable|date_format:Y-m-d',
             'instructor_id' => 'nullable|integer|exists:instructors,id',
         ]);
         $week = Carbon::parse($filters['week'] ?? today())->startOfWeek(Carbon::MONDAY);
-        $instructors = Instructor::orderBy('name')->get(['id', 'name']);
+        $instructors = Instructor::all()->sortBy('name');
         $instructorId = $filters['instructor_id'] ?? null;
         $sessions = $this->weekSessions($week)->when($instructorId, fn ($query) => $query->where('instructor_id', $instructorId))->get();
         $days = $this->weekDays($week);
@@ -104,7 +118,7 @@ class TrainingSessionController extends CrudController
                 'selectedStart' => $reservesTime ? ($data['start_time'] ?? null) : null,
                 'selectedEnd' => $reservesTime ? ($data['end_time'] ?? null) : null,
             ])->render(),
-            'conflicts' => TrainingSession::bookingConflicts($data, $data['record'] ?? null),
+            'conflicts' => TrainingSession::bookingConflicts($data, $data['record'] ?? null) + TrainingSession::proposedIssues($data),
         ]);
     }
 
@@ -128,8 +142,8 @@ class TrainingSessionController extends CrudController
             'start' => substr($session->start_time, 0, 5),
             'end' => substr($session->end_time, 0, 5),
             'title' => $session->courseEnrollment->course->code.' · '.$session->courseEnrollment->trainee->full_name,
-            'details' => array_filter([$session->instructor->name, $session->vehicle?->plate_no, str($session->status)->headline()->toString()]),
-            'href' => $editable ? route('training-sessions.edit', $session) : null,
+            'details' => array_filter([$session->instructor->name, $session->vehicle?->plate_no, str($session->status)->headline()->toString(), ...($session->status === 'scheduled' && $session->session_date->gte(today()) ? array_values($session->assignmentIssues()) : [])]),
+            'href' => $editable ? ($session->lecture_id ? route('driving-records.index') : route('training-sessions.edit', $session)) : null,
             'muted' => $session->status === 'cancelled',
         ]);
     }
@@ -142,8 +156,8 @@ class TrainingSessionController extends CrudController
     protected function applySearch(Builder $q, string $term): void
     {
         $q->where(function ($w) use ($term) {
-            $w->whereHas('courseEnrollment.trainee', fn ($s) => $s->where('first_name', 'like', "%{$term}%")->orWhere('last_name', 'like', "%{$term}%"))
-                ->orWhereHas('instructor', fn ($s) => $s->where('name', 'like', "%{$term}%"))
+            $w->whereHas('courseEnrollment.trainee', fn ($s) => $s->matchingProfile($term))
+                ->orWhereHas('instructor', fn ($s) => $s->matchingName($term))
                 ->orWhereHas('vehicle', fn ($s) => $s->where('plate_no', 'like', "%{$term}%"))
                 ->orWhere('status', 'like', "%{$term}%");
         });
@@ -159,7 +173,10 @@ class TrainingSessionController extends CrudController
             'Instructor' => fn ($r) => $r->instructor->name,
             'Vehicle' => fn ($r) => $r->vehicle->plate_no ?? '-',
             'Status' => fn ($r) => $this->badge($r->status),
+            'Assignment review' => fn ($s) => $s->status === 'scheduled' && $s->session_date->gte(today()) ? (implode(' ', $s->assignmentIssues()) ?: 'Eligible') : '—',
             'Attendance' => fn ($r) => $r->attendance ? $this->badge($r->attendance) : '-',
+            'Scheduled minutes' => 'scheduled_minutes',
+            'Actual minutes' => fn ($r) => $r->actual_minutes ?? ($r->status === 'completed' ? 'Needs review' : '—'),
             'Score' => fn ($r) => $r->score ?? '-',
         ];
     }
@@ -173,9 +190,9 @@ class TrainingSessionController extends CrudController
                     ->sortBy(fn ($e) => $e->trainee->last_name)
                     ->mapWithKeys(fn ($e) => [$e->id => $e->trainee->full_name.' - '.$e->course->code])->all()],
             ['name' => 'instructor_id', 'label' => 'Instructor', 'type' => 'select', 'rules' => 'required',
-                'options' => fn () => Instructor::where('status', 'active')->orWhere('id', $record?->instructor_id)->orderBy('name')->pluck('name', 'id')->all()],
+                'options' => fn () => Instructor::all()->sortBy('name')->pluck('name', 'id')->all()],
             ['name' => 'vehicle_id', 'label' => 'Vehicle (leave blank for classroom/TDC)', 'type' => 'select',
-                'options' => fn () => Vehicle::where('status', 'available')->orWhere('id', $record?->vehicle_id)->orderBy('plate_no')->get()
+                'options' => fn () => Vehicle::orderBy('plate_no')->get()
                     ->mapWithKeys(fn ($v) => [$v->id => $v->plate_no.' - '.$v->model])->all()],
             ['name' => 'session_date', 'label' => 'Date', 'type' => 'date', 'rules' => 'required|date_format:Y-m-d'],
             ['name' => 'start_time', 'label' => 'Start time', 'type' => 'time', 'rules' => 'required|date_format:H:i'],
@@ -198,6 +215,16 @@ class TrainingSessionController extends CrudController
         }
 
         $errors = TrainingSession::bookingConflicts($data, $record?->id);
+        $assignment = ['instructor_id','vehicle_id','course_enrollment_id','session_date','start_time','end_time'];
+        $changed = !$record || $record->status === 'cancelled';
+        foreach ($assignment as $field) {
+            if ($record && (string)($data[$field] ?? '') !== (string)match ($field) {
+                'session_date' => $record->session_date->toDateString(),
+                'start_time','end_time' => substr($record->$field,0,5),
+                default => $record->$field,
+            }) $changed = true;
+        }
+        if ($changed) $errors += TrainingSession::proposedIssues($data);
         if ($errors) {
             throw ValidationException::withMessages($errors);
         }
@@ -219,13 +246,13 @@ class TrainingSessionController extends CrudController
         }
 
         return $completed
-            ? 'All required sessions are done - the course enrollment is now marked completed.'
+            ? 'Required training hours are verified - the course enrollment is now marked completed.'
             : null;
     }
 
     public function store(Request $request)
     {
-        abort_if($request->hasAny(['attendance', 'attendance_verified_at', 'attendance_verified_by']), 403);
+        abort_if($request->hasAny(['actual_minutes', 'attendance', 'attendance_verified_at', 'attendance_verified_by']), 403);
 
         return DB::transaction(function () use ($request) {
             TrainingSession::lockBookingChanges();
@@ -236,11 +263,11 @@ class TrainingSessionController extends CrudController
 
     public function update(Request $request, $id)
     {
-        abort_if($request->hasAny(['attendance', 'attendance_verified_at', 'attendance_verified_by']), 403);
+        abort_if($request->hasAny(['actual_minutes', 'attendance', 'attendance_verified_at', 'attendance_verified_by']), 403);
 
         return DB::transaction(function () use ($request, $id) {
             TrainingSession::lockBookingChanges();
-            TrainingSession::lockForUpdate()->findOrFail($id);
+            abort_if(TrainingSession::lockForUpdate()->findOrFail($id)->lecture_id, 403, 'Batch lecture assignments must stay together.');
 
             return parent::update($request, $id)->setTargetUrl(route('training-sessions.index', ['week' => $request->input('session_date')]));
         }, 3);
@@ -251,7 +278,7 @@ class TrainingSessionController extends CrudController
         return DB::transaction(function () use ($id) {
             TrainingSession::lockBookingChanges();
             $session = TrainingSession::lockForUpdate()->findOrFail($id);
-            abort_if($session->attendance !== null, 403, 'This session has an attendance record.');
+            abort_if($session->lecture_id || $session->attendance !== null, 403, 'This session has an attendance record.');
 
             $response = parent::destroy($id);
             $session->refreshEnrollmentStatus();

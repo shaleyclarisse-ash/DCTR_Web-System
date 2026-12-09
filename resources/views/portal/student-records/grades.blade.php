@@ -2,6 +2,7 @@
     <header class="student-record-heading">
         <h1 id="student-grades-title">Student Grade Report</h1>
     </header>
+    @include('portal.student-records.term-filter')
 
     <div class="panel">
         <dl class="student-report-details">

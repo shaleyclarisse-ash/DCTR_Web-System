@@ -5,12 +5,39 @@
     <h1>{{ $record->exists ? 'Edit' : 'Add' }} {{ strtolower($cfg['singular']) }}</h1>
     <a href="{{ route($cfg['route'].'.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Back</a>
 </div>
+@if($cfg['route'] === 'course-enrollments')
+<p>After registering a TDC enrollment, assign it to a lecture group in <a href="{{ route('driving-records.index') }}">TDC batches</a>.</p>
+@endif
 
 <form method="POST" class="panel panel-pad crud-form"
       action="{{ $record->exists ? route($cfg['route'].'.update', $record->id) : route($cfg['route'].'.store') }}">
     @csrf
     @if ($record->exists) @method('PUT') @endif
 
+    @if (! $record->exists && in_array($cfg['route'], ['students', 'trainees', 'course-enrollments'], true))
+        <p>If the learner already has a profile in the other department, an administrator can verify their identity and add this department to their existing record.</p>
+        @if ($errors->has('distinct_person') || old('distinct_person'))
+            @error('distinct_person')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
+            <p><a href="{{ route(($cfg['route'] === 'students' ? 'students' : 'trainees').'.index', ['q' => old('last_name')]) }}" target="_blank" rel="noopener">Review department records</a>
+                @if (auth()->user()->hasRole('admin'))
+                    · <a href="{{ route(($cfg['route'] === 'students' ? 'trainees' : 'students').'.index', ['q' => old('last_name')]) }}" target="_blank" rel="noopener">Review the other department</a>
+                @endif
+            </p>
+            <label class="mb-3"><input type="checkbox" name="distinct_person" value="1" @checked(old('distinct_person'))> I verified that this is a different person.</label>
+        @endif
+    @endif
+
+    @if ($record->exists && in_array($cfg['route'], ['sections','class-schedules']))
+        @if (!$record->room_id && $record->getRawOriginal('room'))
+            <p>Classroom awaiting verification: {{ $record->getRawOriginal('room') }}</p>
+        @endif
+        @if ($cfg['route'] === 'sections' && !$record->adviser_id && $record->getRawOriginal('adviser'))
+            <p>Adviser awaiting verification: {{ $record->getRawOriginal('adviser') }}</p>
+        @endif
+    @endif
+    @if ($cfg['route'] === 'instructors' && $record->exists && $record->getRawOriginal('name'))
+        <p>Original instructor name: {{ $record->getRawOriginal('name') }}</p>
+    @endif
     <div class="row g-3">
     @foreach ($fields as $f)
         @php

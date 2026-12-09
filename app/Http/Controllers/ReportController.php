@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicTerm;
 use App\Models\Course;
 use App\Models\CourseEnrollment;
 use App\Models\Enrollment;
@@ -20,7 +21,7 @@ class ReportController extends Controller
         'lto-review' => ['Driving enrollment export for LTO review', 'Course enrollment data with LTO Client ID for staff review.'],
         'enrollment' => ['Enrollment list', 'All SHS and driving-course enrollments.'],
         'academic'   => ['Academic performance', 'Quarterly grades and average to date per student and subject.'],
-        'training'   => ['Driving-training progress', 'Completed sessions, average score and status per trainee.'],
+        'training'   => ['Driving-training progress', 'Verified training hours, remaining time, average score and status per trainee.'],
         'financial'  => ['Balances and accounts', 'Total charges, payments and outstanding balance per account.'],
         'collections' => ['Collections', 'Payments received within a date range.'],
     ];
@@ -65,15 +66,25 @@ class ReportController extends Controller
     {
         abort_unless(isset($this->available()[$type]), 404);
 
+        $termId = null;
+        $filterTerms = $this->dept() !== 'driving' && in_array($type, ['deped-review', 'academic', 'enrollment'], true);
+        if ($filterTerms) {
+            $termId = $request->validate(['academic_term_id' => 'nullable|integer|exists:academic_terms,id'])['academic_term_id'] ?? null;
+        }
         $report = match ($type) {
-            'deped-review' => $this->depedReview(),
+            'deped-review' => $this->depedReview($termId),
             'lto-review' => $this->ltoReview(),
-            'enrollment'  => $this->enrollment(),
-            'academic'    => $this->academic($request),
+            'enrollment'  => $this->enrollment($termId),
+            'academic'    => $this->academic($request, $termId),
             'training'    => $this->training($request),
             'financial'   => $this->financial($request),
             'collections' => $this->collections($request),
         };
+
+        if ($filterTerms) {
+            $report['filters'][] = ['name' => 'academic_term_id', 'label' => 'SHS academic term', 'type' => 'select',
+                'value' => $termId, 'options' => AcademicTerm::choices()];
+        }
 
         if ($request->query('export') === 'csv') {
             return response()->streamDownload(function () use ($report) {
@@ -102,17 +113,17 @@ class ReportController extends Controller
         return number_format((float) $v, 2);
     }
 
-    private function enrollment(): array
+    private function enrollment(?int $termId): array
     {
         $dept = $this->dept();
         $rows = [];
 
         if ($dept !== 'driving') {
-            foreach (Enrollment::with('student', 'section')->get()->sortBy(fn ($e) => $e->student->last_name) as $e) {
+            foreach (Enrollment::with('student', 'section')->when($termId, fn ($q) => $q->where('academic_term_id', $termId))->get()->sortBy(fn ($e) => $e->student->last_name) as $e) {
                 $rows[] = ['Senior High School', $e->student->full_name, $e->section->label, "SY {$e->school_year} - {$e->semester} Sem", ucfirst($e->status), $e->student->lrn, ''];
             }
         }
-        if ($dept !== 'shs') {
+        if ($dept !== 'shs' && ! $termId) {
             foreach (CourseEnrollment::with('trainee', 'course')->get()->sortBy(fn ($e) => $e->trainee->last_name) as $e) {
                 $rows[] = ['Driving School', $e->trainee->full_name, $e->course->code.' - '.$e->course->name, $e->enrolled_at->format('M d, Y'), ucfirst($e->status), '', $e->trainee->lto_client_id];
             }
@@ -121,11 +132,11 @@ class ReportController extends Controller
         return ['headers' => ['Department', 'Name', 'Program / section', 'Period / date', 'Status', 'LRN', 'LTO Client ID'], 'rows' => $rows];
     }
 
-    private function depedReview(): array
+    private function depedReview(?int $termId): array
     {
         return [
             'headers' => ['LRN', 'Last name', 'First name', 'Middle name', 'School year', 'Semester', 'Grade level', 'Strand', 'Section', 'Enrollment status'],
-            'rows' => Enrollment::with('student', 'section')->orderBy('id')->get()->map(fn ($e) => [
+            'rows' => Enrollment::with('student', 'section')->when($termId, fn ($q) => $q->where('academic_term_id', $termId))->orderBy('id')->get()->map(fn ($e) => [
                 $e->student->lrn, $e->student->last_name, $e->student->first_name, $e->student->middle_name,
                 $e->school_year, $e->semester, $e->section->grade_level, $e->section->strand, $e->section->name, $e->status,
             ])->all(),
@@ -135,19 +146,20 @@ class ReportController extends Controller
     private function ltoReview(): array
     {
         return [
-            'headers' => ['LTO Client ID', 'Last name', 'First name', 'Middle name', 'Course code', 'Program type', 'Enrollment date', 'Completed sessions', 'Required sessions', 'Enrollment status'],
+            'headers' => ['LTO Client ID', 'Last name', 'First name', 'Middle name', 'Course code', 'Program type', 'Enrollment date', 'Credited minutes', 'Required minutes', 'Enrollment status'],
             'rows' => CourseEnrollment::with('trainee', 'course')->withCount('completedSessions')->orderBy('id')->get()->map(fn ($e) => [
                 $e->trainee->lto_client_id, $e->trainee->last_name, $e->trainee->first_name, $e->trainee->middle_name, $e->course->code,
-                $e->program_type, $e->enrolled_at->toDateString(), $e->completed_sessions_count, $e->course->required_sessions, $e->status,
+                $e->program_type, $e->enrolled_at->toDateString(), $e->completed_minutes, $e->course->required_minutes, $e->status,
             ])->all(),
         ];
     }
 
-    private function academic(Request $request): array
+    private function academic(Request $request, ?int $termId): array
     {
         $sectionId = $request->query('section_id');
 
         $grades = Grade::with('enrollment.student', 'enrollment.section', 'subject')
+            ->when($termId, fn ($q) => $q->whereHas('enrollment', fn ($e) => $e->where('academic_term_id', $termId)))
             ->when($sectionId, fn ($q) => $q->whereHas('enrollment', fn ($e) => $e->where('section_id', $sectionId)))
             ->get()->groupBy(fn ($g) => $g->enrollment_id.'-'.$g->subject_id);
 
@@ -158,6 +170,7 @@ class ReportController extends Controller
 
             return [
                 $first->enrollment->student->full_name,
+                $first->enrollment->academicTerm->label,
                 $first->enrollment->section->label,
                 $first->subject->code.' - '.$first->subject->name,
                 $by[1]->grade ?? '', $by[2]->grade ?? '', $by[3]->grade ?? '', $by[4]->grade ?? '',
@@ -167,7 +180,7 @@ class ReportController extends Controller
         })->sortBy(0)->values()->all();
 
         return [
-            'headers' => ['Student', 'Section', 'Subject', 'Q1', 'Q2', 'Q3', 'Q4', 'Average to date', 'Remarks'],
+            'headers' => ['Student', 'Academic term', 'Section', 'Subject', 'Q1', 'Q2', 'Q3', 'Q4', 'Average to date', 'Remarks'],
             'rows'    => $rows,
             'filters' => [['name' => 'section_id', 'label' => 'Section', 'type' => 'select', 'value' => $sectionId,
                 'options' => Section::orderBy('grade_level')->orderBy('name')->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all()]],
@@ -184,15 +197,17 @@ class ReportController extends Controller
             ->map(fn ($e) => [
                 $e->trainee->full_name,
                 $e->course->code,
-                $e->course->required_sessions,
-                $e->completed_sessions_count,
+                $e->course->required_minutes,
+                $e->completed_minutes,
+                $e->remaining_minutes,
                 $e->progress.'%',
                 $e->avg_score !== null ? round($e->avg_score, 1) : '-',
                 ucfirst($e->status),
+                $e->certificate_summary,
             ])->values()->all();
 
         return [
-            'headers' => ['Trainee', 'Course', 'Required sessions', 'Completed', 'Progress', 'Average score', 'Status'],
+            'headers' => ['Trainee', 'Course', 'Required minutes', 'Credited minutes', 'Remaining minutes', 'Progress', 'Average score', 'Status', 'Certificates and manual LTMS encoding'],
             'rows'    => $rows,
             'filters' => [['name' => 'course_id', 'label' => 'Course', 'type' => 'select', 'value' => $courseId,
                 'options' => Course::orderBy('code')->pluck('name', 'id')->all()]],
@@ -205,7 +220,7 @@ class ReportController extends Controller
         $rows = [];
 
         $collect = function ($class, $label) use (&$rows) {
-            $class::withSum('charges as charged', 'amount')->withSum('payments as paid', 'amount')->orderBy('last_name')->get()
+            $class::withSum('charges as charged', 'amount')->withSum('payments as paid', 'amount')->inNameOrder()->get()
                 ->each(function ($a) use (&$rows, $label) {
                     $balance = (float) $a->charged - (float) $a->paid;
                     $rows[] = [$label, $a->full_name, $this->money($a->charged), $this->money($a->paid), $this->money($balance), $balance > 0 ? 'With balance' : 'Settled'];

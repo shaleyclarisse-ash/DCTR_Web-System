@@ -38,18 +38,20 @@ class DatabaseSeeder extends Seeder
     ]
 );
 
-        $make('Admin', 'admin@dctr.test', 'admin');
-        $make('SHS Staff', 'shs@dctr.test', 'shs_staff');
-        $make('Driving School Staff', 'driving@dctr.test', 'driving_staff');
+        $administrator = $make('Admin', 'admin@dctr.test', 'admin');
+        $shsStaff = $make('SHS Staff', 'shs@dctr.test', 'shs_staff');
+        $drivingStaff = $make('Driving School Staff', 'driving@dctr.test', 'driving_staff');
         $teacher    = $make('Maria Teacher', 'teacher@dctr.test', 'teacher');
         $instrUser  = $make('Ramon Instructor', 'instructor@dctr.test', 'instructor');
         $studentUsr = $make('Juan Dela Cruz', 'student@dctr.test', 'student');
         $traineeUsr = $make('Ana Reyes', 'trainee@dctr.test', 'trainee');
 
         // ------------------------------------------------ Senior High School
-        $sy = Options::schoolYear();
-        $section = Section::create(['name' => 'Integrity', 'grade_level' => '11', 'strand' => 'STEM', 'adviser' => 'Maria Teacher', 'room' => 'Room 101', 'capacity' => 40]);
-        $section2 = Section::create(['name' => 'Diligence', 'grade_level' => '11', 'strand' => 'ABM', 'adviser' => 'Maria Teacher', 'room' => 'Room 102', 'capacity' => 40]);
+        $term = \App\Models\AcademicTerm::firstOrCreate(['school_year' => Options::schoolYear(), 'semester' => '1st']);
+        $room101 = \App\Models\Room::firstOrCreate(['code'=>'101'], ['name'=>'Room 101','capacity'=>40]);
+        $room102 = \App\Models\Room::firstOrCreate(['code'=>'102'], ['name'=>'Room 102','capacity'=>40]);
+        $section = Section::create(['name' => 'Integrity', 'grade_level' => '11', 'strand' => 'STEM', 'adviser_id' => $teacher->id, 'room_id' => $room101->id, 'capacity' => 40]);
+        $section2 = Section::create(['name' => 'Diligence', 'grade_level' => '11', 'strand' => 'ABM', 'adviser_id' => $teacher->id, 'room_id' => $room102->id, 'capacity' => 40]);
 
         $subjects = collect([
             ['GENMATH', 'General Mathematics'], ['ORALCOM', 'Oral Communication'], ['EARTHSCI', 'Earth and Life Science'], ['PE1', 'Physical Education 1'],
@@ -57,13 +59,14 @@ class DatabaseSeeder extends Seeder
 
         foreach ($subjects as $i => $subject) {
             ClassSchedule::create([
-                'section_id' => $section->id, 'subject_id' => $subject->id, 'teacher_id' => $teacher->id, 'room' => 'Room 101',
+                'academic_term_id' => $term->id,
+                'section_id' => $section->id, 'subject_id' => $subject->id, 'teacher_id' => $teacher->id, 'room_id' => $room101->id,
                 'day' => Options::DAYS[$i], 'start_time' => '08:00:00', 'end_time' => '09:00:00',
             ]);
         }
 
         $names = [['Juan', 'Dela Cruz'], ['Maria', 'Santos'], ['Pedro', 'Garcia'], ['Liza', 'Mendoza'], ['Carlo', 'Ramos'], ['Ella', 'Torres'], ['Noel', 'Bautista'], ['Grace', 'Flores']];
-        $students = collect($names)->map(function ($n, $i) use ($studentUsr, $section, $sy) {
+        $students = collect($names)->map(function ($n, $i) use ($studentUsr, $section, $term) {
             $student = Student::create([
                 'user_id' => $i === 0 ? $studentUsr->id : null,
                 'lrn' => '1234567890'.str_pad((string) ($i + 10), 2, '0', STR_PAD_LEFT),
@@ -71,8 +74,8 @@ class DatabaseSeeder extends Seeder
                 'address' => 'Digos City', 'contact_no' => '0917000'.str_pad((string) $i, 4, '0', STR_PAD_LEFT), 'email' => $i === 0 ? 'student@dctr.test' : null,
                 'guardian_name' => 'Parent of '.$n[0], 'guardian_contact' => '09180000000',
             ]);
-            $enrollment = Enrollment::create(['student_id' => $student->id, 'section_id' => $section->id, 'school_year' => $sy, 'semester' => '1st', 'fee' => 8500, 'status' => 'enrolled']);
-            $student->charges()->create(['enrollment_id' => $enrollment->id, 'description' => "Tuition/fees SY {$sy} - 1st Sem", 'amount' => 8500]);
+            $enrollment = Enrollment::create(['student_id' => $student->id, 'section_id' => $section->id, 'academic_term_id' => $term->id, 'fee' => 8500, 'status' => 'enrolled']);
+            $student->charges()->create(['enrollment_id' => $enrollment->id, 'description' => "Tuition/fees SY {$term->school_year} - 1st Sem", 'amount' => 8500]);
 
             return $enrollment;
         });
@@ -90,16 +93,16 @@ class DatabaseSeeder extends Seeder
             }
             if ($i < 5) {
                 $enrollment->student->payments()->create(['or_number' => 'OR-DEMO-S'.($i + 1), 'amount' => $i < 3 ? 8500 : 4000, 'method' => 'cash',
-                    'paid_at' => now()->subDays($i * 20)->toDateString(), 'received_by' => 2]);
+                    'paid_at' => now()->subDays($i * 20)->toDateString(), 'received_by' => $shsStaff->id]);
             }
         }
 
         // ------------------------------------------------ Driving School
-        $tdc = Course::create(['code' => 'TDC', 'name' => 'Theoretical Driving Course', 'description' => '15-hour classroom course (LTO requirement).', 'required_sessions' => 5, 'fee' => 1500]);
-        $pdc = Course::create(['code' => 'PDC', 'name' => 'Practical Driving Course', 'description' => '8-hour behind-the-wheel course.', 'required_sessions' => 4, 'fee' => 3500]);
+        $tdc = Course::create(['code' => 'TDC', 'name' => 'Theoretical Driving Course', 'description' => '15-hour classroom course (LTO requirement).', 'required_minutes' => 900, 'fee' => 1500]);
+        $pdc = Course::create(['code' => 'PDC', 'name' => 'Practical Driving Course', 'description' => '8-hour behind-the-wheel course.', 'required_minutes' => 480, 'fee' => 3500]);
 
-        $instructor  = Instructor::create(['user_id' => $instrUser->id, 'name' => 'Ramon Instructor', 'license_no' => 'N01-23-000111', 'contact_no' => '09171112222', 'specialization' => 'Both']);
-        $instructor2 = Instructor::create(['name' => 'Elena Castillo', 'license_no' => 'N01-23-000222', 'contact_no' => '09173334444', 'specialization' => 'PDC']);
+        $instructor  = Instructor::create(['user_id' => $instrUser->id, 'license_no' => 'N01-23-000111', 'contact_no' => '09171112222', 'specialization' => 'Both']);
+        $instructor2 = Instructor::create(['first_name' => 'Elena', 'last_name' => 'Castillo', 'license_no' => 'N01-23-000222', 'contact_no' => '09173334444', 'specialization' => 'PDC']);
 
         $car1 = Vehicle::create(['plate_no' => 'DAV 1234', 'model' => 'Toyota Vios', 'type' => 'Car', 'transmission' => 'Manual']);
         Vehicle::create(['plate_no' => 'DAV 5678', 'model' => 'Mitsubishi Mirage', 'type' => 'Car', 'transmission' => 'Automatic']);
@@ -129,12 +132,12 @@ class DatabaseSeeder extends Seeder
                 ]);
             }
             if ($i === 0) {
-                $trainee->payments()->create(['or_number' => 'OR-DEMO-T1', 'amount' => 1000, 'method' => 'gcash', 'paid_at' => now()->subDays(10)->toDateString(), 'received_by' => 3]);
+                $trainee->payments()->create(['or_number' => 'OR-DEMO-T1', 'amount' => 1000, 'method' => 'gcash', 'paid_at' => now()->subDays(10)->toDateString(), 'received_by' => $drivingStaff->id]);
             }
         }
 
-        Announcement::create(['title' => 'Welcome to the new system', 'body' => 'Records, schedules and payments are now managed in one place.', 'audience' => 'all', 'created_by' => 1]);
-        Announcement::create(['title' => 'Midterm examinations', 'body' => 'Midterm exams for Grade 11 start next month. Please settle outstanding balances.', 'audience' => 'shs', 'created_by' => 2]);
-        Announcement::create(['title' => 'PDC schedule reminder', 'body' => 'Trainees must arrive 15 minutes before their practical session.', 'audience' => 'driving', 'created_by' => 3]);
+        Announcement::create(['title' => 'Welcome to the new system', 'body' => 'Records, schedules and payments are now managed in one place.', 'audience' => 'all', 'created_by' => $administrator->id]);
+        Announcement::create(['title' => 'Midterm examinations', 'body' => 'Midterm exams for Grade 11 start next month. Please settle outstanding balances.', 'audience' => 'shs', 'created_by' => $shsStaff->id]);
+        Announcement::create(['title' => 'PDC schedule reminder', 'body' => 'Trainees must arrive 15 minutes before their practical session.', 'audience' => 'driving', 'created_by' => $drivingStaff->id]);
     }
 }

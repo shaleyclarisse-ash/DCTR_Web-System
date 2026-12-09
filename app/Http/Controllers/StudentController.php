@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ChecksLearnerRegistration;
 use App\Http\Controllers\Concerns\CreatesLoginAccount;
 use App\Models\Student;
 use App\Support\Options;
@@ -11,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 
 class StudentController extends LearnerController
 {
-    use CreatesLoginAccount;
+    use ChecksLearnerRegistration, CreatesLoginAccount;
 
     protected int $perPage = 50;
 
@@ -19,7 +20,7 @@ class StudentController extends LearnerController
     protected function title(): string { return 'Students'; }
     protected function route(): string { return 'students'; }
     protected function hasShow(): bool { return true; }
-    protected function search(): array { return ['lrn', 'first_name', 'last_name', 'strand', 'email', 'contact_no']; }
+    protected function search(): array { return ['lrn', 'strand']; }
 
     protected function columns(): array
     {
@@ -106,8 +107,7 @@ class StudentController extends LearnerController
         ];
 
         if (! $record?->user_id) {
-            $fields[] = ['name' => 'create_account', 'label' => 'Create a student portal login (uses the email above)',
-                'type' => 'checkbox', 'rules' => 'nullable|boolean', 'virtual' => true, 'col' => 12];
+            array_push($fields, ...$this->loginFields('student'));
         }
 
         return $fields;
@@ -116,13 +116,12 @@ class StudentController extends LearnerController
     protected function saving(array $data, ?Model $record): array
     {
         $currentParts = ['house_no', 'street_name', 'barangay', 'city', 'province', 'country', 'zip_code'];
-        $data['address'] = $this->joinedAddress($data, $currentParts, $record?->address);
 
         if (filter_var($data['permanent_address_same_as_current'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             foreach ($currentParts as $part) {
                 $data['permanent_'.$part] = $data[$part] ?? null;
             }
-            $data['permanent_address'] = $data['address'];
+            $data['permanent_address'] = $this->joinedAddress($data, $currentParts, $record?->address);
         } else {
             $permanentParts = array_map(fn ($part) => 'permanent_'.$part, $currentParts);
             $data['permanent_address'] = $this->joinedAddress($data, $permanentParts, $record?->permanent_address);
@@ -152,6 +151,9 @@ class StudentController extends LearnerController
             ]);
         }
 
+        if (! $record) {
+            $this->checkNewLearner($data, 'student');
+        }
         $this->checkAccount($data, $record);
     }
 
@@ -165,7 +167,7 @@ class StudentController extends LearnerController
         $student = Student::with(['enrollments.section', 'documents'])->findOrFail($id);
 
         return view('students.show', [
-            'sharesContacts' => \Illuminate\Support\Facades\DB::table('shared_profiles')->where('student_id', $student->id)->exists(),
+            'hasCounterpart' => $student->person->trainee()->exists(),
             'student'  => $student,
             'charges'  => $student->charges()->latest()->get(),
             'payments' => $student->payments()->latest('paid_at')->get(),

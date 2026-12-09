@@ -28,7 +28,7 @@ class SchedulingCalendarTest extends TestCase
             'first_name' => 'Sample', 'last_name' => 'Learner',
         ]);
         $section = Section::create(['name' => 'Abraham', 'grade_level' => '11', 'strand' => 'ASSH']);
-        $student->enrollments()->create(['section_id' => $section->id, 'school_year' => '2026-2027', 'semester' => '1st']);
+        $student->enrollments()->create(['section_id' => $section->id, 'academic_term_id' => $this->term('2026-2027', '1st')->id]);
         $this->classBooking($section, $teacher, 'General Mathematics', '1st');
         $this->classBooking($section, $teacher, 'Second Term Subject', '2nd');
 
@@ -48,31 +48,33 @@ class SchedulingCalendarTest extends TestCase
         $booking = $this->classBooking($section, $teacher, 'General Mathematics', '1st');
         $otherTerm = Subject::create(['code' => 'SCI', 'name' => 'Science', 'grade_level' => '11', 'semester' => '2nd']);
         $assignment = [
+            'academic_term_id' => $this->term('2026-2027')->id,
             'section_id' => $section->id, 'subject_id' => $booking->subject_id, 'teacher_id' => $teacher->id,
-            'room' => 'Room A', 'day' => 'Monday', 'start_time' => '08:30', 'end_time' => '09:30',
+            'room_id' => $booking->room_id, 'day' => 'Monday', 'start_time' => '08:30', 'end_time' => '09:30',
         ];
 
         $this->actingAs($staff)->getJson(route('class-schedules.availability', $assignment))
             ->assertOk()->assertJsonPath('conflicts.teacher_id', 'This teacher is already scheduled at that time.')
-            ->assertJsonPath('conflicts.room', 'This room is already in use at that time.')
+            ->assertJsonPath('conflicts.room_id', 'This room is already in use at that time.')
             ->assertJsonPath('conflicts.section_id', 'This section already has a class at that time.');
         $this->get(route('class-schedules.create', ['section_id' => $section->id, 'day' => 'Monday', 'start_time' => '08:30', 'end_time' => '09:30']))
             ->assertOk()->assertSee('Teacher availability')->assertSee('value="08:30"', false);
         $this->postJson(route('class-schedules.store'), $assignment)
-            ->assertUnprocessable()->assertJsonValidationErrors(['teacher_id', 'room', 'section_id']);
-        $this->post(route('class-schedules.store'), array_replace($assignment, ['subject_id' => $otherTerm->id]))
-            ->assertRedirect(route('class-schedules.index', ['section_id' => $section->id, 'term' => '2nd']));
-        $this->assertDatabaseCount('class_schedules', 2);
+            ->assertUnprocessable()->assertJsonValidationErrors(['teacher_id', 'room_id', 'section_id']);
+        $this->post(route('class-schedules.store'), array_replace($assignment, ['subject_id' => $otherTerm->id, 'academic_term_id' => $this->term('2026-2027', '2nd')->id]))
+            ->assertRedirect(route('class-schedules.index', ['section_id' => $section->id, 'academic_term_id' => $this->term('2026-2027', '2nd')->id]));
+        $this->post(route('class-schedules.store'), array_replace($assignment, ['start_time'=>'09:00','end_time'=>'10:00']))->assertSessionHas('success');
+        $this->assertDatabaseCount('class_schedules', 3);
     }
 
     public function test_driving_calendar_and_assignment_preview_show_instructor_bookings(): void
     {
         $this->travelTo(now()->setDate(2026, 11, 29));
         $staff = $this->user(['role' => 'driving_staff']);
-        $instructor = Instructor::create(['name' => 'Selected instructor']);
+        $instructor = Instructor::create(['name' => 'Selected instructor','accreditation_no'=>'TEST','accreditation_expires_on'=>'2027-01-01']);
         $otherInstructorUser = $this->user(['role' => 'instructor']);
         $otherInstructor = Instructor::create(['name' => 'Other instructor', 'user_id' => $otherInstructorUser->id]);
-        $vehicle = Vehicle::create(['plate_no' => 'TEST 123', 'model' => 'Test vehicle']);
+        $vehicle = Vehicle::create(['plate_no' => 'TEST 123', 'model' => 'Test vehicle','registration_expires_on'=>'2027-01-01','insurance_expires_on'=>'2027-01-01']);
         $course = Course::create(['code' => 'PDC', 'name' => 'Practical Driving']);
         $booked = Trainee::create(['first_name' => 'Booked', 'last_name' => 'Learner']);
         $other = Trainee::create(['first_name' => 'Other', 'last_name' => 'Learner']);
@@ -109,11 +111,72 @@ class SchedulingCalendarTest extends TestCase
         $this->assertSame('cancelled', $cancelled->refresh()->status);
     }
 
+    public function test_instructor_registration_uses_account_name_or_verified_name_parts(): void
+    {
+        $staff = $this->user(['role'=>'driving_staff']);
+        $login = $this->user(['role'=>'instructor','name'=>'Linked Instructor']);
+        $data = ['status'=>'active','specialization'=>'Both','accreditation_no'=>'TEST-2','accreditation_expires_on'=>'2027-12-01'];
+        $this->actingAs($staff)->post(route('instructors.store'), $data + ['user_id'=>$login->id])->assertSessionHas('success');
+        $profile = Instructor::sole();
+        $this->assertSame('Linked Instructor',$profile->name);
+        $this->assertSame('', $profile->getRawOriginal('name'));
+        $this->post(route('instructors.store'),$data + ['first_name'=>'Ana','middle_name'=>'M','last_name'=>'Cruz'])->assertSessionHas('success');
+        $this->get(route('instructors.index',['q'=>'Cruz']))->assertOk()->assertSee('Ana M Cruz');
+        $this->actingAs($login)->put(route('instructors.update',$profile),$data)->assertForbidden();
+    }
+
+    public function test_driving_eligibility_uses_lesson_date_and_flags_existing_bookings(): void
+    {
+        $this->travelTo(now()->setDate(2026,11,1));
+        $this->actingAs($this->user(['role'=>'driving_staff']));
+        $instructor = Instructor::create(['first_name'=>'Anna','last_name'=>'Cruz']);
+        $vehicle = Vehicle::create(['plate_no'=>'LAB-1','model'=>'Car']);
+        $trainee = Trainee::create(['first_name'=>'Test','last_name'=>'Driver']);
+        $course = Course::create(['name'=>'Practical','code'=>'PDC']);
+        $enrollment = $trainee->courseEnrollments()->create(['course_id'=>$course->id,'enrolled_at'=>'2026-11-01']);
+        $data = ['course_enrollment_id'=>$enrollment->id,'instructor_id'=>$instructor->id,'vehicle_id'=>$vehicle->id,
+            'session_date'=>'2026-12-15','start_time'=>'09:00','end_time'=>'10:00','status'=>'scheduled'];
+        $url = route('training-sessions.store');
+        $this->postJson($url,$data)->assertJsonValidationErrors(['instructor_id','vehicle_id']);
+        $instructor->update(['accreditation_no'=>'TEST-01','accreditation_expires_on'=>'2026-12-14']);
+        $vehicle->update(['registration_expires_on'=>'2026-12-14','insurance_expires_on'=>'2026-12-15']);
+        $this->postJson($url,$data)->assertJsonValidationErrors(['instructor_id','vehicle_id']);
+        $instructor->update(['accreditation_expires_on'=>'2026-12-15']);
+        $vehicle->update(['registration_expires_on'=>'2026-12-15','insurance_expires_on'=>'2026-12-14']);
+        $this->postJson($url,$data)->assertJsonValidationErrors('vehicle_id');
+        $vehicle->update(['insurance_expires_on'=>'2026-12-15','status'=>'maintenance']);
+        $this->postJson($url,$data)->assertJsonValidationErrors('vehicle_id');
+        $vehicle->update(['status'=>'available']);
+        $this->postJson($url,array_replace($data,['vehicle_id'=>null]))->assertJsonValidationErrors('vehicle_id');
+        $this->post($url,$data)->assertSessionHas('success');
+        $vehicle->update(['status'=>'unavailable']);
+        $this->get(route('training-sessions.index',['week'=>'2026-12-15']))->assertSee('Vehicle is unavailable.');
+        $this->get(route('training-sessions.index',['review'=>1]))->assertOk()->assertSee('Vehicle is unavailable.');
+        $this->assertDatabaseHas('training_sessions',['vehicle_id'=>$vehicle->id,'status'=>'scheduled']);
+        $theory = Course::create(['code'=>'TDC','name'=>'Theory']);
+        $tdc = $trainee->courseEnrollments()->create(['course_id'=>$theory->id,'enrolled_at'=>'2026-11-01']);
+        $this->post($url,array_replace($data,['course_enrollment_id'=>$tdc->id,'vehicle_id'=>null,'start_time'=>'11:00','end_time'=>'12:00']))->assertSessionHas('success');
+    }
+
     public function test_scheduling_availability_is_restricted_to_the_respective_staff_roles(): void
     {
         $this->actingAs($this->user(['role' => 'student']))
             ->getJson(route('class-schedules.availability'))->assertForbidden();
         $this->getJson(route('training-sessions.availability'))->assertForbidden();
+    }
+
+    public function test_room_catalog_permissions_and_unavailable_assignment_validation(): void
+    {
+        $staff = $this->user(['role'=>'shs_staff']);
+        $admin = $this->user(['role'=>'admin']);
+        $room = ['name'=>'Science lab','code'=>'LAB-2','capacity'=>35,'status'=>'unavailable'];
+        $this->actingAs($staff)->post(route('rooms.store'), $room)->assertForbidden();
+        $this->actingAs($admin)->post(route('rooms.store'), $room)->assertSessionHas('success');
+        $this->post(route('rooms.store'), $room)->assertSessionHasErrors('code');
+        $section = Section::create(['name'=>'Grade 11','grade_level'=>'11','adviser'=>'Unverified adviser','room'=>'East wing']);
+        $this->get(route('rooms.index'))->assertSee('Assignments awaiting review')->assertSee('East wing')->assertSee('Unverified adviser');
+        $this->actingAs($staff)->post(route('class-schedules.store'), ['room_id'=>\App\Models\Room::sole()->id,
+            'teacher_id'=>$staff->id])->assertSessionHasErrors(['room_id','teacher_id']);
     }
 
     private function user(array $attributes): User
@@ -132,7 +195,7 @@ class SchedulingCalendarTest extends TestCase
 
         return ClassSchedule::create([
             'section_id' => $section->id, 'subject_id' => $subject->id, 'teacher_id' => $teacher->id,
-            'day' => 'Monday', 'start_time' => '08:00', 'end_time' => '09:00', 'room' => 'Room A',
+            'day' => 'Monday', 'start_time' => '08:00', 'end_time' => '09:00', 'room_id' => \App\Models\Room::firstOrCreate(['code'=>'Room A'], ['name'=>'Classroom A','capacity'=>40])->id,
         ]);
     }
 }

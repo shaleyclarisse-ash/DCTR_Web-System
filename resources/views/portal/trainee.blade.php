@@ -52,7 +52,7 @@
             <div class="panel panel-pad">
                 <div class="d-flex justify-content-between"><strong>{{ $e->course->code }} - {{ $e->course->name }}</strong>
                     <span class="badge text-bg-{{ $e->status === 'completed' ? 'success' : 'primary' }}">{{ ucfirst($e->status) }}</span></div>
-                <div class="text-secondary small mb-2">{{ $e->completed_sessions_count }} of {{ $e->course->required_sessions }} sessions completed</div>
+                <div class="text-secondary small mb-2">{{ $e->hours_summary }}</div>
                 <div class="bar" role="progressbar" aria-label="{{ $e->course->name }} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $e->progress }}"><span class="{{ $e->progress >= 100 ? 'done' : '' }}" style="width:{{ $e->progress }}%"></span></div>
                 <div class="small mt-1">{{ $e->progress }}% complete</div>
             </div>
@@ -83,13 +83,13 @@
         <div class="panel">
             <div class="panel-head"><h2>Session history</h2></div>
             <div class="table-responsive"><table class="table">
-                <thead><tr><th scope="col">Date</th><th scope="col">Course</th><th scope="col">Attendance</th><th scope="col">Result</th><th scope="col">Score</th><th scope="col">Remarks</th></tr></thead>
+                <thead><tr><th scope="col">Date</th><th scope="col">Course</th><th scope="col">Attendance</th><th scope="col">Actual minutes</th><th scope="col">Result</th><th scope="col">Score</th><th scope="col">Remarks</th></tr></thead>
                 <tbody>
                 @forelse ($history as $s)
                     <tr><td>{{ $s->session_date->format('M d, Y') }}</td><td>{{ $s->courseEnrollment->course->code }}</td>
-                        <td>{{ $s->attendance ? ucfirst($s->attendance) : 'Not recorded' }}</td><td>{{ \Illuminate\Support\Str::headline($s->status) }}</td><td>{{ $s->score ?? '-' }}</td><td>{{ $s->remarks ?: '-' }}</td></tr>
+                        <td>{{ $s->attendance ? ucfirst($s->attendance) : 'Not recorded' }}</td><td>{{ $s->actual_minutes ?? 'Unrecorded' }}</td><td>{{ \Illuminate\Support\Str::headline($s->status) }}</td><td>{{ $s->score ?? '-' }}</td><td>{{ $s->remarks ?: '-' }}</td></tr>
                 @empty
-                    <tr><td colspan="6" class="empty">No session records yet.</td></tr>
+                    <tr><td colspan="7" class="empty">No session records yet.</td></tr>
                 @endforelse
                 </tbody>
             </table></div>
@@ -115,4 +115,10 @@
     </div>
     @endif
 </div>
+@if(in_array($page,['dashboard','records']))
+<section class="panel p-3"><h2>Certificates</h2>
+@foreach($trainee->courseEnrollments as $enrollment)
+<p>{{ $enrollment->course->code }} · {{ $enrollment->certificate_summary }}</p>
+@endforeach</section>
+@endif
 @endsection

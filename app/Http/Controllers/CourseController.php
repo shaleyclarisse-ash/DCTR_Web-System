@@ -26,9 +26,17 @@ class CourseController extends CrudController
         }, 3);
     }
 
+    protected function validateExtra(array $data, ?Model $record): void
+    {
+        $minimum = Course::minimumMinutes($data['code']);
+        if ($data['required_minutes'] < $minimum) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['required_minutes'=>"This course requires at least $minimum minutes."]);
+        }
+    }
+
     protected function saved(Model $record, array $data, bool $created, Request $request): ?string
     {
-        if ($record->wasChanged('required_sessions')) {
+        if ($record->wasChanged('required_minutes')) {
             foreach ($record->courseEnrollments()->where('status', '!=', 'dropped')->lazyById() as $enrollment) {
                 $enrollment->setRelation('course', $record)->syncCompletion();
             }
@@ -42,7 +50,7 @@ class CourseController extends CrudController
         return [
             'Code'              => 'code',
             'Course'            => 'name',
-            'Required sessions' => 'required_sessions',
+            'Required minutes' => 'required_minutes',
             'Fee'               => fn ($r) => '₱'.number_format($r->fee, 2),
             'Enrollees'         => 'course_enrollments_count',
         ];
@@ -53,7 +61,7 @@ class CourseController extends CrudController
         return [
             ['name' => 'code', 'label' => 'Course code (e.g. TDC, PDC)', 'rules' => 'required|alpha_num|max:20', 'unique' => true],
             ['name' => 'name', 'label' => 'Course name', 'rules' => 'required|string|max:150'],
-            ['name' => 'required_sessions', 'label' => 'Required training sessions', 'type' => 'number', 'rules' => 'required|integer|min:1|max:100'],
+            ['name' => 'required_minutes', 'label' => 'Required training minutes', 'type' => 'number', 'rules' => 'required|integer|min:1|max:525600'],
             ['name' => 'fee', 'label' => 'Course fee (₱)', 'type' => 'number', 'step' => '0.01', 'rules' => 'required|numeric|min:0'],
             ['name' => 'description', 'label' => 'Description', 'type' => 'textarea', 'rules' => 'nullable|string|max:1000', 'col' => 12],
         ];

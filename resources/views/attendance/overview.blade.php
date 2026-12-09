@@ -77,7 +77,7 @@
                 <select id="sf2-schedule" name="schedule" class="form-select" required>
                     <option value="">Select class schedule</option>
                     @foreach ($sf2Schedules as $schedule)
-                        <option value="{{ $schedule->id }}" @selected((string) old('schedule') === (string) $schedule->id)>{{ $schedule->section->label }} | {{ $schedule->subject->code }} | {{ $schedule->day }} {{ $schedule->time_range }}</option>
+                        <option value="{{ $schedule->id }}" @selected((string) old('schedule') === (string) $schedule->id)>{{ $schedule->academicTerm?->label ?? 'Recurring' }} | {{ $schedule->section->label }} | {{ $schedule->subject->code }} | {{ $schedule->day }} {{ $schedule->time_range }}</option>
                     @endforeach
                 </select>
             </div>

@@ -33,10 +33,7 @@ class PaymentController extends Controller
             ->withSum('payments as payments_total', 'amount');
 
         foreach (preg_split('/[\s,]+/', $term, -1, PREG_SPLIT_NO_EMPTY) as $namePart) {
-            $query->where(fn ($names) => $names->where('first_name', 'like', "%{$namePart}%")
-                ->orWhere('middle_name', 'like', "%{$namePart}%")
-                ->orWhere('last_name', 'like', "%{$namePart}%")
-                ->orWhere($type === 'student' ? 'lrn' : 'lto_client_id', 'like', "%{$namePart}%"));
+            $query->matchingProfile($namePart, [$type === 'student' ? 'lrn' : 'lto_client_id']);
         }
 
         $due = "(select coalesce(sum(amount),0) from charges where charges.payable_type = ? and charges.payable_id = {$table}.id)"
@@ -52,7 +49,7 @@ class PaymentController extends Controller
             'type' => $type,
             'term' => $term,
             'filter' => $filter,
-            'accounts' => $query->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate(15)->withQueryString(),
+            'accounts' => $query->inNameOrder()->paginate(15)->withQueryString(),
             'charged' => (float) Charge::where('payable_type', $type)->sum('amount'),
             'collected' => (float) Payment::posted()->where('payable_type', $type)->sum('amount'),
             'outstanding' => DB::query()->fromSub($class::selectRaw("({$due}) as balance", [$type, $type]), 'account_balances')

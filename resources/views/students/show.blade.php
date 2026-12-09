@@ -11,7 +11,7 @@
     </div>
 </div>
 
-@if ($sharesContacts)<p>This learner has a linked driving profile. Changes to the phone number and contact email apply to both profiles.</p>@endif
+@include('profiles.counterpart', ['profile' => $student, 'type' => 'student'])
 @foreach ($student->enrollments->where('review_status','flagged') as $flag)
     <p class="alert alert-warning">Enrollment review · {{ $flag->school_year }} {{ $flag->semester }} · {{ $flag->review_note }}</p>
 @endforeach
@@ -25,7 +25,7 @@
                     'Place of birth' => $student->place_of_birth, 'Gender' => $student->sex, 'Religion' => $student->religion,
                     'Program track' => $student->program_track, 'Strand / specialization' => $student->strand,
                     'Classification' => implode(', ', $student->learner_classifications ?? []),
-                    'Current address' => $student->address, 'Permanent address' => $student->permanent_address,
+                    'Current address' => $student->address, 'Permanent address' => $student->permanent_address_same_as_current ? $student->address : $student->permanent_address,
                     'Contact no.' => $student->contact_no, 'Email' => $student->email,
                     'Father' => $student->father_name, 'Mother (maiden name)' => $student->mother_maiden_name,
                     'Guardian' => $student->guardian_name, 'Guardian contact' => $student->guardian_contact,

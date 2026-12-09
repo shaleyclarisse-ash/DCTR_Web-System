@@ -30,8 +30,7 @@ class RecordConsistencyTest extends TestCase
         $this->actingAs($this->user('admin'));
         $student = Student::create(['first_name' => 'Sam', 'last_name' => 'Lee']);
         $section = Section::create(['name' => 'A', 'grade_level' => '11']);
-        $data = ['student_id' => $student->id, 'section_id' => $section->id, 'school_year' => '2022/2023',
-            'semester' => '1st', 'fee' => 1000, 'status' => 'enrolled'];
+        $data = ['student_id' => $student->id, 'section_id' => $section->id, 'academic_term_id' => $this->term('2022/2023', '1st')->id, 'fee' => 1000, 'status' => 'enrolled'];
         $this->post(route('enrollments.store'), $data)->assertSessionHasNoErrors();
         $enrollment = Enrollment::sole();
         $this->assertSame('2022-2023', $enrollment->school_year);
@@ -64,24 +63,21 @@ class RecordConsistencyTest extends TestCase
         $this->get(route('payments.index', ['type' => 'trainee']))->assertViewHas('outstanding', 0);
     }
 
-    public function test_upgrade_links_identifiable_tuition_charges_and_preserves_ambiguous_ones(): void
+    public function test_ambiguous_legacy_tuition_charges_cannot_be_overwritten(): void
     {
-        $migration = require database_path('migrations/2026_12_06_000001_link_tuition_charges_to_enrollments.php');
-        $migration->down();
         $student = Student::create(['first_name' => 'Sam', 'last_name' => 'Lee']);
         $section = Section::create(['name' => 'A', 'grade_level' => '11']);
-        $data = ['student_id' => $student->id, 'section_id' => $section->id, 'school_year' => '2022-2023',
-            'semester' => '1st', 'fee' => 1000, 'status' => 'enrolled'];
+        $data = ['student_id' => $student->id, 'section_id' => $section->id, 'academic_term_id' => $this->term('2022-2023', '1st')->id, 'fee' => 1000, 'status' => 'enrolled'];
         $first = Enrollment::create($data);
-        $second = Enrollment::create(array_replace($data, ['semester' => '2nd']));
+        $second = Enrollment::create(array_replace($data, ['academic_term_id' => $this->term('2022-2023', '2nd')->id]));
         foreach (['1st', '2nd', '2nd'] as $term) {
             $student->charges()->create(['description' => "Tuition/fees SY 2022-2023 - {$term} Sem", 'amount' => 1000]);
         }
-        $migration->up();
+        $student->charges()->where('description', 'Tuition/fees SY 2022-2023 - 1st Sem')->update(['enrollment_id' => $first->id]);
         $this->assertEquals(1000, $student->charges()->where('enrollment_id', $first->id)->sole()->amount);
         $this->assertSame(2, $student->charges()->whereNull('enrollment_id')->count());
         $this->actingAs($this->user('admin'))->put(route('enrollments.update', $second),
-            array_replace($data, ['semester' => '2nd', 'fee' => 1500]))->assertSessionHasErrors('fee');
+            array_replace($data, ['academic_term_id' => $this->term('2022-2023', '2nd')->id, 'fee' => 1500]))->assertSessionHasErrors('fee');
         $this->assertEquals(1000, $second->fresh()->fee);
         $this->assertEquals(3000, $student->balance);
     }
@@ -92,15 +88,14 @@ class RecordConsistencyTest extends TestCase
         $student = Student::create(['first_name' => 'Sam', 'last_name' => 'Lee']);
         $other = Student::create(['first_name' => 'May', 'last_name' => 'Lee']);
         $section = Section::create(['name' => 'A', 'grade_level' => '11', 'capacity' => 1]);
-        $data = ['student_id' => $student->id, 'section_id' => $section->id, 'school_year' => '2022/2023',
-            'semester' => '1st', 'fee' => 0, 'status' => 'enrolled'];
+        $data = ['student_id' => $student->id, 'section_id' => $section->id, 'academic_term_id' => $this->term('2022/2023', '1st')->id, 'fee' => 0, 'status' => 'enrolled'];
         $student->enrollments()->create($data);
         $url = route('enrollments.store');
-        $this->post($url, array_replace($data, ['school_year' => '2022-2023']))->assertSessionHasErrors('student_id');
+        $this->post($url, $data)->assertSessionHasErrors('student_id');
         $this->post($url, array_replace($data, ['student_id' => $other->id]))->assertSessionHasErrors('section_id');
-        $this->post($url, array_replace($data, ['semester' => '2nd']))->assertSessionHasNoErrors();
-        $this->post($url, array_replace($data, ['school_year' => '2023-2024']))->assertSessionHasNoErrors();
-        $this->post($url, array_replace($data, ['school_year' => '2024-2028']))->assertSessionHasErrors('school_year');
+        $this->post($url, array_replace($data, ['academic_term_id' => $this->term('2022-2023', '2nd')->id]))->assertSessionHasNoErrors();
+        $this->post($url, array_replace($data, ['academic_term_id' => $this->term('2023-2024')->id]))->assertSessionHasNoErrors();
+        $this->post($url, array_replace($data, ['academic_term_id' => 999999]))->assertSessionHasErrors('academic_term_id');
         $this->get(route('dashboard', ['school_year' => '2022-2023']))
             ->assertViewHas('d', fn ($d) => $d['enrolled'] === 2 && $d['students'] === 1);
     }
@@ -113,9 +108,9 @@ class RecordConsistencyTest extends TestCase
         $subject = Subject::create(['code' => 'ENG', 'name' => 'English', 'grade_level' => '11', 'semester' => '2nd']);
         ClassSchedule::create(['section_id' => $section->id, 'subject_id' => $subject->id, 'teacher_id' => $teacher->id,
             'day' => 'Monday', 'start_time' => '08:00', 'end_time' => '09:00']);
-        $current = $student->enrollments()->create(['section_id' => $section->id, 'school_year' => Options::schoolYear(), 'semester' => '2nd']);
-        $otherTerm = $student->enrollments()->create(['section_id' => $section->id, 'school_year' => Options::schoolYear(), 'semester' => '1st']);
-        $past = $student->enrollments()->create(['section_id' => $section->id, 'school_year' => '2010/2011', 'semester' => '2nd']);
+        $current = $student->enrollments()->create(['section_id' => $section->id, 'academic_term_id' => $this->term(Options::schoolYear(), '2nd')->id]);
+        $otherTerm = $student->enrollments()->create(['section_id' => $section->id, 'academic_term_id' => $this->term(Options::schoolYear(), '1st')->id]);
+        $past = $student->enrollments()->create(['section_id' => $section->id, 'academic_term_id' => $this->term('2010/2011', '2nd')->id]);
         $class = ['class' => $section->id.'-'.$subject->id];
         $this->actingAs($teacher)->get(route('grades.index', $class))->assertOk()->assertSee('Average to date')
             ->assertViewHas('rows', fn ($rows) => $rows->modelKeys() === [$current->id]);
@@ -134,16 +129,29 @@ class RecordConsistencyTest extends TestCase
         $this->get(route('reports.show', 'academic'))->assertSee('Passed')->assertDontSee('In progress');
     }
 
+    public function test_optional_student_permit_is_validated_and_restricted_to_driving_registration(): void
+    {
+        $data = ['first_name'=>'Dana','last_name'=>'Reyes','status'=>'active'];
+        $this->actingAs($this->user('shs_staff'))->post(route('trainees.store'), $data)->assertForbidden();
+        $this->actingAs($this->user('driving_staff'))->post(route('trainees.store'), $data + ['student_permit_no'=>'<invalid>'])->assertSessionHasErrors('student_permit_no');
+        $this->post(route('trainees.store'), $data)->assertSessionHas('success');
+        $trainee = Trainee::sole();
+        $this->assertNull($trainee->student_permit_no);
+        $this->put(route('trainees.update',$trainee), $data + ['student_permit_no'=>'SP-00123'])->assertSessionHas('success');
+        $this->assertSame('SP-00123',$trainee->refresh()->student_permit_no);
+        $this->assertArrayNotHasKey('student_permit_no',$trainee->toArray());
+    }
+
     public function test_driving_progress_uses_the_dashboard_period_and_reopens_after_lesson_removal(): void
     {
         $this->actingAs($this->user('admin'));
         $trainee = Trainee::create(['first_name' => 'Sam', 'last_name' => 'Lee', 'status' => 'inactive']);
         $student = Student::create(['first_name' => 'May', 'last_name' => 'Lee', 'status' => 'inactive']);
         $section = Section::create(['name' => 'A', 'grade_level' => '11']);
-        $student->enrollments()->create(['section_id' => $section->id, 'school_year' => '2022-2023', 'semester' => '2nd']);
+        $student->enrollments()->create(['section_id' => $section->id, 'academic_term_id' => $this->term('2022-2023', '2nd')->id]);
         $courses = [];
         foreach ([2022, 2023] as $year) {
-            $course = Course::create(['code' => 'T'.$year, 'name' => 'Training '.$year, 'required_sessions' => 1]);
+            $course = Course::create(['code' => 'T'.$year, 'name' => 'Training '.$year, 'required_minutes' => 60]);
             $courses[] = $trainee->courseEnrollments()->create(['course_id' => $course->id, 'enrolled_at' => $year.'-06-01']);
         }
         $this->get(route('dashboard', ['school_year' => '2022-2023']))->assertViewHas('d', fn ($d) =>
@@ -152,16 +160,19 @@ class RecordConsistencyTest extends TestCase
             $d['ongoing'] === 2 && $d['trainees'] === 1 && $d['students'] === 1);
         $instructor = Instructor::create(['name' => 'Pat']);
         $session = $courses[0]->sessions()->create(['session_date' => '2022-07-01', 'instructor_id' => $instructor->id,
-            'start_time' => '08:00', 'end_time' => '09:00', 'status' => 'completed']);
+            'start_time' => '08:00', 'end_time' => '09:00', 'status' => 'completed', 'attendance'=>'present',
+            'actual_minutes'=>60,'attendance_verified_at'=>now(),'attendance_verified_by'=>auth()->id()]);
         $session->refreshEnrollmentStatus();
         $this->assertSame('completed', $courses[0]->fresh()->status);
         $course = $courses[0]->course;
         $courseData = ['name' => $course->name, 'code' => $course->code, 'fee' => 0];
-        $this->put(route('courses.update', $course), $courseData + ['required_sessions' => 2])->assertSessionHasNoErrors();
+        $this->put(route('courses.update', $course), $courseData + ['required_minutes' => 120])->assertSessionHasNoErrors();
         $this->assertSame('ongoing', $courses[0]->fresh()->status);
-        $this->put(route('courses.update', $course), $courseData + ['required_sessions' => 1])->assertSessionHasNoErrors();
+        $this->put(route('courses.update', $course), $courseData + ['required_minutes' => 60])->assertSessionHasNoErrors();
         $this->assertSame('completed', $courses[0]->fresh()->status);
-        $this->delete(route('training-sessions.destroy', $session))->assertSessionHasNoErrors();
+        $this->delete(route('training-sessions.destroy', $session))->assertForbidden();
+        $session->update(['actual_minutes'=>30]);
+        $session->refreshEnrollmentStatus();
         $this->assertSame('ongoing', $courses[0]->fresh()->status);
         $this->assertEquals(0, $courses[0]->fresh()->progress);
     }

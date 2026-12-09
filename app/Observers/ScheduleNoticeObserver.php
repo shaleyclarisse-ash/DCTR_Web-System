@@ -12,7 +12,7 @@ class ScheduleNoticeObserver
     public function updated(ClassSchedule|TrainingSession $schedule): void
     {
         $fields = $schedule instanceof ClassSchedule
-            ? ['section_id', 'subject_id', 'teacher_id', 'day', 'start_time', 'end_time', 'room']
+            ? ['academic_term_id', 'section_id', 'subject_id', 'teacher_id', 'day', 'start_time', 'end_time', 'room_id']
             : ['course_enrollment_id', 'instructor_id', 'vehicle_id', 'session_date', 'start_time', 'end_time'];
         $cancelChanged = $schedule instanceof TrainingSession && $schedule->wasChanged('status') &&
             in_array('cancelled', [$schedule->getRawOriginal('status'), $schedule->status], true);
@@ -36,7 +36,8 @@ class ScheduleNoticeObserver
     {
         if ($schedule instanceof ClassSchedule) {
             $users = Student::whereHas('currentEnrollment', fn ($q) => $q->where('section_id', $schedule->section_id)
-                ->where('semester', $schedule->subject->semester)->where('status', 'enrolled'))->pluck('user_id')->all();
+                ->when($schedule->academic_term_id, fn ($q, $id) => $q->where('academic_term_id', $id))
+                ->whereHas('academicTerm', fn ($term) => $term->where('semester', $schedule->subject->semester))->where('status', 'enrolled'))->pluck('user_id')->all();
             $users[] = $schedule->teacher_id;
             $text = implode(' · ', array_filter([$schedule->subject->name, $schedule->section->label, $schedule->day,
                 $schedule->time_range, $schedule->room, $schedule->teacher?->name]));

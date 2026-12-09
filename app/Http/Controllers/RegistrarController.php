@@ -21,12 +21,11 @@ class RegistrarController extends Controller
         $identifier = $type === 'student' ? 'lrn' : 'lto_client_id';
         $query = $this->model($type)::query();
         foreach (preg_split('/[\s,]+/', $filters['q'] ?? '', -1, PREG_SPLIT_NO_EMPTY) as $term) {
-            $query->where(fn ($q) => $q->where('last_name', 'like', "%{$term}%")->orWhere('first_name', 'like', "%{$term}%")
-                ->orWhere('middle_name', 'like', "%{$term}%")->orWhere($identifier, 'like', "%{$term}%"));
+            $query->matchingProfile($term, [$identifier]);
         }
         if ($request->boolean('missing')) $query->where(fn ($q) => $q->whereNull($identifier)->orWhere($identifier, ''));
         if ($request->boolean('enrolled')) $query->whereHas($type === 'student' ? 'enrollments' : 'courseEnrollments');
-        $rows = $query->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate(15, ['*'], $type.'_page')->withQueryString();
+        $rows = $query->inNameOrder()->paginate(15, ['*'], $type.'_page')->withQueryString();
         return view('registrar.learners', compact('type', 'rows'));
     }
 
@@ -36,7 +35,7 @@ class RegistrarController extends Controller
         $student = $type === 'student';
         $history = $student ? $owner->enrollments()->with('section')->latest('id')->get() : $owner->courseEnrollments()->with('course')->latest('id')->get();
         $otherType = $student ? 'trainee' : 'student';
-        $linked = DB::table('shared_profiles')->where($type.'_id', $id)->value($otherType.'_id');
+        $linked = $owner->person->$otherType()->value('id');
         $fields = ['first_name', 'middle_name', 'last_name', 'birthdate', $student ? 'lrn' : 'lto_client_id'];
         return view('registrar.learner', compact('type','owner','history','student','otherType','linked','fields'));
     }
@@ -111,7 +110,7 @@ class RegistrarController extends Controller
         $data = $request->validate(['field'=>['required',Rule::in(['first_name','middle_name','last_name','birthdate',$idField])], 'reason'=>'required|string|max:500']);
         $field = $data['field'];
         $value = $request->validate(['value'=>$this->valueRules($field,$type,$id)])['value'];
-        $old = $owner->getRawOriginal($field);
+        $old = $owner->$field;
         if ($field === 'birthdate') $old = $owner->birthdate?->toDateString();
         if ($old === $value) return back()->with('error', 'The proposed value already matches the record.');
         RecordCorrection::create(['learner_type'=>$type,'learner_id'=>$id,'field'=>$field,'original_value'=>$old,
@@ -127,7 +126,10 @@ class RegistrarController extends Controller
             if ($row->status !== 'pending') return back()->with('error','This request has already been reviewed.');
             if ($decision === 'applied') {
                 $owner = $this->model($row->learner_type)::lockForUpdate()->findOrFail($row->learner_id);
-                $old = $row->field === 'birthdate' ? $owner->birthdate?->toDateString() : $owner->getRawOriginal($row->field);
+                if (in_array($row->field, \App\Models\Person::FIELDS, true)) {
+                    $owner->setRelation('person', $owner->person()->lockForUpdate()->firstOrFail());
+                }
+                $old = $row->field === 'birthdate' ? $owner->birthdate?->toDateString() : $owner->{$row->field};
                 if ($old !== $row->original_value) return back()->with('error','The record changed since this request. Review its current value.');
                 validator(['value'=>$row->corrected_value], ['value'=>$this->valueRules($row->field,$row->learner_type,$owner->id)])->validate();
                 $owner->update([$row->field=>$row->corrected_value]);

@@ -63,10 +63,10 @@ class DocumentationAlignmentTest extends TestCase
         $subject = Subject::create(['code' => 'SAMPLE', 'name' => 'Sample subject', 'grade_level' => '11', 'semester' => '1st']);
         $teacher = $this->user('teacher');
         $student = Student::create(['first_name' => 'Test', 'last_name' => 'Student', 'user_id' => $this->user('student')->id, 'lrn' => '001234567890']);
-        $student->enrollments()->create(['section_id' => $section->id, 'school_year' => '2026-2027', 'semester' => '1st']);
-        $class = ClassSchedule::create(['section_id' => $section->id, 'subject_id' => $subject->id, 'teacher_id' => $teacher->id, 'room' => 'Room A',
+        $student->enrollments()->create(['section_id' => $section->id, 'academic_term_id' => $this->term('2026-2027', '1st')->id]);
+        $class = ClassSchedule::create(['section_id' => $section->id, 'subject_id' => $subject->id, 'teacher_id' => $teacher->id, 'room_id' => \App\Models\Room::create(['code'=>'Room A','name'=>'A','capacity'=>40])->id,
             'day' => 'Monday', 'start_time' => '09:00', 'end_time' => '10:00']);
-        $class->update(['room' => 'Room B']);
+        $class->update(['room_id' => \App\Models\Room::create(['code'=>'Room B','name'=>'B','capacity'=>40])->id]);
         $this->actingAs($teacher)->get(route('portal.notices'))->assertOk()->assertSee('Room B');
         $this->actingAs($student->user)->get(route('portal.notices'))->assertOk()->assertSee('Room A');
         $trainee = Trainee::create(['first_name' => 'Test', 'last_name' => 'Driver', 'user_id' => $this->user('trainee')->id, 'lto_client_id' => 'LTO-0042']);

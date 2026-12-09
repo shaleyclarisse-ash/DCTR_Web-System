@@ -114,6 +114,15 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:driving_staff')->group(function () {
         Route::resource('trainees', TraineeController::class);
         Route::resource('courses', CourseController::class)->except('show');
+        $records = \App\Http\Controllers\DrivingRecordsController::class;
+        Route::get('driving-records', [$records,'index'])->name('driving-records.index');
+        Route::post('driving-records/batches', [$records,'batch'])->name('driving-records.batch');
+        Route::post('driving-records/batches/{batch}/members', [$records,'member'])->name('driving-records.member');
+        Route::post('driving-records/batches/{batch}/capacity', [$records,'capacity'])->name('driving-records.capacity');
+        Route::post('driving-records/batches/{batch}/lectures', [$records,'lecture'])->name('driving-records.lecture');
+        Route::post('driving-records/assessments', [$records,'assessment'])->name('driving-records.assessment');
+        Route::post('driving-records/certificates', [$records,'issue'])->name('driving-records.issue');
+        Route::post('driving-records/certificates/{certificate}/events', [$records,'event'])->name('driving-records.event');
         Route::resource('course-enrollments', CourseEnrollmentController::class)->except('show');
         Route::resource('instructors', InstructorController::class)->except('show');
         Route::resource('vehicles', VehicleController::class)->except('show');
@@ -158,6 +167,10 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:admin')->group(function () {
         Route::get('/shared-profiles', [\App\Http\Controllers\SharedProfileController::class, 'index'])->name('profiles.index');
         Route::post('/shared-profiles', [\App\Http\Controllers\SharedProfileController::class, 'store'])->name('profiles.link');
+        Route::post('/shared-profiles/{type}/{id}/counterpart', [\App\Http\Controllers\SharedProfileController::class, 'createCounterpart'])
+            ->whereIn('type', ['student', 'trainee'])->whereNumber('id')->name('profiles.counterpart');
+        Route::resource('rooms', \App\Http\Controllers\RoomController::class)->except('show');
+        Route::resource('academic-terms', \App\Http\Controllers\AcademicTermController::class)->except('show');
         Route::resource('users', UserController::class)->except('show');
     });
 });

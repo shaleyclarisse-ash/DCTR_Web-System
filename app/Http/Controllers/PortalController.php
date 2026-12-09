@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcademicTerm;
 use App\Models\Announcement;
 use App\Models\ClassSchedule;
 use App\Models\Grade;
@@ -33,18 +34,24 @@ class PortalController extends Controller
 
         $current = $student->currentEnrollment()->with('section')->first();
         $enrollment = $current;
-        if (! $enrollment && $page !== 'schedule') {
-            $enrollment = $student->enrollments()->with('section')
-                ->orderByRaw("replace(school_year, '/', '-') desc")->orderByDesc('semester')->latest('id')->first();
+        $history = $student->enrollments()->with('section')
+            ->orderByDesc(AcademicTerm::select('school_year')->whereColumn('academic_terms.id', 'enrollments.academic_term_id'))
+            ->orderByDesc(AcademicTerm::select('semester')->whereColumn('academic_terms.id', 'enrollments.academic_term_id'));
+        if (in_array($page, ['grades', 'schedule']) && request()->filled('academic_term_id')) {
+            $termId = request()->validate(['academic_term_id' => 'required|integer'])['academic_term_id'];
+            $enrollment = (clone $history)->where('academic_term_id', $termId)->firstOrFail();
+        } elseif (! $enrollment && $page !== 'schedule') {
+            $enrollment = (clone $history)->first();
         }
         $announcements = Announcement::visibleTo($user)->latest()->latest('id');
 
         return view('portal.student', [
             'student' => $student,
             'enrollment' => $enrollment,
-            'schedule' => $current && $page === 'schedule'
+            'terms' => in_array($page, ['grades', 'schedule']) ? $history->get()->pluck('academicTerm.label', 'academic_term_id') : collect(),
+            'schedule' => $enrollment && $page === 'schedule'
                 ? $this->sortByDay(ClassSchedule::with('subject', 'teacher')->where('section_id', $enrollment->section_id)
-                    ->whereHas('subject', fn ($subject) => $subject->where('semester', $enrollment->semester))->get())
+                    ->forTerm($enrollment->academicTerm)->get())
                 : collect(),
             'grades' => $enrollment && $page === 'grades'
                 ? Grade::with('subject')->where('enrollment_id', $enrollment->id)->get()->groupBy('subject_id')
@@ -129,7 +136,7 @@ class PortalController extends Controller
         $user = auth()->user();
 
         return view('portal.teacher', [
-            'schedule' => $this->sortByDay(ClassSchedule::with('section', 'subject')->where('teacher_id', $user->id)->get()),
+            'schedule' => $this->sortByDay(ClassSchedule::with('section', 'subject')->where('teacher_id', $user->id)->when(AcademicTerm::active(), fn ($q, $term) => $q->forTerm($term))->get()),
             'announcements' => Announcement::visibleTo($user)->latest()->take(4)->get(),
         ]);
     }
@@ -146,7 +153,8 @@ class PortalController extends Controller
 
         return view('portal.instructor', [
             'instructor' => $instructor,
-            'needsUpdate' => (clone $past)->where('status', 'scheduled')->whereNull('attendance')->paginate(10, pageName: 'pending')->withQueryString(),
+            'needsUpdate' => (clone $past)->where(fn ($q) => $q->where(fn ($scheduled) => $scheduled->where('status','scheduled')->whereNull('attendance'))
+                ->orWhere(fn ($missing) => $missing->where('status','completed')->whereNull('actual_minutes')->where(fn ($att) => $att->whereNull('attendance')->orWhere('attendance','present'))))->paginate(10, pageName: 'pending')->withQueryString(),
             'recent' => $past->where(fn ($query) => $query->where('status', '!=', 'scheduled')->orWhereNotNull('attendance'))
                 ->paginate(10, pageName: 'history')->withQueryString(),
             'today' => (clone $sessions)->whereDate('session_date', today())->orderBy('start_time')->get(),
@@ -166,6 +174,7 @@ class PortalController extends Controller
         $data = $request->validate([
             'status' => 'required|in:scheduled,completed,cancelled,no_show',
             'attendance' => 'nullable|in:present,absent',
+            'actual_minutes' => 'nullable|integer|min:0|max:1439',
             'score' => 'nullable|integer|between:0,100',
             'remarks' => 'nullable|string|max:255',
         ]);
@@ -186,6 +195,7 @@ class PortalController extends Controller
                     'course_enrollment_id' => $session->course_enrollment_id,
                 ], $session->id);
 
+                $errors += $session->assignmentIssues();
                 if ($errors) {
                     throw ValidationException::withMessages(['status' => array_values($errors)]);
                 }
@@ -201,6 +211,6 @@ class PortalController extends Controller
             return $session->refreshEnrollmentStatus();
         }, 3);
 
-        return back()->with('success', 'Session updated.'.($done ? ' The trainee has completed all required sessions.' : ''));
+        return back()->with('success', 'Session updated.'.($done ? ' The trainee has fulfilled the required training hours.' : ''));
     }
 }

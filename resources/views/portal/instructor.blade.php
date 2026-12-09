@@ -21,7 +21,7 @@
 
 @include('partials.announcements')
 
-@foreach ([['Needs your update (past sessions still marked scheduled)', $needsUpdate, true], ['Today', $today, true], ['Recent session records', $recent, true], ['Upcoming (next 14 days)', $upcoming, false]] as [$heading, $list, $editable])
+@foreach ([['Past sessions awaiting outcome or duration', $needsUpdate, true], ['Today', $today, true], ['Recent session records', $recent, true], ['Upcoming (next 14 days)', $upcoming, false]] as [$heading, $list, $editable])
     @if ($list->isNotEmpty() || $heading === 'Today' || ($list instanceof \Illuminate\Pagination\LengthAwarePaginator && $list->total()))
     <div class="panel mb-3">
         <div class="panel-head"><h2>{{ $heading }}</h2><span class="badge text-bg-secondary">{{ $list->count() }}</span></div>
@@ -48,6 +48,7 @@
                                 <option value="">Attendance</option>
                                 @foreach (['present', 'absent'] as $a)<option value="{{ $a }}" @selected($s->attendance === $a)>{{ ucfirst($a) }}</option>@endforeach
                             </select>
+                            <label>Actual attended minutes <input type="number" name="actual_minutes" min="0" max="{{ $s->scheduled_minutes }}" value="{{ $s->actual_minutes }}" class="form-control form-control-sm"></label>
                             <label class="visually-hidden" for="session-score-{{ $s->id }}">Score from 0 to 100</label>
                             <input id="session-score-{{ $s->id }}" type="number" name="score" min="0" max="100" value="{{ $s->score }}" placeholder="Score" class="form-control form-control-sm instructor-score">
                             <label class="visually-hidden" for="session-remarks-{{ $s->id }}">Lesson remarks</label>

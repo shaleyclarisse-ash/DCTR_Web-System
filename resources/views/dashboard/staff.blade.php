@@ -24,6 +24,9 @@
             <a class="dashboard-action action-shs" href="{{ route('attendance.index') }}"><span class="action-icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span><span><strong>Attendance Overview</strong><small>Monitor attendance records</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
         @endif
         @if ($d['showDriving'])
+            @if(auth()->user()->hasRole('admin','driving_staff'))
+            <a class="dashboard-action action-driving" href="{{ route('driving-records.index') }}"><strong>TDC batches, assessments and certificates</strong></a>
+            @endif
             <a class="dashboard-action action-driving" href="{{ route('trainees.index') }}"><span class="action-icon"><i class="bi bi-person-vcard" aria-hidden="true"></i></span><span><strong>Trainees</strong><small>Profiles and course progress</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
             <a class="dashboard-action action-driving" href="{{ route('training-sessions.index') }}"><span class="action-icon"><i class="bi bi-signpost-split" aria-hidden="true"></i></span><span><strong>Training sessions</strong><small>Schedule and record lessons</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
         @endif
@@ -44,7 +47,12 @@
         @isset($d['schoolYears'])
             <form method="GET" action="{{ route('dashboard') }}#at-a-glance" class="d-flex flex-wrap align-items-center gap-2">
                 <label for="dashboard-school-year" class="small fw-semibold">School year</label>
-                <select id="dashboard-school-year" name="school_year" class="form-select form-select-sm w-auto">
+                <label for="dashboard-term" class="visually-hidden">SHS academic term</label>
+                <select id="dashboard-term" name="academic_term_id" class="form-select form-select-sm w-auto">
+                    <option value="">All SHS terms in selected year</option>
+                    @foreach ($d['terms'] as $id => $termLabel)<option value="{{ $id }}" @selected($d['termId'] == $id)>{{ $termLabel }}</option>@endforeach
+                </select>
+                <select id="dashboard-school-year" onchange="this.form.academic_term_id.value = ''" name="school_year" class="form-select form-select-sm w-auto">
                     <option value="all" @selected($d['schoolYear'] === null)>All school years</option>
                     @foreach ($d['schoolYears'] as $year)
                         <option value="{{ $year }}" @selected($d['schoolYear'] === $year)>{{ $year }}</option>
@@ -136,7 +144,7 @@
                     <tbody>
                     @forelse ($d['progress'] as $e)
                         <tr>
-                            <td>{{ $e->trainee->full_name }}<div class="small text-secondary">{{ $e->course->code }} &middot; {{ $e->completed_sessions_count }}/{{ $e->course->required_sessions }} sessions</div></td>
+                            <td>{{ $e->trainee->full_name }}<div class="small text-secondary">{{ $e->course->code }} &middot; {{ $e->hours_summary }}</div></td>
                             <td style="width:40%"><div class="bar"><span class="{{ $e->progress >= 100 ? 'done' : '' }}" style="width:{{ $e->progress }}%"></span></div></td>
                             <td class="text-end">{{ $e->progress }}%</td>
                         </tr>

@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ChecksLearnerRegistration;
 use App\Http\Controllers\Concerns\CreatesLoginAccount;
 use App\Models\Course;
 use App\Models\CourseEnrollment;
 use App\Models\Payment;
 use App\Models\Trainee;
 use App\Models\TrainingSession;
-use App\Models\User;
 use App\Support\Options;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 /** Driving-course enrollment (TDC / PDC). */
 class CourseEnrollmentController extends CrudController
 {
-    use CreatesLoginAccount;
+    use ChecksLearnerRegistration, CreatesLoginAccount;
 
     protected function model(): string { return CourseEnrollment::class; }
     protected function title(): string { return 'Course Enrollments'; }
@@ -32,7 +32,7 @@ class CourseEnrollmentController extends CrudController
     protected function applySearch(Builder $q, string $term): void
     {
         $q->where(function ($w) use ($term) {
-            $w->whereHas('trainee', fn ($s) => $s->where('first_name', 'like', "%{$term}%")->orWhere('last_name', 'like', "%{$term}%"))
+            $w->whereHas('trainee', fn ($s) => $s->matchingProfile($term))
               ->orWhereHas('course', fn ($s) => $s->where('code', 'like', "%{$term}%")->orWhere('name', 'like', "%{$term}%"));
         });
     }
@@ -43,7 +43,7 @@ class CourseEnrollmentController extends CrudController
             'Trainee'  => fn ($r) => $r->trainee->full_name,
             'Program'  => fn ($r) => $r->program_type ?: $r->course->code.' - '.$r->course->name,
             'Enrolled' => fn ($r) => $r->enrolled_at->format('M d, Y'),
-            'Progress' => fn ($r) => $r->completed_sessions_count.' / '.$r->course->required_sessions.' sessions ('.$r->progress.'%)',
+            'Progress' => fn ($r) => $r->hours_summary.' ('.$r->progress.'%)',
             'Status'   => fn ($r) => $this->badge($r->status),
         ];
     }
@@ -53,7 +53,7 @@ class CourseEnrollmentController extends CrudController
         $trainee = $record?->trainee;
         $traineeOptions = fn () => ($record
             ? Trainee::whereKey($record->trainee_id)->get()
-            : Trainee::where('status', 'active')->orderBy('last_name')->get())
+            : Trainee::where('status', 'active')->inNameOrder()->get())
             ->mapWithKeys(fn ($t) => [$t->id => $t->full_name])->all();
 
         return [
@@ -98,6 +98,7 @@ class CourseEnrollmentController extends CrudController
                 'options' => fn () => Course::orderBy('code')->get()->mapWithKeys(fn ($c) => [$c->id => $c->code.' - '.$c->name.' (₱'.number_format($c->fee, 2).')'])->all()],
             ['name' => 'schedule_preferences', 'label' => 'Training preferences', 'type' => 'section'],
             ['name' => 'training_purpose', 'label' => 'Training purpose', 'type' => 'textarea', 'rules' => 'nullable|string|max:1000', 'col' => 12],
+            ['name'=>'student_permit_no','label'=>'Student permit number (if issued)','rules'=>'nullable|string|max:50|regex:/^[A-Za-z0-9][A-Za-z0-9 -]*$/','virtual'=>true,'default'=>$trainee?->student_permit_no],
             ['name' => 'license_no', 'label' => 'Student permit / license number', 'rules' => 'nullable|string|max:50', 'virtual' => true, 'default' => $trainee?->license_no],
             ['name' => 'preferred_schedule', 'label' => 'Preferred schedule', 'type' => 'select', 'rules' => 'nullable|string|max:20',
                 'options' => ['Weekdays' => 'Weekdays (Monday–Friday)', 'Weekends' => 'Weekends (Saturday–Sunday)']],
@@ -123,10 +124,7 @@ class CourseEnrollmentController extends CrudController
             ['name' => 'enrolled_at', 'label' => 'Date of application / enrollment', 'type' => 'date', 'rules' => 'required|date', 'default' => now()->toDateString()],
             ['name' => 'status', 'label' => 'Status', 'type' => 'select', 'rules' => 'required', 'default' => 'ongoing',
                 'options' => Options::make(['ongoing', 'completed', 'dropped'])],
-            ...(! $record ? [[
-                'name' => 'create_account', 'label' => 'Create a trainee portal login using the email above',
-                'type' => 'checkbox', 'rules' => 'nullable|boolean', 'virtual' => true, 'col' => 12,
-            ]] : []),
+            ...(! $record ? $this->loginFields('trainee') : []),
         ];
     }
 
@@ -134,8 +132,17 @@ class CourseEnrollmentController extends CrudController
     {
         $errors = [];
         $traineeId = $data['trainee_id'] ?? $record?->trainee_id;
-        if ($data['status'] === 'completed' && ($record?->completedSessions()->count() ?? 0) < Course::findOrFail($data['course_id'])->required_sessions) {
-            $errors['status'] = 'Complete the required training sessions before marking this enrollment completed.';
+        if ($record && ($traineeId != $record->trainee_id || $record->course_id != $data['course_id'] || ($data['program_type'] ?? $record->program_type) != $record->program_type)
+            && (DB::table('tdc_memberships')->where('course_enrollment_id',$record->id)->exists()
+                || DB::table('driving_assessments')->where('course_enrollment_id',$record->id)->exists())) {
+            $errors['course_id'] = 'Batch and assessment records belong to the original trainee and course.';
+        }
+        if ($record && $record->course_id != $data['course_id'] && $record->sessions()->exists()) {
+            $errors['course_id'] = 'Training history belongs to the original course.';
+        }
+        $required = Course::findOrFail($data['course_id'])->required_minutes;
+        if ($data['status'] === 'completed' && (!$required || ($record?->completed_minutes ?? 0) < $required)) {
+            $errors['status'] = 'Verify the required training hours before marking this enrollment completed.';
         }
 
         if (! $traineeId) {
@@ -176,18 +183,14 @@ class CourseEnrollmentController extends CrudController
             }
         }
 
-        $trainee = $traineeId ? Trainee::find($traineeId) : null;
-        if (! empty($data['create_account']) && ! $trainee?->user_id) {
-            $email = $data['email'] ?? $trainee?->email;
-            if (blank($email)) {
-                $errors['email'] = 'Email is required to create a trainee login.';
-            } elseif (User::where('email', $email)->exists()) {
-                $errors['email'] = 'This email already has an account.';
-            }
-        }
-
         if ($errors) {
             throw ValidationException::withMessages($errors);
+        }
+        $trainee = $traineeId ? Trainee::find($traineeId) : null;
+        $data['email'] ??= $trainee?->email;
+        $this->checkAccount($data, $trainee);
+        if (! $traineeId) {
+            $this->checkNewLearner($data, 'trainee');
         }
     }
 
@@ -199,21 +202,13 @@ class CourseEnrollmentController extends CrudController
             'first_name', 'middle_initial', 'middle_name', 'last_name', 'birthdate', 'place_of_birth',
             'sex', 'marital_status', 'contact_no', 'email', 'house_no', 'street_name', 'barangay',
             'city', 'province', 'region', 'zip_code', 'highest_education', 'facebook_account',
-            'contact_person', 'contact_person_no', 'lto_client_id', 'license_no',
+            'contact_person', 'contact_person_no', 'lto_client_id', 'license_no', 'student_permit_no',
         ];
         $profile = Arr::only($data, $profileFields);
-        $addressParts = ['house_no', 'street_name', 'barangay', 'city', 'province', 'region', 'zip_code'];
-        $address = array_filter(array_map(fn ($field) => trim((string) ($data[$field] ?? '')), $addressParts));
-
-        if ($address) {
-            $profile['address'] = implode(', ', $address);
-        }
-
         if ($trainee) {
             $updates = array_filter($profile, fn ($value) => $value !== null && $value !== '');
             $trainee->fill($updates)->save();
         } else {
-            $profile['address'] = $profile['address'] ?? null;
             $profile['status'] = 'active';
             $trainee = Trainee::create($profile);
         }
