@@ -26,6 +26,7 @@ class DashboardController extends Controller
         $user = auth()->user();
 
         return match ($user->role) {
+            'school_head' => redirect()->route('grading.review'),
             'auditor' => redirect()->route('audit.index'),
             'student' => redirect()->route('portal.student'),
             'trainee' => redirect()->route('portal.trainee'),

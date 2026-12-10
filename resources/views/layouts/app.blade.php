@@ -261,7 +261,14 @@
         </div>
     @endif
 
-    @yield('content')
+@auth
+@foreach(['configure'=>'Configure weighted grades','teach'=>'Weighted class records','review'=>'School Head grade review','report'=>'Approved academic grades'] as $action=>$label)
+    @if(auth()->user()->permits('grading.'.$action))
+        <a class="btn btn-outline-primary mb-2" href="{{ route('grading.'.$action) }}">{{ $label }}</a>
+    @endif
+@endforeach
+@endauth
+@yield('content')
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

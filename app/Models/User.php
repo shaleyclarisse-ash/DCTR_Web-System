@@ -49,6 +49,7 @@ class User extends Authenticatable
     }
 
     public const ROLES = [
+        'school_head' => 'School Head',
         'auditor' => 'Audit reviewer',
         'admin' => 'Administrator',
         'registrar' => 'Registrar',

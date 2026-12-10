@@ -40,6 +40,10 @@ Route::middleware('guest')->group(function () {
 
 // ---------------------------------------------------------------- authenticated
 Route::middleware('auth')->group(function () {
+    foreach (['configure'=>'admin', 'teach'=>'teacher', 'review'=>'school_head', 'report'=>'registrar,student'] as $action=>$roles) {
+        Route::match($action === 'report' ? ['get'] : ['get','post'], '/grading/'.$action, [\App\Http\Controllers\WeightedGradingController::class, $action])
+            ->middleware('role:'.$roles)->name('grading.'.$action);
+    }
     Route::post('/workspace', [\App\Http\Controllers\AccessController::class,'switchRole'])->name('workspace.switch');
     Route::middleware('role:admin')->group(function () {
         Route::get('/access',[\App\Http\Controllers\AccessController::class,'index'])->name('access.index');

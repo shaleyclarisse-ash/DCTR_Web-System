@@ -80,6 +80,7 @@ class GradeController extends Controller
         abort_unless($this->classes($term)->has($key), 403);
 
         [$sectionId, $subjectId] = explode('-', $key);
+        abort_if(DB::table('class_gradebooks')->where('academic_term_id',$term->id)->where('section_id',$sectionId)->where('subject_id',$subjectId)->exists(),409,'Use the weighted class record for this subject.');
         $validIds = Enrollment::where('academic_term_id', $term->id)->where('section_id', $sectionId)->where('status', 'enrolled')->pluck('id')->all();
 
         DB::transaction(function () use ($request, $validIds, $subjectId) {
