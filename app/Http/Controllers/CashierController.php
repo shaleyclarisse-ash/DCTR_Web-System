@@ -72,18 +72,28 @@ class CashierController extends Controller
     public function requestReversal(Request $request, Payment $payment)
     {
         $data = $request->validate(['reason' => 'required|string|max:500']);
-        $changed = Payment::whereKey($payment->id)->whereNull('requested_at')->update([
+        $changed = DB::transaction(function () use ($payment,$request,$data) {
+            $payment = Payment::lockForUpdate()->findOrFail($payment->id);
+            if (\App\Support\PaymentLedger::refunded($payment)) return false;
+            return Payment::whereKey($payment->id)->whereNull('requested_at')->update([
             'requested_by' => $request->user()->id, 'requested_at' => now(), 'reversal_reason' => $data['reason'],
         ]);
 
+        },5);
         return back()->with($changed ? 'success' : 'error', $changed ? 'Reversal submitted for approval.' : 'A request already exists for this receipt.');
     }
 
     public function approve(Request $request, Payment $payment)
     {
         abort_if((int) $payment->requested_by === (int) $request->user()->id, 403);
-        $changed = Payment::whereKey($payment->id)->where('requested_by', '!=', $request->user()->id)->whereNotNull('requested_at')->whereNull('reversed_at')
+        $changed = DB::transaction(function () use ($payment,$request) {
+            $payment->payable()->lockForUpdate()->firstOrFail();
+            $payment = Payment::lockForUpdate()->findOrFail($payment->id);
+            if (!$payment->requested_at || $payment->reversed_at) return false;
+            \App\Support\PaymentLedger::post($payment,'void',[],0,$request->user()->id,$payment->reversal_reason);
+            return Payment::whereKey($payment->id)->where('requested_by', '!=', $request->user()->id)->whereNotNull('requested_at')->whereNull('reversed_at')
             ->update(['approved_by' => $request->user()->id, 'reversed_at' => now()]);
+        },5);
 
         return back()->with($changed ? 'success' : 'error', $changed ? 'Payment reversed. The balance and collections have been updated.' : 'No pending request for this receipt.');
     }

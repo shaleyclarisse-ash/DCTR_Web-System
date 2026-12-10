@@ -1,6 +1,7 @@
 {{-- expects $owner, $type, $charges, $payments --}}
-@php $charged = $charges->sum('amount'); $paid = $payments->sum('amount'); $balance = $charged - $paid; @endphp
+@php $charged = $charges->sum('amount'); $paid = $owner->total_paid; $balance = $owner->balance; @endphp
 <div class="panel mt-3">
+    @include('payments.account-figures')
     <div class="panel-head">
         <h2>Account</h2>
         @if (auth()->user()->hasRole('admin', 'cashier'))

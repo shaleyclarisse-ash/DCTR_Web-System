@@ -12,8 +12,13 @@
         $id = $entry->student_id ?? $entry->trainee_id;
     @endphp
     <tr><td><a href="{{ route('payments.account', [$type, $id]) }}">{{ ucfirst($type) }} #{{ $id }}</a></td>
-        <td>{{ $entry->kind === 'charge' ? 'Manual charge' : 'Closed-day payment' }}</td>
-        <td>{{ $data['description'] ?? $data['remarks'] }}<br>{{ $data['due_date'] ?? $data['paid_at'] ?? '' }} {{ $data['method'] ?? '' }}</td>
+        <td>{{ $entry->kind === 'charge' ? 'Manual charge' : ($entry->kind==='refund' ? 'Refund on receipt #'.$data['payment_id'] : 'Closed-day payment') }}</td>
+        <td>{{ $data['description'] ?? $data['reason'] ?? $data['remarks'] ?? '' }}<br>{{ $data['due_date'] ?? $data['paid_at'] ?? '' }} {{ $data['refund_method'] ?? $data['method'] ?? '' }}
+            @if($entry->kind==='refund')<a href="{{ route('payments.receipt',$data['payment_id']) }}">Review original receipt</a>@endif
+            @foreach($data['allocations'] ?? [] as $chargeId=>$amount)
+                @if(is_numeric($amount) && $amount>0)<div>Charge #{{ $chargeId }} · ₱{{ number_format($amount,2) }}</div>@endif
+            @endforeach
+        </td>
         <td>&#8369;{{ number_format($data['amount'], 2) }}</td><td>{{ $entry->requester }}</td>
         <td>@if ($entry->requested_by != auth()->id())
             <form method="POST" action="{{ route('payments.review.approve', $entry->id) }}">@csrf<button class="btn btn-outline-primary">Approve</button></form>

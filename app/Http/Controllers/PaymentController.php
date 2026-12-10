@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Charge;
 use App\Models\Payment;
+use App\Support\PaymentLedger;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,7 +38,7 @@ class PaymentController extends Controller
         }
 
         $due = "(select coalesce(sum(amount),0) from charges where charges.payable_type = ? and charges.payable_id = {$table}.id)"
-             ." - (select coalesce(sum(amount),0) from payments where reversed_at is null and payments.payable_type = ? and payments.payable_id = {$table}.id)";
+             ." - (select coalesce(sum(a.centavos),0)/100.0 from payment_allocations a join charges c on c.id=a.charge_id where c.payable_type = ? and c.payable_id = {$table}.id)";
 
         if ($filter === 'balance') {
             $query->whereRaw("({$due}) > 0", [$type, $type]);
@@ -51,7 +52,7 @@ class PaymentController extends Controller
             'filter' => $filter,
             'accounts' => $query->inNameOrder()->paginate(15)->withQueryString(),
             'charged' => (float) Charge::where('payable_type', $type)->sum('amount'),
-            'collected' => (float) Payment::posted()->where('payable_type', $type)->sum('amount'),
+            'collected' => (float) Payment::posted()->where('payable_type', $type)->sum('amount') - DB::table('payment_events')->where('kind', 'refund')->whereIn('payment_id', Payment::where('payable_type', $type)->select('id'))->sum('centavos') / 100,
             'outstanding' => DB::query()->fromSub($class::selectRaw("({$due}) as balance", [$type, $type]), 'account_balances')
                 ->where('balance', '>', 0)->sum('balance'),
         ]);
@@ -66,7 +67,7 @@ class PaymentController extends Controller
             'owner' => $owner,
             'nextOr' => Payment::formatReceiptNumber(DB::table('receipt_counter')->where('id', 1)->value('last_number') + 1),
             'charges' => $owner->charges()->latest()->get(),
-            'payments' => $owner->payments()->with('receiver')->latest('paid_at')->latest('id')->get(),
+            'payments' => Payment::where('payable_type', $type)->where('payable_id', $id)->with('receiver')->latest('paid_at')->latest('id')->get(),
         ]);
     }
 
@@ -89,6 +90,15 @@ class PaymentController extends Controller
         DB::table('financial_requests')->insert([
             'kind' => $kind, $type.'_id' => $id, 'requested_by' => $cashier,
             'details' => json_encode($details, JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    public function migrationSummary()
+    {
+        return view('payments.migration-summary', [
+            'fees' => DB::table('enrollment_fee_reviews')->orderBy('enrollment_id')->paginate(25, ['*'], 'fees'),
+            'totals' => DB::table('financial_migration_totals')->get(),
+            'unapplied' => Payment::posted()->whereRaw('round(payments.amount*100,0) > coalesce((select sum(centavos) from payment_allocations where payment_id=payments.id),0) + coalesce((select sum(centavos) from payment_events where payment_id=payments.id and kind=?),0)', ['refund'])->orderBy('id')->paginate(30),
         ]);
     }
 
@@ -119,14 +129,14 @@ class PaymentController extends Controller
             $data = json_decode($entry->details, true, flags: JSON_THROW_ON_ERROR);
             if ($entry->kind === 'charge') {
                 $record = $owner->charges()->create($data);
+            } elseif ($entry->kind === 'refund') {
+                $record = $owner->payments()->findOrFail($data['payment_id']);
+                PaymentLedger::post($record, 'refund', $data['allocations'] ?? [], PaymentLedger::cents($data['amount']), $request->user()->id, $data['reason'], $data['request_key'], $data['refund_method'], $entry->requested_by);
             } else {
-                if ($data['amount'] > round($owner->balance, 2)) {
-                    return back()->with('error', 'The requested payment exceeds the current balance.');
-                }
                 $record = $this->issueReceipt($owner, $data, $entry->requested_by);
             }
             DB::table('financial_requests')->where('id', $id)->update([
-                'approved_by' => $request->user()->id, $entry->kind.'_id' => $record->id, 'updated_at' => now(),
+                'approved_by' => $request->user()->id, ($entry->kind === 'charge' ? 'charge_id' : 'payment_id') => $record->id, 'updated_at' => now(),
             ]);
 
             return back()->with('success', 'Request approved and posted.');
@@ -141,19 +151,17 @@ class PaymentController extends Controller
     private function recordPayment(Request $request, string $type, int $id)
     {
         $owner = $this->owner($type, $id, lock: true);
-        $balance = round($owner->balance, 2);
-
-        if ($balance <= 0) {
-            return back()->with('error', 'This account is already settled.');
-        }
-
         $data = $request->validate([
             'or_number' => 'prohibited',
-            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', "max:{$balance}"],
+            'allocations' => 'sometimes|array',
+            'allocations.*' => 'nullable|numeric|decimal:0,2|min:0|max:9999999',
+            'manual_allocations' => 'sometimes|boolean',
+            'request_key' => 'sometimes|uuid',
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999'],
             'method' => 'required|in:cash,gcash,bank,other',
             'paid_at' => 'required|date_format:Y-m-d|before_or_equal:'.Payment::businessDate(),
             'remarks' => 'nullable|string|max:255',
-        ], ['amount.max' => 'The amount cannot be more than the remaining balance (â‚±'.number_format($balance, 2).').']);
+        ]);
 
         unset($data['or_number']);
         $cashier = $request->user()->id;
@@ -177,10 +185,41 @@ class PaymentController extends Controller
         $counter->increment('last_number');
         $number = Payment::formatReceiptNumber($counter->value('last_number'));
 
-        return $owner->payments()->create($data + [
+        $lines = $data['allocations'] ?? [];
+        if (! isset($data['manual_allocations']) && ! isset($data['allocations'])) {
+            $open = $owner->charges()->get()->filter(fn ($charge) => PaymentLedger::open($charge) > 0);
+            if ($open->count() === 1) {
+                $charge = $open->first();
+                $lines[$charge->id] = number_format(min(PaymentLedger::cents($data['amount']), PaymentLedger::open($charge)) / 100, 2, '.', '');
+            }
+        }
+        $key = $data['request_key'] ?? null;
+        unset($data['allocations'],$data['manual_allocations'],$data['request_key']);
+        $payment = $owner->payments()->create($data + [
             'or_number' => $number, 'received_by' => $cashier,
-            'balance_after' => round($owner->balance - $data['amount'], 2),
+            'balance_after' => null,
         ]);
+        PaymentLedger::post($payment, 'post', $lines, 0, $cashier, 'Receipt issued', $key);
+        $payment->update(['balance_after' => $owner->balance]);
+
+        return $payment;
+    }
+
+    public function ledger(Request $request, Payment $payment, string $kind)
+    {
+        abort_unless(in_array($kind, ['allocate', 'refund'], true), 404);
+
+        $data = $request->validate(['request_key' => 'required|uuid', 'reason' => 'required|string|max:500', 'amount' => 'nullable|numeric|decimal:0,2|min:0.01|max:9999999', 'allocations' => 'sometimes|array', 'allocations.*' => 'nullable|numeric|decimal:0,2|min:0|max:9999999']);
+        if ($kind === 'refund') {
+            $data += $request->validate(['amount' => 'required|numeric|decimal:0,2|min:0.01|max:9999999', 'refund_method' => 'required|in:cash,gcash,bank,other']);
+            PaymentLedger::post($payment, 'refund', $data['allocations'] ?? [], PaymentLedger::cents($data['amount']), $request->user()->id, $data['reason'], $data['request_key'], validateOnly: true);
+            $this->submitRequest('refund', $payment->payable_type, $payment->payable_id, $data + ['payment_id' => $payment->id], $request->user()->id);
+
+            return back()->with('success', 'Refund submitted for independent approval.');
+        }
+        PaymentLedger::post($payment, $kind, $data['allocations'] ?? [], PaymentLedger::cents($data['amount'] ?? 0), $request->user()->id, $data['reason'], $data['request_key']);
+
+        return back()->with('success', 'Financial action recorded.');
     }
 
     public function receipt(Payment $payment)

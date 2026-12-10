@@ -8,6 +8,12 @@ use Illuminate\Database\Eloquent\Model;
 class Enrollment extends Model
 {
     protected $guarded = [];
+    public function getFeeAttribute($legacy): string
+    {
+        $assessed=$this->exists ? Charge::where('enrollment_id',$this->id)->value('amount') : null;
+        return number_format((float)($assessed ?? $legacy ?? 0),2,'.','');
+    }
+
     protected $casts = ['fee' => 'decimal:2'];
 
     protected $with = ['academicTerm'];

@@ -55,7 +55,7 @@ class EnrollmentController extends CrudController
             ['name' => 'academic_term_id', 'label' => 'Academic term', 'type' => 'select',
                 'rules' => 'required|integer|exists:academic_terms,id', 'options' => fn () => AcademicTerm::choices(),
                 'default' => AcademicTerm::active()?->id],
-            ['name' => 'fee', 'label' => 'Tuition / fees (₱) - added to the account on enrollment', 'type' => 'number', 'step' => '0.01', 'rules' => 'required|numeric|min:0', 'default' => 0],
+            ['name' => 'fee', 'label' => 'Tuition / fees (₱) - added to the account on enrollment', 'type' => 'number', 'step' => '0.01', 'rules' => 'required|numeric|decimal:0,2|min:0|max:9999999', 'virtual'=>true, 'default' => 0],
             ['name' => 'status', 'label' => 'Status', 'type' => 'select', 'rules' => 'required', 'default' => 'enrolled',
                 'options' => Options::make(['enrolled', 'dropped', 'completed'])],
         ];
@@ -111,7 +111,7 @@ class EnrollmentController extends CrudController
         $record->load('academicTerm');
         $charge = Charge::where('enrollment_id', $record->id)->lockForUpdate()->first();
         if (! $created && ! $charge) {
-            if (! $record->wasChanged(['student_id', 'academic_term_id', 'fee'])) {
+            if (! $record->wasChanged(['student_id', 'academic_term_id']) && (string)$record->fee === number_format((float)$data['fee'],2,'.','')) {
                 return null;
             }
             $previous = $record->getPrevious() + $record->getAttributes();
@@ -122,10 +122,21 @@ class EnrollmentController extends CrudController
                 throw ValidationException::withMessages(['fee' => 'The original tuition charge could not be identified. Reconcile this enrollment with the student account before changing billing details.']);
             }
         }
-        if ($charge || $record->fee > 0) {
+        if ($charge || $data['fee'] > 0) {
+            if ($charge) {
+                $original=\App\Support\PaymentLedger::cents($charge->amount);
+                $applied=$original-\App\Support\PaymentLedger::open($charge);
+                $new=\App\Support\PaymentLedger::cents($data['fee']);
+                if ($new<$applied || ($charge->payable_id!=$record->student_id && DB::table('payment_allocations')->where('charge_id',$charge->id)->exists())) {
+                    throw ValidationException::withMessages(['fee'=>'Review the existing allocations before reducing or moving this charge.']);
+                }
+                if ($new!==$original) {
+                    DB::table('charge_adjustments')->insert(['charge_id'=>$charge->id,'before_centavos'=>$original,'after_centavos'=>$new,'user_id'=>$request->user()->id,'reason'=>'Enrollment tuition reassessment','created_at'=>now()]);
+                }
+            }
             $charge ??= new Charge(['enrollment_id' => $record->id]);
             $charge->payable()->associate($record->student);
-            $charge->fill(['amount' => $record->fee, 'description' => "Tuition/fees SY {$record->school_year} - {$record->semester} Sem"])->save();
+            $charge->fill(['amount' => $data['fee'], 'description' => "Tuition/fees SY {$record->school_year} - {$record->semester} Sem"])->save();
         }
 
         return null;

@@ -1,6 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Payments')
 @section('content')
+<a href="{{ route('payments.migration-summary') }}">Migration reconciliation and unapplied receipts</a>
 <div class="page-head">
     <div><h1>Payments and balances</h1><div class="sub">{{ $type === 'student' ? 'Senior High School students' : 'Driving school trainees' }}</div></div>
         <nav class="btn-group" aria-label="Payment account type">
@@ -31,20 +32,21 @@
 <p class="small text-secondary mb-2" role="status">{{ $accounts->total() }} {{ $accounts->total() === 1 ? 'account' : 'accounts' }}</p>
 <div class="panel table-responsive mobile-card-table">
     <table class="table table-hover">
-        <thead><tr><th scope="col">Name</th><th scope="col" class="text-end">Charges</th><th scope="col" class="text-end">Paid</th><th scope="col" class="text-end">Balance</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <thead><tr><th scope="col">Name</th><th scope="col" class="text-end">Charges</th><th scope="col" class="text-end">Net paid</th><th scope="col" class="text-end">Unapplied</th><th scope="col" class="text-end">Balance</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
         <tbody>
         @forelse ($accounts as $a)
-            @php $balance = round((float) $a->charges_total - (float) $a->payments_total, 2); @endphp
+            @php $balance = $a->balance; @endphp
             <tr>
                 <td data-label="Name">{{ $a->full_name }}<div class="small text-secondary">{{ $identifier }} · {{ ($type === 'student' ? $a->lrn : $a->lto_client_id) ?: 'Unrecorded' }}</div></td>
                 <td data-label="Charges" class="text-end">₱{{ number_format($a->charges_total ?? 0, 2) }}</td>
-                <td data-label="Paid" class="text-end">₱{{ number_format($a->payments_total ?? 0, 2) }}</td>
+                <td data-label="Paid" class="text-end">₱{{ number_format($a->total_paid, 2) }}</td>
+                <td data-label="Unapplied" class="text-end">₱{{ number_format($a->financial_summary['unapplied']/100,2) }}</td>
                 <td data-label="Balance" class="text-end fw-semibold">₱{{ number_format($balance, 2) }}</td>
                 <td data-label="Status"><span class="badge text-bg-{{ $balance > 0 ? 'warning' : 'success' }}">{{ $balance > 0 ? 'With balance' : 'Settled' }}</span></td>
                 <td class="text-end actions-cell"><a class="btn btn-sm btn-outline-primary" aria-label="Open account for {{ $a->full_name }}" href="{{ route('payments.account', [$type, $a->id]) }}">Open account</a></td>
             </tr>
         @empty
-            <tr><td colspan="6" class="empty">No accounts found.</td></tr>
+            <tr><td colspan="7" class="empty">No accounts found.</td></tr>
         @endforelse
         </tbody>
     </table>

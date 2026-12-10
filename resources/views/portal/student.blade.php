@@ -5,6 +5,7 @@
 @endphp
 @section('title', $pageTitles[$page] ?? 'Dashboard')
 @section('content')
+@include('payments.account-figures',['owner'=>$student])
 @if (in_array($page, ['announcements', 'schedule', 'grades'], true))
     @include('portal.student-records.'.$page)
 @else
@@ -31,7 +32,7 @@
 
 @if (in_array($page, ['dashboard', 'payments'], true))
 @php
-    $charged = $student->total_charges; $paid = $student->total_paid; $balance = $charged - $paid;
+    $charged = $student->total_charges; $paid = $student->total_paid; $balance = $student->balance;
 @endphp
 <section aria-labelledby="student-summary-title" class="portal-summary">
     <div class="portal-section-head">

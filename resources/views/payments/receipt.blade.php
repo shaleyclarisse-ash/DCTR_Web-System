@@ -25,10 +25,32 @@
             <tr><th>Requested by</th><td>{{ $payment->requester->name }} · {{ $payment->requested_at }}</td></tr>
             @if ($payment->reversed_at)<tr><th>Approved by</th><td>{{ $payment->approver->name }} · {{ $payment->reversed_at }}</td></tr>@endif
         @endif
+        @php($allocated=\App\Support\PaymentLedger::applied($payment))
+        @php($refunded=\App\Support\PaymentLedger::refunded($payment))
+        <tr><th>Allocated</th><td>₱{{ number_format($allocated/100,2) }}</td></tr>
+        <tr><th>Refunded</th><td>₱{{ number_format($refunded/100,2) }}</td></tr>
+        <tr><th>Unapplied</th><td>₱{{ number_format($payment->reversed_at ? 0 : $payment->amount-($allocated+$refunded)/100,2) }}</td></tr>
     </table>
+    @foreach(DB::table('payment_events')->join('users','users.id','=','payment_events.user_id')->where('payment_id',$payment->id)->select('payment_events.*','users.name')->orderBy('payment_events.id')->get() as $event)
+    <p>{{ ucfirst($event->kind) }} · {{ $event->created_at }} · {{ $event->name }} · {{ $event->reason }}</p>
+    @foreach(DB::table('payment_allocations')->join('charges','charges.id','=','payment_allocations.charge_id')->where('event_id',$event->id)->get() as $line)
+    <p>{{ $line->description }} #{{ $line->charge_id }} · ₱{{ number_format($line->centavos/100,2) }}</p>
+    @endforeach
+    @endforeach
 </div>
 <section class="no-print mt-3">
     <a href="{{ route('payments.lookup') }}">Back to receipt lookup</a>
+    @if($owner && !$payment->requested_at && !$payment->reversed_at)
+    @foreach(['allocate'=>'Apply funds','refund'=>'Request refund'] as $kind=>$label)
+    <details class="mt-3"><summary>{{ $label }}</summary><form method="post" action="{{ route('payments.ledger',[$payment,$kind]) }}">@csrf
+    <input type="hidden" name="request_key" value="{{ Str::uuid() }}">
+    @if($kind==='refund')<label>Refund method <select name="refund_method">@foreach(['cash','gcash','bank','other'] as $method)<option value="{{ $method }}">{{ ucfirst($method) }}</option>@endforeach</select></label><label>Refund amount <input name="amount" type="number" step="0.01" min="0.01" required></label><p>Enter the portion to reverse against each charge. The remainder comes from unapplied funds.</p>@endif
+    @include('payments.charge-inputs',['charges'=>$owner->charges()->get(),'refund'=>$kind==='refund'])
+    <label>Reason <input name="reason" required maxlength="500"></label><button class="btn btn-outline-primary">{{ $label }}</button>
+    </form></details>
+    @endforeach
+    @endif
+    @if($errors->any())<p class="text-danger">{{ $errors->first() }}</p>@endif
     @if (! $payment->requested_at)
         <form method="POST" action="{{ route('payments.reverse', $payment) }}" class="panel panel-pad mt-3">
             @csrf

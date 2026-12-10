@@ -8,6 +8,7 @@
 @php
     $balance = $trainee->balance;
 @endphp
+@if(in_array($page,['dashboard','payments'])) @include('payments.account-figures',['owner'=>$trainee]) @endif
 @if ($page === 'dashboard')
 <section class="portal-hero portal-hero-driving" aria-labelledby="portal-title">
     <div><div class="portal-kicker">Driving School trainee</div><h1 id="portal-title">Welcome, {{ $trainee->first_name }}</h1>

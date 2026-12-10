@@ -106,9 +106,9 @@ class CourseEnrollmentController extends CrudController
                 'options' => Options::make(['Manual', 'Automatic', 'Mix'])],
 
             ...(! $record && auth()->user()->hasRole('admin') ? [
-                ['name' => 'payment_section', 'label' => 'Initial payment (balance is calculated from course fee and payments)', 'type' => 'section'],
+                ['name' => 'payment_section', 'label' => 'Initial payment toward the assessed course charge (excess remains unapplied)', 'type' => 'section'],
             ['name' => 'or_number', 'label' => 'OR number', 'rules' => 'nullable|string|max:30', 'virtual' => true],
-            ['name' => 'amount_paid', 'label' => 'Total amount paid', 'type' => 'number', 'step' => '0.01', 'rules' => 'nullable|numeric|min:0', 'virtual' => true, 'default' => 0],
+            ['name' => 'amount_paid', 'label' => 'Total amount paid', 'type' => 'number', 'step' => '0.01', 'rules' => 'nullable|numeric|decimal:0,2|min:0|max:9999999', 'virtual' => true, 'default' => 0],
             ['name' => 'payment_method', 'label' => 'Payment method', 'type' => 'select', 'rules' => 'nullable|string|max:20', 'virtual' => true,
                 'options' => ['cash' => 'Cash', 'gcash' => 'GCash', 'bank' => 'Bank', 'other' => 'Other'], 'default' => 'cash'],
             ['name' => 'paid_at', 'label' => 'Payment date', 'type' => 'date', 'rules' => 'nullable|date', 'virtual' => true, 'default' => Payment::businessDate()],
@@ -132,6 +132,10 @@ class CourseEnrollmentController extends CrudController
     {
         $errors = [];
         $traineeId = $data['trainee_id'] ?? $record?->trainee_id;
+        if ($record && ($traineeId != $record->trainee_id || $record->course_id != $data['course_id'])
+            && DB::table('charges')->where('course_enrollment_id', $record->id)->exists()) {
+            $errors['course_id'] = 'This enrollment already has an assessment for the original trainee and course.';
+        }
         if ($record && ($traineeId != $record->trainee_id || $record->course_id != $data['course_id'] || ($data['program_type'] ?? $record->program_type) != $record->program_type)
             && (DB::table('tdc_memberships')->where('course_enrollment_id',$record->id)->exists()
                 || DB::table('driving_assessments')->where('course_enrollment_id',$record->id)->exists())) {
@@ -177,10 +181,7 @@ class CourseEnrollmentController extends CrudController
                 $errors['or_number'] = 'This OR number has already been used.';
             }
 
-            $fee = (float) Course::findOrFail($data['course_id'])->fee;
-            if ($amountPaid > $fee) {
-                $errors['amount_paid'] = 'The initial payment cannot be more than the selected course fee.';
-            }
+
         }
 
         if ($errors) {
@@ -242,7 +243,9 @@ class CourseEnrollmentController extends CrudController
         $record->syncCompletion();
 
         if ($created && $record->course->fee > 0) {
-            $record->trainee->charges()->create([
+            $record->trainee()->lockForUpdate()->firstOrFail();
+            $charge = $record->trainee->charges()->create([
+                'course_enrollment_id' => $record->id,
                 'description' => 'Course fee - '.$record->course->code,
                 'amount'      => $record->course->fee,
             ]);
@@ -256,10 +259,17 @@ class CourseEnrollmentController extends CrudController
                 'amount' => $data['amount_paid'],
                 'method' => $data['payment_method'] ?? 'cash',
                 'paid_at' => $data['paid_at'] ?? Payment::businessDate(),
-                'balance_after' => round($record->trainee->balance - $data['amount_paid'], 2),
+                'balance_after' => null,
                 'received_by' => auth()->id(),
                 'remarks' => 'Initial registration payment - '.($data['program_type'] ?? $record->course->code),
             ]);
+            $lines = [];
+            if (isset($charge)) {
+                $cents = min(\App\Support\PaymentLedger::cents($data['amount_paid']), \App\Support\PaymentLedger::open($charge));
+                $lines[$charge->id] = number_format($cents / 100, 2, '.', '');
+            }
+            \App\Support\PaymentLedger::post($payment, 'post', $lines, 0, auth()->id(), 'Initial registration payment');
+            $payment->update(['balance_after' => $record->trainee->balance]);
             $messages[] = 'Initial payment recorded with OR '.$payment->or_number.'.';
         }
 

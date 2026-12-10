@@ -222,8 +222,9 @@ class ReportController extends Controller
         $collect = function ($class, $label) use (&$rows) {
             $class::withSum('charges as charged', 'amount')->withSum('payments as paid', 'amount')->inNameOrder()->get()
                 ->each(function ($a) use (&$rows, $label) {
-                    $balance = (float) $a->charged - (float) $a->paid;
-                    $rows[] = [$label, $a->full_name, $this->money($a->charged), $this->money($a->paid), $this->money($balance), $balance > 0 ? 'With balance' : 'Settled'];
+                    $balance = $a->balance;
+                    $summary=$a->financial_summary;
+                    $rows[] = [$label, $a->full_name, $this->money($a->charged), $this->money($summary['gross']/100), $this->money($summary['allocated']/100), $this->money($summary['unapplied']/100), $this->money($summary['refunded']/100), $this->money($summary['voided']/100), $this->money($balance), $balance > 0 ? 'With balance' : 'Settled'];
                 });
         };
 
@@ -234,7 +235,7 @@ class ReportController extends Controller
             $collect(Trainee::class, 'Trainee');
         }
 
-        return ['headers' => ['Type', 'Name', 'Total charges (₱)', 'Total paid (₱)', 'Balance (₱)', 'Status'], 'rows' => $rows];
+        return ['headers' => ['Type', 'Name', 'Total charges (₱)', 'Gross receipts (₱)', 'Allocated (₱)', 'Unapplied (₱)', 'Refunded (₱)', 'Voided (₱)', 'Balance (₱)', 'Status'], 'rows' => $rows];
     }
 
     private function collections(Request $request): array
@@ -253,7 +254,15 @@ class ReportController extends Controller
             $p->or_number, $p->paid_at->format('Y-m-d'), ucfirst($p->payable_type), $p->payable->full_name ?? '-',
             $this->money($p->amount), $p->method_label, $p->receiver->name ?? '-', $p->recorded_at_label,
         ])->all();
-        $rows[] = ['', '', '', 'TOTAL', $this->money($payments->sum('amount')), '', '', ''];
+        $refunds=\Illuminate\Support\Facades\DB::table('payment_events as e')->join('payments as p','p.id','=','e.payment_id')
+            ->join('users as u','u.id','=','e.user_id')->where('e.kind','refund')->whereBetween('action_date',[$from,$to])
+            ->when($dept==='shs',fn($q)=>$q->where('p.payable_type','student'))
+            ->when($dept==='driving',fn($q)=>$q->where('p.payable_type','trainee'))
+            ->select('e.*','p.or_number','p.payable_type','u.name')->orderBy('e.id')->get();
+        foreach ($refunds as $refund) {
+            $rows[]=[$refund->or_number,$refund->action_date,ucfirst($refund->payable_type),'Refund',$this->money(-$refund->centavos/100),$refund->refund_method,$refund->name,$refund->created_at];
+        }
+        $rows[] = ['', '', '', 'TOTAL', $this->money($payments->sum('amount')-$refunds->sum('centavos')/100), '', '', ''];
 
         return [
             'headers' => ['OR no.', 'Payment date', 'Type', 'Payer', 'Amount (₱)', 'Method', 'Received by', 'Recorded at (PHT)'],

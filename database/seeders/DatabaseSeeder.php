@@ -74,7 +74,7 @@ class DatabaseSeeder extends Seeder
                 'address' => 'Digos City', 'contact_no' => '0917000'.str_pad((string) $i, 4, '0', STR_PAD_LEFT), 'email' => $i === 0 ? 'student@dctr.test' : null,
                 'guardian_name' => 'Parent of '.$n[0], 'guardian_contact' => '09180000000',
             ]);
-            $enrollment = Enrollment::create(['student_id' => $student->id, 'section_id' => $section->id, 'academic_term_id' => $term->id, 'fee' => 8500, 'status' => 'enrolled']);
+            $enrollment = Enrollment::create(['student_id' => $student->id, 'section_id' => $section->id, 'academic_term_id' => $term->id, 'status' => 'enrolled']);
             $student->charges()->create(['enrollment_id' => $enrollment->id, 'description' => "Tuition/fees SY {$term->school_year} - 1st Sem", 'amount' => 8500]);
 
             return $enrollment;
@@ -118,7 +118,7 @@ class DatabaseSeeder extends Seeder
 
             $course = $i % 2 ? $pdc : $tdc;
             $ce = CourseEnrollment::create(['trainee_id' => $trainee->id, 'course_id' => $course->id, 'enrolled_at' => now()->subDays(14)->toDateString(), 'status' => 'ongoing']);
-            $trainee->charges()->create(['description' => 'Course fee - '.$course->code, 'amount' => $course->fee]);
+            $trainee->charges()->create(['course_enrollment_id' => $ce->id, 'description' => 'Course fee - '.$course->code, 'amount' => $course->fee]);
 
             // two completed sessions in the past, two scheduled ahead
             foreach ([-6, -3, 1 + $i, 4 + $i] as $k => $offset) {

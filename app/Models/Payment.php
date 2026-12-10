@@ -14,6 +14,7 @@ class Payment extends Model
     protected static function booted(): void
     {
         static::updating(function (Payment $payment) {
+            if ($payment->isDirty(['amount','paid_at','method','payable_type','payable_id','received_by'])) throw new \LogicException('Preserve the original receipt and use the reversal workflow.');
             if ($payment->isDirty('or_number')) {
                 throw new \LogicException('An issued receipt number cannot be changed.');
             }
@@ -51,11 +52,16 @@ class Payment extends Model
                 sum(case when reversed_at is null then amount else 0 end) as total')
             ->groupBy('method')->get();
 
+        $refunds=\Illuminate\Support\Facades\DB::table('payment_events')->where('kind','refund')->where('cashier_id',$cashierId)->where('action_date',$date)
+            ->selectRaw('refund_method,sum(centavos) as cents')->groupBy('refund_method')->pluck('cents','refund_method');
+        $methods=$rows->pluck('total','method')->all();
+        foreach ($refunds as $method=>$cents) $methods[$method]=round((($methods[$method] ?? 0)*100-$cents)/100,2);
         return [
+            ...($refunds->isEmpty() ? [] : ['refunds'=>$refunds->sum()/100]),
             'issued' => (int) $rows->sum('issued'),
             'receipts' => (int) $rows->sum('receipts'),
-            'total' => round($rows->sum('total'), 2),
-            'methods' => $rows->pluck('total', 'method')->all(),
+            'total' => round(array_sum($methods), 2),
+            'methods' => $methods,
         ];
     }
 

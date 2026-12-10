@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Account - '.$owner->full_name)
 @section('content')
-@php $charged = $charges->sum('amount'); $paid = $payments->sum('amount'); $balance = round($charged - $paid, 2); @endphp
+@php $charged = $charges->sum('amount'); $paid = $owner->total_paid; $balance = $owner->balance; @endphp
 <div class="page-head">
     <div><h1>{{ $owner->full_name }}</h1><div class="sub">{{ $type === 'student' ? 'Senior High School · LRN' : 'Driving School · LTO Client ID' }} · {{ ($type === 'student' ? $owner->lrn : $owner->lto_client_id) ?: 'Unrecorded' }}</div></div>
     <a href="{{ route('payments.index', ['type' => $type]) }}" class="btn btn-outline-secondary">Back</a>
@@ -13,6 +13,8 @@
     <div class="stat {{ $balance > 0 ? 'warn' : '' }}"><div class="num">₱{{ number_format($balance, 2) }}</div><div class="lbl">{{ $balance > 0 ? 'Remaining balance' : 'Account settled' }}</div></div>
 </div>
 
+@include('payments.account-figures')
+@if($errors->any())<p class="text-danger">{{ $errors->first() }}</p>@endif
 <div class="row g-3">
     <div class="col-lg-6">
         <div class="panel">
@@ -46,7 +48,7 @@
                 <thead><tr><th>OR no.</th><th>Payment date</th><th>Recorded at (PHT)</th><th>Method</th><th class="text-end">Amount</th><th></th></tr></thead>
                 <tbody>
                 @forelse ($payments as $p)
-                    <tr><td>{{ $p->or_number }}</td><td>{{ $p->paid_at->format('M d, Y') }}</td><td>{{ $p->recorded_at_label }}</td><td>{{ $p->method_label }}</td>
+                    <tr><td>{{ $p->or_number }} @if($p->reversed_at)<strong>Voided</strong>@endif</td><td>{{ $p->paid_at->format('M d, Y') }}</td><td>{{ $p->recorded_at_label }}</td><td>{{ $p->method_label }}</td>
                         <td class="text-end">₱{{ number_format($p->amount, 2) }}</td>
                         <td class="text-end"><a target="_blank" href="{{ route('payments.receipt', $p->id) }}" title="Print receipt"><i class="bi bi-printer"></i></a></td></tr>
                 @empty
@@ -54,14 +56,18 @@
                 @endforelse
                 </tbody>
             </table></div>
-            @if ($balance > 0)
+
             <form method="POST" action="{{ route('payments.pay', [$type, $owner->id]) }}" class="panel-pad border-top row g-2">
                 @csrf
                 <div class="col-12 fw-semibold small">Record payment</div>
+                <input type="hidden" name="request_key" value="{{ Str::uuid() }}">
+                <input type="hidden" name="manual_allocations" value="1">
+                @include('payments.charge-inputs',['refund'=>false])
+                <small>Any amount left unassigned stays on this account as unapplied funds.</small>
                 <div class="col-md-4">
                     <input aria-label="OR number" class="form-control" value="{{ $nextOr }}" readonly>
                 </div>
-                <div class="col-md-4"><input name="amount" type="number" step="0.01" min="0.01" max="{{ $balance }}" class="form-control" required value="{{ old('amount', $balance) }}"></div>
+                <div class="col-md-4"><input name="amount" type="number" step="0.01" min="0.01" max="9999999" class="form-control" required value="{{ old('amount') }}"></div>
                 <div class="col-md-4"><input name="paid_at" type="date" class="form-control" max="{{ \App\Models\Payment::businessDate() }}" aria-label="Payment date" required value="{{ old('paid_at', \App\Models\Payment::businessDate()) }}"></div>
                 <div class="col-md-4">
                     <select name="method" class="form-select">
@@ -74,9 +80,7 @@
                 <div class="col-12"><button class="btn btn-accent">Record payment</button></div>
                 @if ($errors->hasAny(['or_number', 'amount', 'paid_at', 'method']))<div class="text-danger small">{{ $errors->first() }}</div>@endif
             </form>
-            @else
-                <div class="panel-pad border-top text-success"><i class="bi bi-check-circle"></i> This account is fully settled.</div>
-            @endif
+
         </div>
     </div>
 </div>

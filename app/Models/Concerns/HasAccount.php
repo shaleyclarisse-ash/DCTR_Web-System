@@ -31,12 +31,24 @@ trait HasAccount
 
     public function getTotalPaidAttribute(): float
     {
-        return (float) $this->payments()->sum('amount');
+        $summary=$this->financial_summary;
+        return ($summary['gross']-$summary['voided']-$summary['refunded'])/100;
+    }
+
+    public function getFinancialSummaryAttribute(): array
+    {
+        $receipts=Payment::where('payable_type',$this->getMorphClass())->where('payable_id',$this->id);
+        $gross=(int)(clone $receipts)->selectRaw('coalesce(sum(round(amount*100,0)),0) as cents')->value('cents');
+        $voided=(int)(clone $receipts)->whereNotNull('reversed_at')->selectRaw('coalesce(sum(round(amount*100,0)),0) as cents')->value('cents');
+        $refunded=(int)\Illuminate\Support\Facades\DB::table('payment_events')->where('kind','refund')->whereIn('payment_id',$receipts->select('id'))->sum('centavos');
+        $allocated=\App\Support\PaymentLedger::accountApplied($this);
+        $unapplied=$gross-$voided-$refunded-$allocated;
+        return compact('gross','voided','refunded','allocated','unapplied');
     }
 
     public function getBalanceAttribute(): float
     {
-        return $this->total_charges - $this->total_paid;
+        return ((int)$this->charges()->selectRaw('coalesce(sum(round(amount*100,0)),0) as cents')->value('cents') - \App\Support\PaymentLedger::accountApplied($this)) / 100;
     }
 
     public function getFullNameAttribute(): string

@@ -40,12 +40,12 @@ class RecordConsistencyTest extends TestCase
         foreach ([1500, 1500, 0, 1000] as $fee) {
             $this->put($update, array_replace($data, ['fee' => $fee]))->assertSessionHasNoErrors();
             $this->assertEquals($fee, $student->charges()->where('enrollment_id', $enrollment->id)->sole()->amount);
-            $this->assertEquals($fee + 100, $student->balance);
+            $this->assertEquals($fee + 200, $student->balance);
         }
         $this->assertEquals(900, $receipt->fresh()->balance_after);
         $this->delete(route('students.destroy', $student))->assertSessionHas('error');
         $this->get(route('payments.receipt', $receipt))->assertOk()->assertSee('Lee, Sam');
-        $this->get(route('dashboard'))->assertViewHas('d', fn ($d) => $d['outstanding'] == 1100 && $d['withBalance'] === 1);
+        $this->get(route('dashboard'))->assertViewHas('d', fn ($d) => $d['outstanding'] == 1200 && $d['withBalance'] === 1);
     }
 
     public function test_financial_history_includes_reversals_and_old_receipts_without_a_profile(): void

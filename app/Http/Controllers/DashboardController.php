@@ -133,19 +133,24 @@ class DashboardController extends Controller
         $payments->when($dates, fn ($query) => $query->whereBetween('paid_at', $dates));
         $d['collected'] = (float) (clone $payments)->sum('amount');
 
+        $refunds=\Illuminate\Support\Facades\DB::table('payment_events as e')->join('payments as p','p.id','=','e.payment_id')
+            ->where('e.kind','refund')->whereIn('p.payable_type',$types)->when($dates,fn($q)=>$q->whereBetween('e.action_date',$dates))
+            ->get(['action_date','centavos']);
+        $d['collected'] -= $refunds->sum('centavos')/100;
+        $refundMonths=$refunds->groupBy(fn($r)=>substr($r->action_date,0,7));
         $firstMonth = $dates ? Carbon::parse($dates[0]) : now()->startOfMonth()->subMonths(5);
         $months = collect(range(0, $dates ? 11 : 5))->map(fn ($i) => $firstMonth->copy()->addMonths($i));
         $byMonth = $payments->where('paid_at', '>=', $firstMonth->toDateString())
             ->get(['amount', 'paid_at'])->groupBy(fn ($p) => $p->paid_at->format('Y-m'));
         $d['monthLabels'] = $months->map(fn ($m) => $m->format('M Y'))->all();
-        $d['monthValues'] = $months->map(fn ($m) => (float) ($byMonth[$m->format('Y-m')] ?? collect())->sum('amount'))->all();
+        $d['monthValues'] = $months->map(fn ($m) => (float) ($byMonth[$m->format('Y-m')] ?? collect())->sum('amount')-($refundMonths[$m->format('Y-m')] ?? collect())->sum('centavos')/100)->all();
 
         $accounts = collect();
         foreach ($types as $type) {
             $class = $type === 'student' ? Student::class : Trainee::class;
             $class::withSum('charges as charged', 'amount')->withSum('payments as paid', 'amount')->get()
                 ->each(fn ($a) => $accounts->push([
-                    'type' => $type, 'id' => $a->id, 'name' => $a->full_name, 'balance' => $a->charged - $a->paid,
+                    'type' => $type, 'id' => $a->id, 'name' => $a->full_name, 'balance' => $a->balance,
                 ]));
         }
         $owing = $accounts->where('balance', '>', 0);
