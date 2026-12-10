@@ -59,7 +59,7 @@ class InstructorController extends CrudController
             ['name' => 'specialization', 'label' => 'Specialization', 'type' => 'select', 'rules' => 'required', 'options' => Options::make(['TDC', 'PDC', 'Both'])],
             ['name' => 'user_id', 'label' => 'Login account (create it first under Users with the Instructor role)', 'type' => 'select',
                 'rules'=>'nullable|integer','unique'=>true,
-                'options' => fn () => User::where('role', 'instructor')->orderBy('name')->pluck('name', 'id')->all()],
+                'options' => fn () => User::assignedRole('instructor')->orderBy('name')->pluck('name', 'id')->all()],
             ['name' => 'status', 'label' => 'Status', 'type' => 'select', 'rules' => 'required', 'options' => Options::make(['active', 'inactive'])],
         ];
     }

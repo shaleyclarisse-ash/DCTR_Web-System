@@ -75,5 +75,10 @@ class DrivingRecordsTest extends TestCase
         $this->post(route('driving-records.issue'), array_replace($cert, ['number' => 'TDC-2']))->assertSessionHasNoErrors();
         $this->assertDatabaseCount('driving_certificates',2);
         $this->assertDatabaseCount('certificate_events',2);
+        $event=DB::table('audit_logs')->where('record_type','certificate_events')->where('action','encoded')->sole();
+        $changes=json_decode($event->changes,true);
+        $this->assertSame('pending',$changes['before']);
+        $this->assertSame('encoded',$changes['after']);
+        $this->assertDatabaseHas('audit_logs',['record_type'=>'driving_certificates','action'=>'certificate.issued']);
     }
 }

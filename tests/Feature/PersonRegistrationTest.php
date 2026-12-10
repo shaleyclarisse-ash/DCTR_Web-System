@@ -37,6 +37,7 @@ class PersonRegistrationTest extends TestCase
         $this->assertTrue($student->person->is($trainee->person));
         $this->assertTrue($trainee->is($student->person->trainee));
         $this->assertTrue($student->is($trainee->person->student));
+        $this->assertDatabaseHas('audit_logs',['action'=>'profiles.matched','record_type'=>'shared_profiles']);
         $this->assertDatabaseHas('shared_profiles', ['student_id' => $student->id, 'trainee_id' => $trainee->id, 'linked_by' => $admin->id]);
         $this->assertNull($trainee->user_id);
         $this->post($action, ['confirmed' => 1])->assertSessionHas('error');

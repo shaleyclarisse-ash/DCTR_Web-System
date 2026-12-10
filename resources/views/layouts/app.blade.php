@@ -162,6 +162,12 @@
                 <div class="fw-semibold">{{ $me->name }}</div>
                 <div class="small text-secondary">{{ $me->email }}</div>
                 <div class="small text-secondary">{{ $me->role_label }}</div>
+                @if(count(request()->attributes->get('workspace_roles',[]))>1)
+                <form method="post" action="{{ route('workspace.switch') }}">@csrf
+                <label>Workspace <select name="role">@foreach(request()->attributes->get('workspace_roles') as $key)<option value="{{ $key }}" @selected($key===$role)>{{ \App\Models\User::ROLES[$key] }}</option>@endforeach</select></label>
+                <button class="btn btn-sm btn-primary">Switch</button></form>@endif
+                @if($me->permits('access.index'))<a href="{{ route('access.index') }}">Manage access</a>@endif
+                @if($me->permits('audit.index'))<a href="{{ route('audit.index') }}">Audit log</a>@endif
             </div>
             <hr class="dropdown-divider">
             <a class="dropdown-item" href="{{ route('password.edit') }}"><i class="bi bi-key me-2" aria-hidden="true"></i>Change password</a>
@@ -186,7 +192,7 @@
 
     <nav aria-label="School modules">
     @foreach ($nav as $group => $items)
-        @php $visible = array_filter($items, fn ($i) => $allowed($i[4])); @endphp
+        @php $visible = array_filter($items, fn ($i) => $allowed($i[4]) && ($me->permits($i[2]) || in_array($i[2],['portal.vmv','password.edit']))); @endphp
         @if ($visible)
             @if ($group)
                 @php

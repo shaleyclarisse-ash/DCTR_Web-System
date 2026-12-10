@@ -113,8 +113,9 @@ class RegistrarController extends Controller
         $old = $owner->$field;
         if ($field === 'birthdate') $old = $owner->birthdate?->toDateString();
         if ($old === $value) return back()->with('error', 'The proposed value already matches the record.');
-        RecordCorrection::create(['learner_type'=>$type,'learner_id'=>$id,'field'=>$field,'original_value'=>$old,
+        $correction=RecordCorrection::create(['learner_type'=>$type,'learner_id'=>$id,'field'=>$field,'original_value'=>$old,
             'corrected_value'=>$value,'reason'=>$data['reason'],'requested_by'=>$request->user()->id]);
+        \App\Support\Audit::record('identity','correction.requested','record_corrections',$correction->id,['field'=>$field,'learner_id'=>$id,'learner_type'=>$type]);
         return back()->with('success', 'Correction added to the review queue.');
     }
 
@@ -134,6 +135,7 @@ class RegistrarController extends Controller
                 validator(['value'=>$row->corrected_value], ['value'=>$this->valueRules($row->field,$row->learner_type,$owner->id)])->validate();
                 $owner->update([$row->field=>$row->corrected_value]);
             }
+            \App\Support\Audit::record('identity','correction.reviewed','record_corrections',$row->id,['field'=>$row->field,'before'=>$row->status,'after'=>$decision]);
             $row->update(['status'=>$decision,'reviewed_by'=>$request->user()->id,'reviewed_at'=>now()]);
             return back()->with('success','Correction decision saved.');
         });

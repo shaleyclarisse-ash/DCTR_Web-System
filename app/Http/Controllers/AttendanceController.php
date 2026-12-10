@@ -333,7 +333,7 @@ class AttendanceController extends Controller
         $choices = $driving ? ['teacher' => ['Instructor', Instructor::all()->sortBy('name')->pluck('name', 'id')]] : [
             'section' => ['Section', Section::orderBy('name')->get()->pluck('label', 'id')],
             'subject' => ['Subject', Subject::orderBy('name')->pluck('name', 'id')],
-            'teacher' => ['Teacher', User::where('role', 'teacher')->orderBy('name')->pluck('name', 'id')],
+            'teacher' => ['Teacher', User::assignedRole('teacher')->orderBy('name')->pluck('name', 'id')],
         ];
         if (($filters['export'] ?? null) === 'print') {
             $summary = [];

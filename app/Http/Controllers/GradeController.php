@@ -7,8 +7,10 @@ use App\Models\ClassSchedule;
 use App\Models\Enrollment;
 use App\Models\Grade;
 use App\Models\Subject;
+use App\Support\Audit;
 use App\Support\Options;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /** Quarterly grade recording per class (section + subject). */
 class GradeController extends Controller
@@ -30,9 +32,9 @@ class GradeController extends Controller
         $term = $this->selectedTerm($request);
         $classes = $this->classes($term);
         $terms = AcademicTerm::choices();
-        $key     = $request->query('class');
-        $rows    = collect();
-        $grades  = collect();
+        $key = $request->query('class');
+        $rows = collect();
+        $grades = collect();
 
         if ($key && $classes->has($key)) {
             [$sectionId, $subjectId] = explode('-', $key);
@@ -59,6 +61,7 @@ class GradeController extends Controller
             return $active;
         }
         $subjectId = explode('-', $filters['class'] ?? '')[1] ?? null;
+
         return AcademicTerm::where('school_year', $filters['school_year'] ?? Options::schoolYear())
             ->when($subjectId, fn ($q) => $q->where('semester', Subject::find($subjectId)?->semester))
             ->orderBy('semester')->first();
@@ -67,8 +70,8 @@ class GradeController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'class'      => 'required',
-            'grades'     => 'nullable|array',
+            'class' => 'required',
+            'grades' => 'nullable|array',
             'grades.*.*' => 'nullable|numeric|between:0,100',
         ]);
 
@@ -79,23 +82,35 @@ class GradeController extends Controller
         [$sectionId, $subjectId] = explode('-', $key);
         $validIds = Enrollment::where('academic_term_id', $term->id)->where('section_id', $sectionId)->where('status', 'enrolled')->pluck('id')->all();
 
-        foreach ($request->input('grades', []) as $enrollmentId => $periods) {
-            if (! in_array((int) $enrollmentId, $validIds, true)) {
-                continue;
-            }
-            foreach ($periods as $period => $value) {
-                if (! in_array((int) $period, [1, 2, 3, 4], true)) {
+        DB::transaction(function () use ($request, $validIds, $subjectId) {
+            foreach ($request->input('grades', []) as $enrollmentId => $periods) {
+                if (! in_array((int) $enrollmentId, $validIds, true)) {
                     continue;
                 }
-                $where = ['enrollment_id' => $enrollmentId, 'subject_id' => $subjectId, 'period' => $period];
+                foreach ($periods as $period => $value) {
+                    if (! in_array((int) $period, [1, 2, 3, 4], true)) {
+                        continue;
+                    }
+                    $where = ['enrollment_id' => $enrollmentId, 'subject_id' => $subjectId, 'period' => $period];
 
-                if ($value === null || $value === '') {
-                    Grade::where($where)->delete();
-                } else {
-                    Grade::updateOrCreate($where, ['grade' => $value]);
+                    Enrollment::lockForUpdate()->findOrFail($enrollmentId);
+                    $grade = Grade::where($where)->lockForUpdate()->first();
+                    $before = $grade?->grade;
+                    if ($value === null || $value === '') {
+                        if (! $grade) {
+                            continue;
+                        }
+                        $grade->delete();
+                    } else {
+                        $grade = Grade::updateOrCreate($where, ['grade' => $value]);
+                        if (! $grade->wasRecentlyCreated && ! $grade->wasChanged('grade')) {
+                            continue;
+                        }
+                    }
+                    Audit::record('academic', 'grade.changed', 'grade', $grade->id, $where + ['before' => $before, 'after' => $value === '' ? null : $value]);
                 }
             }
-        }
+        }, 5);
 
         return redirect()->route('grades.index', ['class' => $key, 'academic_term_id' => $term->id])->with('success', 'Grades saved.');
     }

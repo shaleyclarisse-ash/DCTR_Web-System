@@ -16,7 +16,7 @@ class Teacher extends Model
     public static function choices(?int $existing = null): array
     {
         return User::whereIn('id', static::select('user_id'))->where(fn ($q) => $q
-            ->where(fn ($active) => $active->where('role','teacher')->where('is_active',true))
+            ->where(fn ($active) => $active->assignedRole('teacher')->where('is_active',true))
             ->orWhere('id',$existing))->orderBy('name')->get()
             ->mapWithKeys(fn ($u) => [$u->id => "$u->name ($u->email)"])->all();
     }

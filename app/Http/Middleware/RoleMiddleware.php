@@ -24,6 +24,7 @@ class RoleMiddleware
             abort(403, 'You are not allowed to access this page.');
         }
 
+        abort_unless($user->permits($request->route()->getName()),403);
         return $next($request);
     }
 }

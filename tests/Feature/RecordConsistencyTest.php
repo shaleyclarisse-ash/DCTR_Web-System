@@ -119,6 +119,9 @@ class RecordConsistencyTest extends TestCase
         $this->post(route('grades.store'), $class + ['grades' => [
             $current->id => [1 => 85], $past->id => [1 => 72], $otherTerm->id => [1 => 76],
         ]])->assertSessionHasNoErrors();
+        $change=\Illuminate\Support\Facades\DB::table('audit_logs')->where('action','grade.changed')->sole();
+        $this->assertEquals($teacher->id,$change->user_id);
+        $this->assertEquals(85,json_decode($change->changes,true)['after']);
         $this->assertDatabaseCount('grades', 1);
         $this->actingAs($student->user)->get(route('portal.student.grades'))->assertOk()->assertSee('85')
             ->assertViewHas('enrollment', fn ($row) => $row->is($current));

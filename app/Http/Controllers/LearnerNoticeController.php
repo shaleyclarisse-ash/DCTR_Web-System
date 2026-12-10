@@ -18,9 +18,9 @@ class LearnerNoticeController extends Controller
         if ($sender->hasRole('admin')) {
             return $users;
         }
-        $users->whereIn('role', ['student', 'trainee']);
+        $users->assignedRole('student','trainee');
         if ($sender->hasRole('teacher')) {
-            $users->where('role', 'student')->whereHas('student.enrollments', function ($enrollments) use ($sender) {
+            $users->assignedRole('student')->whereHas('student.enrollments', function ($enrollments) use ($sender) {
                 $enrollments->when(AcademicTerm::active(), fn ($q, $term) => $q->where('academic_term_id', $term->id),
                     fn ($q) => $q->forSchoolYear(Options::schoolYear()))->where('status', 'enrolled')
                     ->whereExists(function ($classes) use ($sender) {

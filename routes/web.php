@@ -40,6 +40,14 @@ Route::middleware('guest')->group(function () {
 
 // ---------------------------------------------------------------- authenticated
 Route::middleware('auth')->group(function () {
+    Route::post('/workspace', [\App\Http\Controllers\AccessController::class,'switchRole'])->name('workspace.switch');
+    Route::middleware('role:admin')->group(function () {
+        Route::get('/access',[\App\Http\Controllers\AccessController::class,'index'])->name('access.index');
+        Route::put('/access/users/{user}',[\App\Http\Controllers\AccessController::class,'assign'])->name('access.assign');
+        Route::put('/access/roles/{role}',[\App\Http\Controllers\AccessController::class,'permissions'])->name('access.permissions');
+    });
+    Route::get('/audit',[\App\Http\Controllers\AuditController::class,'index'])->middleware('role:auditor')->name('audit.index');
+    Route::get('/audit/export',[\App\Http\Controllers\AuditController::class,'export'])->middleware('role:auditor')->name('audit.export');
     Route::get('/notifications', [LearnerNoticeController::class, 'index'])->middleware('role:admin,registrar,teacher,student,trainee')->name('notices.index');
     Route::post('/notifications', [LearnerNoticeController::class, 'store'])->middleware('role:admin,registrar,teacher')->name('notices.store');
     Route::middleware('role:'.implode(',', array_keys(\App\Models\User::ROLES)))->group(function () {
@@ -50,7 +58,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/password', [AuthController::class, 'showPassword'])->name('password.edit');
     Route::post('/password', [AuthController::class, 'updatePassword'])->name('password.update');
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('role:'.implode(',',array_keys(\App\Models\User::ROLES)))->name('dashboard');
     Route::get('/registrar', [AttendanceController::class, 'registrar'])->middleware('role:registrar')->name('registrar.index');
     Route::prefix('registrar')->name('registrar.')->middleware('role:registrar')->group(function () {
         Route::get('learners', [RegistrarController::class,'learners'])->name('learners');
