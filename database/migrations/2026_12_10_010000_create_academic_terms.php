@@ -56,7 +56,7 @@ return new class extends Migration
                 $t->date('start_date')->nullable();
                 $t->date('end_date')->nullable();
                 $t->enum('status', ['inactive', 'active'])->default('inactive');
-                $t->unsignedTinyInteger('active_slot')->storedAs("CASE WHEN status = 'active' THEN 1 ELSE NULL END")->unique();
+                $t->unsignedTinyInteger('active_slot')->nullable()->storedAs("CASE WHEN status = 'active' THEN 1 ELSE NULL END")->unique();
                 $t->timestamps();
                 $t->unique(['school_year', 'semester']);
             });

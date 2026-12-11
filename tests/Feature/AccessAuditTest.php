@@ -53,7 +53,7 @@ class AccessAuditTest extends TestCase
         foreach (['update', 'delete'] as $operation) {
             try {
                 $row = DB::table('audit_logs')->where('action', 'audit.export');
-                $operation === 'delete' ? $row->delete() : $row->update(['action' => 'changed']);
+                DB::transaction(fn () => $operation === 'delete' ? $row->delete() : $row->update(['action' => 'changed']));
                 $this->fail('Audit history must reject mutation.');
             } catch (QueryException $exception) {
                 $this->assertStringContainsString('immutable', $exception->getMessage());

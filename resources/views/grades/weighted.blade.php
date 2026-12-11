@@ -3,38 +3,22 @@
 @section('content')
 <h1>Weighted academic grades</h1>
 @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
-@if($mode==='configure')
-<form method="get"><label>Policy version <select name="policy_id">@foreach($policies as $version)<option value="{{ $version->id }}" @selected($version->id===$policy->id)>{{ $version->version }}</option>@endforeach</select></label><button>View classes</button></form>
-<form method="post" class="panel panel-pad">@csrf
-    <input type="hidden" name="policy_id" value="{{ $policy->id }}">
-    <h2>Assign a grading policy</h2>
-    <p>Grade {{ $policy->grade_level }} · {{ $policy->curriculum }} · SY {{ $policy->school_year }}. Verify the class and subject classification before assignment.</p>
-    <label>Enrollment term <select name="academic_term_id">@foreach($terms as $term)<option value="{{ $term->id }}">{{ $term->label }}</option>@endforeach</select></label>
-    <label>Class <select name="schedule_id">@foreach($schedules as $slot)<option value="{{ $slot->id }}">{{ $slot->section->name }} · {{ $slot->subject->name }}</option>@endforeach</select></label>
-    <label>Classification <select required name="classification"><option value="">Select classification</option>@foreach($choices as $choice)<option value="{{ $choice }}">{{ str_replace('_',' ',$choice) }}</option>@endforeach</select></label>
-    <button class="btn btn-primary">Assign three grading periods</button>
-</form>
-<details class="panel panel-pad"><summary>Configure a confirmed future SHS policy</summary>
-<form method="post">@csrf<input type="hidden" name="action" value="version"><input type="hidden" name="policy_id" value="{{ $policy->id }}">
-<p>The new version copies the selected component weights and classifications. Cite the SHS-specific authorization for its method.</p>
-<label>New version name <input required name="version"></label><label>Starting school year <input required type="number" min="2027" max="2099" name="year_start"></label>
-<label>Grading method <select required name="method"><option value="">Select method</option><option value="transmuted">Transmuted</option><option value="zero_based">Zero-based</option></select></label>
-<label>Institutional confirmation reference <input required name="confirmation"></label><button>Create confirmed version</button></form></details>
-@endif
 @if($mode==='report')
 <h2>Approved subject grades</h2>
+<div class="table-responsive">
 <table class="table"><thead><tr><th>Enrollment</th><th>Subject</th><th>Term 1</th><th>Term 2</th><th>Term 3</th><th>Final grade</th></tr></thead><tbody>
 @forelse($rows as $key=>$group)<tr><td>{{ $group->first()->enrollment_id }}</td><td>{{ $group->first()->name }}</td>
 @foreach([1,2,3] as $period)<td>{{ $group->firstWhere('grading_period',$period)?->grade ?? 'Pending' }}</td>@endforeach
 <td>@if(isset($finals[$key])){{ $finals[$key] }} · {{ $finals[$key] >= $group->first()->passing_grade ? 'Passed' : 'Below passing' }}@else Pending approval @endif</td></tr>
 @empty<tr><td colspan="6">No released grades.</td></tr>@endforelse
 </tbody></table>
+</div>
 @else
 <h2>Class records</h2>
 <ul>@forelse($books as $item)<li>
-@if($mode!=='configure')<a href="{{ route('grading.'.$mode,['book'=>$item->id]) }}">@endif
+<a href="{{ route('grading.'.$mode,['book'=>$item->id]) }}">
 {{ $item->subject }} · {{ $item->section }} · {{ $item->school_year }} {{ $item->semester }} · Grading term {{ $item->grading_period }} · {{ $item->status }}
-@if($mode!=='configure')</a>@endif</li>@empty<li>No configured classes available.</li>@endforelse</ul>
+</a></li>@empty<li>No configured classes available.</li>@endforelse</ul>
 @endif
 @if(isset($book))
 <h2>{{ $book->subject }} · Grading term {{ $book->grading_period }}</h2>
