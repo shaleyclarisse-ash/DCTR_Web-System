@@ -15,6 +15,8 @@ return [
 
     'default' => env('FILESYSTEM_DISK', 'local'),
 
+    'document_max_kib' => (int) env('DOCUMENT_MAX_KIB', 5120),
+
     /*
     |--------------------------------------------------------------------------
     | Filesystem Disks

@@ -26,7 +26,13 @@
                 <option value="{{ $requirement->id }}">{{ $requirement->title }}</option>
             @endforeach
         </select></label><input name="title" class="form-control" aria-label="New document title" placeholder="Title for a new document"></div>
-        <div class="col-md-5"><input type="file" name="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" required></div>
+        <div class="col-md-5">
+            <input type="file" name="file" class="form-control" aria-label="Document file"
+                   accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" required
+                   data-max-bytes="{{ config('filesystems.document_max_kib') * 1024 }}"
+                   onchange="this.setCustomValidity(this.files[0]?.size > Number(this.dataset.maxBytes) ? 'Choose a smaller document.' : '')">
+            <small class="text-secondary">Maximum file size {{ config('filesystems.document_max_kib') / 1024 }} MiB</small>
+        </div>
         <div class="col-md-3"><button class="btn btn-ink w-100"><i class="bi bi-upload"></i> Upload</button></div>
         @if ($errors->has('file') || $errors->has('title'))
             <div class="text-danger small">{{ $errors->first('file') ?: $errors->first('title') }}</div>

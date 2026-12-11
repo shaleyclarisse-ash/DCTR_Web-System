@@ -13,6 +13,7 @@
         { "src": "/(.*)", "dest": "/api/index.php" }
     ],
     "env": {
+        "DOCUMENT_MAX_KIB": "4096",
         "LOG_CHANNEL": "stderr",
         "VIEW_COMPILED_PATH": "/tmp",
         "APP_SERVICES_CACHE": "/tmp/services.php",

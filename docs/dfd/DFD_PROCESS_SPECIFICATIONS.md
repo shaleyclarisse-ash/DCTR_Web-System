@@ -2,11 +2,11 @@
 
 The ten numbered processes implement the module areas requested for Section 5.6. These specifications follow the business transaction across controllers, models, middleware, storage and observers. One form can invoke several processes, and one portal page can present outputs from several. The tables below assign each flow to the process responsible for the information. All protected operations inherit the request’s account and workspace checks from 1.0.
 
-## 1.0 Manage accounts and authorize access
+## 1.0 Manage Accounts and Authorize Access
 
 Resolve a public page request, authenticate an active account, establish or end a session, validate a password change or link a Google identity. On a protected request, resolve the selected assigned workspace and its enabled route grants. Administrators maintain accounts and assignments within the existing role boundary. Account creation can also provision a teacher profile or link a new learner login.
 
-**External entities.** E01 Public visitor, E02 Administrator, E03 Registrar, E04 SHS staff, E05 SHS teacher, E06 Driving school staff, E07 Driving instructor, E08 SHS student, E09 Driving trainee, E10 Cashier, E11 Audit reviewer, E12 Google identity provider.
+**External entities.** E01 Public visitor, E02 Administrator, E03 Registrar, E04 SHS staff, E05 SHS teacher, E06 Driving school staff, E07 Driving instructor, E08 SHS student, E09 Driving trainee, E10 Cashier, E11 Audit reviewer, E12 Google identity provider, E13 School Head.
 
 | Entity | Incoming data | Outgoing data |
 | --- | --- | --- |
@@ -22,6 +22,7 @@ Resolve a public page request, authenticate an active account, establish or end 
 | E10 | Credentials, password or Google-link details, workspace selection or logout request | Access result, active workspace or session closure |
 | E11 | Credentials, password or Google-link details, workspace selection or logout request | Access result, active workspace or session closure |
 | E12 | Authorization code and state via browser, token response and provider account identity | Authorization request via browser, code exchange and identity request |
+| E13 | Credentials, workspace selection or session request | Authorized review workspace or access decision |
 
 | Store flow | Information carried | Business tables or medium |
 | --- | --- | --- |
@@ -38,7 +39,9 @@ Resolve a public page request, authenticate an active account, establish or end 
 
 Role checks, enabled operation grants and record-level checks all apply. General account administration is limited to the administrator. Public visitors receive only public pages and the sign-in form. Google linking verifies the current password. An optional portal login created from a learner form returns its initial credentials to the entering staff member. [Auth](../../app/Http/Controllers/AuthController.php) · [GoogleAuth](../../app/Http/Controllers/GoogleAuthController.php) · [User](../../app/Http/Controllers/UserController.php) · [Access](../../app/Http/Controllers/AccessController.php) · [Workspace middleware](../../app/Http/Middleware/Workspace.php) · [Role gate](../../app/Http/Middleware/RoleMiddleware.php) · [User model](../../app/Models/User.php)
 
-## 2.0 Register learners and reconcile identities
+The active grading grants are grading.configure (administrator), grading.teach (teacher), grading.review (School Head) and grading.report (registrar or student). Review decisions remain subject to the independent-account checks in 3.0.
+
+## 2.0 Register Learners and Reconcile Identities
 
 Record shared person details and department-specific identifiers. Check visible candidates before creating a new person. An administrator can link existing profiles, choose the source for common fields, retain conflicting values, or create a counterpart. The registrar can request or decide a correction. Applying a correction checks that the source value still matches the reviewed version.
 
@@ -66,33 +69,34 @@ Record shared person details and department-specific identifiers. Check visible 
 
 An SHS learner’s LRN and a driving trainee’s LTO client ID belong to separate profiles even when the person is shared. Duplicate warnings require a staff decision. The correction workflow retains the original and proposed values and checks for a stale original before applying a change. [Student](../../app/Http/Controllers/StudentController.php) · [Trainee](../../app/Http/Controllers/TraineeController.php) · [SharedProfile](../../app/Http/Controllers/SharedProfileController.php) · [Registrar](../../app/Http/Controllers/RegistrarController.php) · [Shared identity model](../../app/Models/Person.php) · [Duplicate checks](../../app/Http/Controllers/Concerns/ChecksLearnerRegistration.php) · [Login provisioning](../../app/Http/Controllers/Concerns/CreatesLoginAccount.php)
 
-## 3.0 Manage SHS enrollment and academic records
+## 3.0 Manage SHS Enrollment and Academic Records
 
 Maintain terms, sections, subjects and enrollment. Check section capacity and one enrollment per student per term. Store grades by enrollment, subject and period. Teachers mark attendance and monthly remarks for assigned classes. The registrar verifies attendance and reviews enrollment status. Students retrieve their own recorded grades.
 
-**External entities.** E02 Administrator, E03 Registrar, E04 SHS staff, E05 SHS teacher, E08 SHS student.
+**External entities.** E02 Administrator, E03 Registrar, E04 SHS staff, E05 SHS teacher, E08 SHS student, E13 School Head.
 
 | Entity | Incoming data | Outgoing data |
 | --- | --- | --- |
-| E02 | Term settings, curriculum, enrollment, class selection or quarterly grades | Calendar, section rosters, enrollment reviews and grade sheets |
+| E02 | Calendar, enrollment and legacy grade data; policy version, classification and offering assignment | Rosters, grade sheets, enabled policy rules and configured class books |
 | E03 | SHS review selection, flag or attendance verification | SHS enrollment queue and attendance verification status |
 | E04 | Sections, subjects, student term enrollment, fee and grade entries | Class lists, enrollment status and grade sheets |
-| E05 | Assigned class, attendance marks, monthly remarks and period grades | Assigned roster, attendance sheet and recorded grades |
+| E05 | Assigned class marks, assessment activities, maxima, scores, submission or supported correction request | Roster, computed results, submission status, return note and correction disposition |
 | E08 | Own enrollment or grade selection and optional term | Own SHS enrollment and grade history |
+| E13 | Submitted class selection, approval or return with note; correction acceptance or rejection | Review queue, evidence, computed results and recorded decision |
 
 | Store flow | Information carried | Business tables or medium |
 | --- | --- | --- |
 | D1 Accounts and access rights → 3.0 | Account identity and teacher choices | `users`, `roles`, `role_user` |
 | D2 Learner identities and registrations → 3.0 | Learner details and class roster identities | `persons`, `students` |
-| D3 SHS academic records → 3.0 | Calendar, curriculum, enrollment, grade and attendance history | `academic_terms`, `teachers`, `sections`, `subjects`, `enrollments`, `grades`, `student_attendances`, `attendance_monthly_remarks` |
-| 3.0 → D3 SHS academic records | Terms, subjects, sections, enrollments, grades, daily marks, verification and monthly remarks | `academic_terms`, `sections`, `subjects`, `enrollments`, `grades`, `student_attendances`, `attendance_monthly_remarks` |
+| D3 SHS academic records → 3.0 | Calendar, curriculum, enrollment, grade and attendance history, weights, thresholds, assessment evidence and revisions | `academic_terms`, `teachers`, `sections`, `subjects`, `enrollments`, `grades`, `student_attendances`, `attendance_monthly_remarks`, `grading_policies`, `grading_classifications`, `grading_component_weights`, `grading_transmutations`, `class_gradebooks`, `assessment_activities`, `assessment_scores`, `term_grade_revisions`, `final_grade_revisions`, `grade_corrections` |
+| 3.0 → D3 SHS academic records | Terms, subjects, sections, enrollments, grades, daily marks, verification, policy versions, activities, scores, review decisions and release revisions | `academic_terms`, `sections`, `subjects`, `enrollments`, `grades`, `student_attendances`, `attendance_monthly_remarks`, `grading_policies`, `grading_classifications`, `grading_component_weights`, `grading_transmutations`, `class_gradebooks`, `assessment_activities`, `assessment_scores`, `term_grade_revisions`, `final_grade_revisions`, `grade_corrections` |
 | D5 Scheduling resources and bookings → 3.0 | Class assignments, room details and term references | `class_schedules`, `rooms` |
 
-**To other processes.** H03 SHS tuition assessment, H11 Quarterly grade changes.
+**To other processes.** H03 SHS tuition assessment, H11 Academic grade and approval events.
 
-Teachers can enter grades for assigned classes. SHS staff can record grades for eligible classes. Period values 1–4 and numeric grades from 0 to 100 are supported. The performance report averages the recorded quarterly values. Weighted activities, WW/PT/QA computations and transmutation are deferred. [AcademicTerm](../../app/Http/Controllers/AcademicTermController.php) · [Section](../../app/Http/Controllers/SectionController.php) · [Subject](../../app/Http/Controllers/SubjectController.php) · [Enrollment](../../app/Http/Controllers/EnrollmentController.php) · [Grade](../../app/Http/Controllers/GradeController.php) · [Attendance](../../app/Http/Controllers/AttendanceController.php) · [Enrollment model](../../app/Models/Enrollment.php) · [Academic term model](../../app/Models/AcademicTerm.php)
+For eligible Strengthened SHS Grade 11 offerings, an administrator binds a scheduled class and subject classification to an enabled policy. A confirmed future version copies classifications, component weights and transmutation thresholds. Each offering has three grading periods. The assigned teacher records assessment activities, maxima and raw scores. Missing scores block submission; zero is a recorded score. The calculator applies the classification weights and policy lookup. The submission fingerprints its evidence. An independent School Head reviews the submitted class record and approves it or returns it with a note. Approval creates numbered learner term revisions. Three approved term results yield a rounded final grade linked to those revisions. A teacher requests correction with a previous score, proposed score, reason and supporting reference. The School Head may reject it or accept it after the previous score is checked; acceptance recomputes the affected revisions. Separate-account checks exclude the teacher, submitter and, for corrections, the requester. Historical quarterly grades retain their identifiers and values without inferred raw scores. [Grading controller](../../app/Http/Controllers/WeightedGradingController.php) · [Policy and calculation](../database/WEIGHTED_GRADING.md)
 
-## 4.0 Manage driving enrollment and training outcomes
+## 4.0 Manage Driving Enrollment and Training Outcomes
 
 Maintain course requirements, registrations, preferences, batch membership and capacity. Instructors record assigned session outcomes. Registrar verification contributes to credited minutes for completed, present sessions. Driving staff retain assessment revisions, record certificate issuance against a qualifying passing attempt and verified minutes, and enter subsequent void or LTMS status events.
 
@@ -121,7 +125,7 @@ Maintain course requirements, registrations, preferences, batch membership and c
 
 TDC means Theoretical Driving Course and PDC means Practical Driving Course. Credited time uses verified, present, completed sessions with eligible actual minutes. Scheduled duration alone earns no credit. Certificate issuance checks the latest unreplaced assessment, its result, the issue date, credited minutes by that date and existing issued certificates. Staff enter pending, encoded or requires_correction for LTMS tracking. A void is a distinct certificate action. [Course](../../app/Http/Controllers/CourseController.php) · [CourseEnrollment](../../app/Http/Controllers/CourseEnrollmentController.php) · [DrivingRecords](../../app/Http/Controllers/DrivingRecordsController.php) · [Portal](../../app/Http/Controllers/PortalController.php) · [Attendance](../../app/Http/Controllers/AttendanceController.php) · [Credited progress](../../app/Models/CourseEnrollment.php) · [Session eligibility](../../app/Models/TrainingSession.php) · [Assessment settings](../../config/driving.php)
 
-## 5.0 Schedule classes and driving sessions
+## 5.0 Schedule Classes and Driving Sessions
 
 Check SHS section, teacher and room intervals in the applicable term. Check training intervals for trainee, instructor and vehicle, plus instructor credentials and practical vehicle eligibility. Check dated TDC lectures against classroom use, capacity, instructors and roster commitments. A group lecture produces individual attendance slots. Schedule data feed staff calendars and the linked personal portals.
 
@@ -152,7 +156,7 @@ Check SHS section, teacher and room intervals in the applicable term. Check trai
 
 A room reserved for a TDC lecture can conflict with an SHS class. Booking checks also consider instructor accreditation and, where applicable, vehicle availability, registration and insurance expiry. A theoretical booking can omit a vehicle. A trainee’s schedule preference remains separate from a reservation. [Schedule](../../app/Http/Controllers/ScheduleController.php) · [TrainingSession](../../app/Http/Controllers/TrainingSessionController.php) · [DrivingRecords](../../app/Http/Controllers/DrivingRecordsController.php) · [Room](../../app/Http/Controllers/RoomController.php) · [Instructor](../../app/Http/Controllers/InstructorController.php) · [Vehicle](../../app/Http/Controllers/VehicleController.php) · [Session conflicts](../../app/Models/TrainingSession.php) · [SHS timetable](../../app/Models/ClassSchedule.php)
 
-## 6.0 Assess fees and reconcile payments
+## 6.0 Assess Fees and Reconcile Payments
 
 Create a linked assessment from enrollment fees. Record receipts, allocate installments across charges, track unapplied funds and produce printable receipts. Reassessments preserve adjustment history. Cashiers request refunds, voids and other controlled actions. Eligible administrators approve requests subject to account-level separation. Cashiers reconcile counted cash against recorded collections for their business date.
 
@@ -180,7 +184,7 @@ Create a linked assessment from enrollment fees. Record receipts, allocate insta
 
 Outstanding balance uses assessed charges less signed allocations. An unapplied receipt is still available credit. Refunds and voids require a different eligible approver account. Method labels such as GCash describe recorded transactions. Neither a tender instruction nor a bank confirmation crosses the application boundary. [Payment](../../app/Http/Controllers/PaymentController.php) · [Cashier](../../app/Http/Controllers/CashierController.php) · [Enrollment](../../app/Http/Controllers/EnrollmentController.php) · [CourseEnrollment](../../app/Http/Controllers/CourseEnrollmentController.php) · [Payment ledger](../../app/Support/PaymentLedger.php) · [Receipt model](../../app/Models/Payment.php)
 
-## 7.0 Maintain documents and review requirements
+## 7.0 Maintain Documents and Review Requirements
 
 Record a required item against its student or trainee, retain the uploaded file and its metadata, replace a requested submission or remove an authorized attachment. The registrar reviews the submitted version and records verification or a replacement request. An authorized download resolves metadata before retrieving the file from storage.
 
@@ -206,11 +210,11 @@ Record a required item against its student or trainee, retain the uploaded file 
 
 SHS and driving staff operate within their department. The registrar can declare an item missing, verify a submission or request a replacement. The file-version check prevents review of a superseded upload. A download carries the actual file, whereas the review queue carries metadata. [Document](../../app/Http/Controllers/DocumentController.php) · [Registrar](../../app/Http/Controllers/RegistrarController.php) · [Document model](../../app/Models/Document.php) · [Storage disks](../../config/filesystems.php)
 
-## 8.0 Publish announcements and deliver notices
+## 8.0 Publish Announcements and Deliver Notices
 
 Publish bulletins for all users or a department. Deliver direct notices to eligible recipients and update the signed-in recipient’s read state. Schedule observers derive notices for affected accounts after qualifying updates or removals. Schedule notices and direct messages have separate histories.
 
-**External entities.** E02 Administrator, E03 Registrar, E04 SHS staff, E05 SHS teacher, E06 Driving school staff, E07 Driving instructor, E08 SHS student, E09 Driving trainee, E10 Cashier, E11 Audit reviewer.
+**External entities.** E02 Administrator, E03 Registrar, E04 SHS staff, E05 SHS teacher, E06 Driving school staff, E07 Driving instructor, E08 SHS student, E09 Driving trainee, E10 Cashier, E11 Audit reviewer, E13 School Head.
 
 | Entity | Incoming data | Outgoing data |
 | --- | --- | --- |
@@ -224,6 +228,7 @@ Publish bulletins for all users or a department. Deliver direct notices to eligi
 | E09 | Bulletin, schedule-notice or inbox selection or read acknowledgement | Driving bulletins, personal notices and schedule changes and unread count |
 | E10 | Inbox selection or read acknowledgement | Personal notices and unread count |
 | E11 | Inbox selection or read acknowledgement | Personal notices and unread count |
+| E13 | Personal notice panel selection or read acknowledgement | Personal notices and unread count |
 
 | Store flow | Information carried | Business tables or medium |
 | --- | --- | --- |
@@ -239,25 +244,26 @@ Publish bulletins for all users or a department. Deliver direct notices to eligi
 
 Administrators may address active accounts, registrars may select eligible learners, and teachers may address students in their assigned classes. Only the recipient marks a direct notice read. Schedule observers handle selected updates, cancellations and deletions. The application delivers these messages in its portals. [Announcement](../../app/Http/Controllers/AnnouncementController.php) · [LearnerNotice](../../app/Http/Controllers/LearnerNoticeController.php) · [Portal](../../app/Http/Controllers/PortalController.php) · [Schedule observer](../../app/Observers/ScheduleNoticeObserver.php) · [Audience scope](../../app/Models/Announcement.php)
 
-## 9.0 Generate reports and summaries
+## 9.0 Generate Reports and Summaries
 
 Aggregate authorized enrollment, grade, attendance, training and financial data into staff dashboards and reports. Generate department-scoped views, printable reports and CSVs, including enrollment extracts for staff review. Prepare a monthly SF2 workbook or printable sheet from the selected class. Recipients handle any subsequent submission outside the application.
 
-**External entities.** E02 Administrator, E03 Registrar, E04 SHS staff, E05 SHS teacher, E06 Driving school staff.
+**External entities.** E02 Administrator, E03 Registrar, E04 SHS staff, E05 SHS teacher, E06 Driving school staff, E08 SHS student.
 
 | Entity | Incoming data | Outgoing data |
 | --- | --- | --- |
 | E02 | Dashboard, report type, period, department, class or export format | Cross-department summaries, report rows, attendance exports, SF2 and review files |
-| E03 | Enrollment, regulatory-review, attendance or SF2 selections | Enrollment and review extracts, attendance CSV or print, SF2 workbook or print |
+| E03 | Enrollment, attendance, SF2, regulatory review or released-grade report selection | Review extracts, attendance outputs and released weighted term and final grades |
 | E04 | SHS report, term, section, date range or output selection | SHS dashboard, enrollment, academic, financial, collection and DepEd review reports |
 | E05 | Assigned class, month and SF2 output selection | Monthly SF2 workbook or printable attendance sheet |
 | E06 | Driving report, course, date range or output selection | Driving dashboard, enrollment, training, financial, collection and LTO review reports |
+| E08 | Personal released-grade report selection | Own released term grades and available final grades |
 
 | Store flow | Information carried | Business tables or medium |
 | --- | --- | --- |
 | D1 Accounts and access rights → 9.0 | Staff identities and selected teacher | `users`, `roles`, `role_user` |
 | D2 Learner identities and registrations → 9.0 | Learner identifiers and department profiles | `persons`, `students`, `trainees` |
-| D3 SHS academic records → 9.0 | Terms, curriculum, enrollment, attendance, remarks and quarterly grades | `academic_terms`, `sections`, `subjects`, `enrollments`, `student_attendances`, `attendance_monthly_remarks`, `grades` |
+| D3 SHS academic records → 9.0 | Terms, curriculum, enrollment, attendance, remarks, historical quarterly grades and latest approved weighted term and final revisions | `academic_terms`, `sections`, `subjects`, `enrollments`, `student_attendances`, `attendance_monthly_remarks`, `grades`, `class_gradebooks`, `grading_policies`, `term_grade_revisions`, `final_grade_revisions` |
 | D4 Driving enrollments and outcomes → 9.0 | Course enrollment, progress and certificate summaries | `courses`, `course_enrollments`, `driving_certificates` |
 | D5 Scheduling resources and bookings → 9.0 | Class, instructor and vehicle assignments, session outcomes and verified minutes | `class_schedules`, `instructors`, `vehicles`, `training_sessions` |
 | D6 Learner accounts and financial ledger → 9.0 | Charge, receipt, allocation and refund figures | `charges`, `payments`, `payment_allocations`, `payment_events` |
@@ -267,7 +273,7 @@ Aggregate authorized enrollment, grade, attendance, training and financial data 
 
 Registrar access in the general report catalog is limited to enrollment and the two regulatory review extracts. Attendance overview CSV/print is restricted to the registrar and administrator. SF2 is available for teachers’ own classes and the authorized registrar/administrator view. Cashiering reports and audit CSV are accounted for in 6.0 and 10.0 respectively. [Report](../../app/Http/Controllers/ReportController.php) · [Dashboard](../../app/Http/Controllers/DashboardController.php) · [Attendance](../../app/Http/Controllers/AttendanceController.php) · [SF2 builder](../../app/Support/Sf2Workbook.php) · [Course progress](../../app/Models/CourseEnrollment.php)
 
-## 10.0 Record and review audit history
+## 10.0 Record and Review Audit History
 
 Index selected access, identity, grade, financial, driving and export events with actor and source identifiers. Apply user, module, action and date filters to the review view or CSV. Record audit export itself. Application calls and driver-specific database triggers supply different parts of the trail.
 
@@ -282,8 +288,10 @@ Index selected access, identity, grade, financial, driving and export events wit
 | D10 Audit history → 10.0 | Recorded actions, source identifiers and change details | `audit_logs` |
 | 10.0 → D10 Audit history | Audit entries and audit-export event | `audit_logs` |
 
-**From other processes.** H09 Account and grant changes, H10 Identity change details, H11 Quarterly grade changes, H12 Assessment and certificate events, H13 Ledger and adjustment events, H14 Authorized file download, H15 Authorized report export.
+**From other processes.** H09 Account and grant changes, H10 Identity change details, H11 Academic grade and approval events, H12 Assessment and certificate events, H13 Ledger and adjustment events, H14 Authorized file download, H15 Authorized report export.
 
-Six business insert triggers feed the central trail in the documented MySQL baseline. Two further triggers reject changes to audit history. The access/audit migration creates those triggers for SQLite and MySQL/MariaDB. Its PostgreSQL path creates the tables and grants but omits those triggers. Audit completeness is therefore deployment-dependent. [Audit](../../app/Http/Controllers/AuditController.php) · [Audit writer](../../app/Support/Audit.php) · [Application observers](../../app/Providers/AppServiceProvider.php) · [Export middleware](../../app/Http/Middleware/Workspace.php) · [Audit migration](../../database/migrations/2026_12_10_080000_create_access_and_audit_tables.php)
+The proposed PostgreSQL 17.12 schema has ten application triggers. Six append audit entries for selected business inserts. Two reject audit-row updates and deletes; two protect issued receipt numbers and payment deletion. Weighted grading events are written by the grading controller within the same database transaction as the corresponding action. The auditor reviews or exports this history with the relevant grant. Hosted runtime privileges, TLS and operational rollout remain unverified. [PostgreSQL verification](../database/POSTGRESQL_17_VERIFICATION.md)
 
 [Level 1 figure](PROPOSED_SYSTEM_LEVEL_1_DFD.md) · [Store catalog](DFD_DATA_STORES.md) · [Flow dictionary](DFD_DATA_FLOW_DICTIONARY.md)
+
+In the Level 1 figure, each central rounded symbol names a transformation. Smaller numbered rounded symbols identify the other end of an internal exchange. The detailed H definitions below each process resolve grouped arrows, including the five driving handoffs and seven audit inputs. [Figure reference table](DFD_DATA_FLOW_DICTIONARY.md#figure-reference-table)

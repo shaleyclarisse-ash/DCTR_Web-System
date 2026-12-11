@@ -26,7 +26,7 @@ class DocumentController extends Controller
         $request->validate([
             'title' => 'required_without:requirement_id|nullable|string|max:150',
             'requirement_id' => 'nullable|integer',
-            'file'  => 'required|file|mimes:pdf,jpg,jpeg,png,doc,docx|max:5120',
+            'file'  => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:'.config('filesystems.document_max_kib')],
         ]);
 
         $class = Relation::getMorphedModel($type);

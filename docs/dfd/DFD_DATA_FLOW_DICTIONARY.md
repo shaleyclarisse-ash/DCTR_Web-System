@@ -2,21 +2,41 @@
 
 A flow denotes information in transit. C identifies one entity’s bundle at the system boundary, L identifies a process bundle at Level 1, and H identifies information passed between processes. The suffixes **i** and **o** use the application’s point of view. For example, C03i at L4i is the registrar’s driving review or attendance verification input. C03o at L4o is the application’s response to that registrar. Labels describe classes of information and contain no personal records.
 
+## Figure reference table
+
+Use this key beside the Level 1 figure. A range includes every identifier between its endpoints. Read grouped symbols as repeated endpoints with the same arrow direction. Individual role permissions and store contents remain specific to each flow.
+
+| Participant ID | External participant | Store ID | Logical data store |
+|---|---|---|---|
+| E01 | Public visitor | D1 | Accounts and access rights |
+| E02 | Administrator | D2 | Learner identities and registrations |
+| E03 | Registrar | D3 | SHS academic records |
+| E04 | SHS staff | D4 | Driving enrollments and outcomes |
+| E05 | SHS teacher | D5 | Scheduling resources and bookings |
+| E06 | Driving school staff | D6 | Learner accounts and financial ledger |
+| E07 | Driving instructor | D7 | Document register |
+| E08 | SHS student | D8 | Document files |
+| E09 | Driving trainee | D9 | Announcements and notices |
+| E10 | Cashier | D10 | Audit history |
+| E11 | Audit reviewer |  |  |
+| E12 | Google identity provider |  |  |
+| E13 | School Head |  |  |
+
 ## External flow definitions
 
 ### C01 · Public visitor
 
-| Level 1 process | C01i · Entity to application | C01o · Application to entity |
-| --- | --- | --- |
+| Process | C01i · Incoming | C01o · Outgoing |
+|---|---|---|
 | 1.0 | L1i · Public page or login-form selection | L1o · School information or sign-in form |
 
 ### C02 · Administrator
 
-| Level 1 process | C02i · Entity to application | C02o · Application to entity |
-| --- | --- | --- |
+| Process | C02i · Incoming | C02o · Outgoing |
+|---|---|---|
 | 1.0 | L1i · Credentials, password or link details, workspace selection, account settings, memberships and permission selections | L1o · Access result, active workspace, account roster and grant settings |
 | 2.0 | L2i · Registration details, candidate pair, source selection or counterpart details | L2o · Profile, candidate discrepancies, verified link or new counterpart |
-| 3.0 | L3i · Term settings, curriculum, enrollment, class selection or quarterly grades | L3o · Calendar, section rosters, enrollment reviews and grade sheets |
+| 3.0 | L3i · Calendar, enrollment and legacy grade data; policy version, classification and offering assignment | L3o · Rosters, grade sheets, enabled policy rules and configured class books |
 | 4.0 | L4i · Course, enrollment, batch, assessment and certificate details | L4o · Enrollment, progress, assessment and certificate records |
 | 5.0 | L5i · Room settings, resource details or proposed bookings | L5o · Resource registers, calendars, availability or conflict reasons |
 | 6.0 | L6i · Charge or payment details, authorized initial collection, approval decision or reconciliation data | L6o · Account ledger, receipt, request disposition or reconciliation |
@@ -26,20 +46,20 @@ A flow denotes information in transit. C identifies one entity’s bundle at the
 
 ### C03 · Registrar
 
-| Level 1 process | C03i · Entity to application | C03o · Application to entity |
-| --- | --- | --- |
+| Process | C03i · Incoming | C03o · Outgoing |
+|---|---|---|
 | 1.0 | L1i · Credentials, password or Google-link details, workspace selection or logout request | L1o · Access result, active workspace or session closure |
 | 2.0 | L2i · Learner search, correction field, proposed value, reason or review decision | L2o · Profile history, correction queue and decision status |
 | 3.0 | L3i · SHS review selection, flag or attendance verification | L3o · SHS enrollment queue and attendance verification status |
 | 4.0 | L4i · Driving enrollment review or attendance verification | L4o · Driving review queue, verification and enrollment status |
 | 7.0 | L7i · Requirement title, document reference, version, decision and note or download selection | L7o · Requirement status, review queue or submitted file |
 | 8.0 | L8i · Learner recipient, subject, message and inbox selection or read acknowledgement | L8o · Recipient list, sent notices and personal inbox and unread count |
-| 9.0 | L9i · Enrollment, regulatory-review, attendance or SF2 selections | L9o · Enrollment and review extracts, attendance CSV or print, SF2 workbook or print |
+| 9.0 | L9i · Enrollment, attendance, SF2, regulatory review or released-grade report selection | L9o · Review extracts, attendance outputs and released weighted term and final grades |
 
 ### C04 · SHS staff
 
-| Level 1 process | C04i · Entity to application | C04o · Application to entity |
-| --- | --- | --- |
+| Process | C04i · Incoming | C04o · Outgoing |
+|---|---|---|
 | 1.0 | L1i · Credentials, password or Google-link details, workspace selection or logout request | L1o · Access result, active workspace or session closure |
 | 2.0 | L2i · SHS registration, LRN, submitted-item checklist and duplicate review | L2o · Student profile, match warning or registration result |
 | 3.0 | L3i · Sections, subjects, student term enrollment, fee and grade entries | L3o · Class lists, enrollment status and grade sheets |
@@ -50,18 +70,18 @@ A flow denotes information in transit. C identifies one entity’s bundle at the
 
 ### C05 · SHS teacher
 
-| Level 1 process | C05i · Entity to application | C05o · Application to entity |
-| --- | --- | --- |
+| Process | C05i · Incoming | C05o · Outgoing |
+|---|---|---|
 | 1.0 | L1i · Credentials, password or Google-link details, workspace selection or logout request | L1o · Access result, active workspace or session closure |
-| 3.0 | L3i · Assigned class, attendance marks, monthly remarks and period grades | L3o · Assigned roster, attendance sheet and recorded grades |
+| 3.0 | L3i · Assigned class marks, assessment activities, maxima, scores, submission or supported correction request | L3o · Roster, computed results, submission status, return note and correction disposition |
 | 5.0 | L5i · Assigned timetable selection | L5o · Assigned class timetable |
 | 8.0 | L8i · Eligible student, message, schedule-notice or inbox selection or read acknowledgement | L8o · Class-recipient list, sent notices, bulletins and schedule notices and unread count |
 | 9.0 | L9i · Assigned class, month and SF2 output selection | L9o · Monthly SF2 workbook or printable attendance sheet |
 
 ### C06 · Driving school staff
 
-| Level 1 process | C06i · Entity to application | C06o · Application to entity |
-| --- | --- | --- |
+| Process | C06i · Incoming | C06o · Outgoing |
+|---|---|---|
 | 1.0 | L1i · Credentials, password or Google-link details, workspace selection or logout request | L1o · Access result, active workspace or session closure |
 | 2.0 | L2i · Driving registration, permit or client identifier and duplicate review | L2o · Trainee profile, match warning or registration result |
 | 4.0 | L4i · Course, enrollment preferences, roster, assessment, certificate number and manual LTMS status | L4o · Enrollment and batch rosters, credited minutes, assessment revisions and certificate status |
@@ -72,8 +92,8 @@ A flow denotes information in transit. C identifies one entity’s bundle at the
 
 ### C07 · Driving instructor
 
-| Level 1 process | C07i · Entity to application | C07o · Application to entity |
-| --- | --- | --- |
+| Process | C07i · Incoming | C07o · Outgoing |
+|---|---|---|
 | 1.0 | L1i · Credentials, password or Google-link details, workspace selection or logout request | L1o · Access result, active workspace or session closure |
 | 4.0 | L4i · Assigned session, attendance, status, actual minutes, score and remarks | L4o · Assigned session history, outstanding updates and completion feedback |
 | 5.0 | L5i · Assigned schedule selection | L5o · Assigned dates, trainees, vehicles and sessions |
@@ -81,18 +101,19 @@ A flow denotes information in transit. C identifies one entity’s bundle at the
 
 ### C08 · SHS student
 
-| Level 1 process | C08i · Entity to application | C08o · Application to entity |
-| --- | --- | --- |
+| Process | C08i · Incoming | C08o · Outgoing |
+|---|---|---|
 | 1.0 | L1i · Credentials, password or Google-link details, workspace selection or logout request | L1o · Access result, active workspace or session closure |
 | 3.0 | L3i · Own enrollment or grade selection and optional term | L3o · Own SHS enrollment and grade history |
 | 5.0 | L5i · Own timetable and term selection | L5o · Own section timetable |
 | 6.0 | L6i · Own payment-view selection | L6o · Personal balance and recent payments |
 | 8.0 | L8i · Bulletin, schedule-notice or inbox selection or read acknowledgement | L8o · SHS bulletins, personal notices and schedule changes and unread count |
+| 9.0 | L9i · Personal released-grade report selection | L9o · Own released term grades and available final grades |
 
 ### C09 · Driving trainee
 
-| Level 1 process | C09i · Entity to application | C09o · Application to entity |
-| --- | --- | --- |
+| Process | C09i · Incoming | C09o · Outgoing |
+|---|---|---|
 | 1.0 | L1i · Credentials, password or Google-link details, workspace selection or logout request | L1o · Access result, active workspace or session closure |
 | 4.0 | L4i · Own course or training-record selection | L4o · Own session history, credited progress and enrollment status |
 | 5.0 | L5i · Own session selection | L5o · Personal training bookings |
@@ -101,25 +122,33 @@ A flow denotes information in transit. C identifies one entity’s bundle at the
 
 ### C10 · Cashier
 
-| Level 1 process | C10i · Entity to application | C10o · Application to entity |
-| --- | --- | --- |
+| Process | C10i · Incoming | C10o · Outgoing |
+|---|---|---|
 | 1.0 | L1i · Credentials, password or Google-link details, workspace selection or logout request | L1o · Access result, active workspace or session closure |
 | 6.0 | L6i · Learner account, amount, method, allocation, refund or reversal request, drawer count and date | L6o · Receipt, ledger, unapplied credit, review status, collections and reconciliation variance |
 | 8.0 | L8i · Inbox selection or read acknowledgement | L8o · Personal notices and unread count |
 
 ### C11 · Audit reviewer
 
-| Level 1 process | C11i · Entity to application | C11o · Application to entity |
-| --- | --- | --- |
+| Process | C11i · Incoming | C11o · Outgoing |
+|---|---|---|
 | 1.0 | L1i · Credentials, password or Google-link details, workspace selection or logout request | L1o · Access result, active workspace or session closure |
 | 8.0 | L8i · Inbox selection or read acknowledgement | L8o · Personal notices and unread count |
 | 10.0 | L10i · Actor, module, action, date range and view or CSV selection | L10o · Paginated audit history or filtered CSV |
 
 ### C12 · Google identity provider
 
-| Level 1 process | C12i · Entity to application | C12o · Application to entity |
-| --- | --- | --- |
+| Process | C12i · Incoming | C12o · Outgoing |
+|---|---|---|
 | 1.0 | L1i · Authorization code and state via browser, token response and provider account identity | L1o · Authorization request via browser, code exchange and identity request |
+
+### C13 · School Head
+
+| Process | C13i · Incoming | C13o · Outgoing |
+|---|---|---|
+| 1.0 | L1i · Credentials, workspace selection or session request | L1o · Authorized review workspace or access decision |
+| 3.0 | L3i · Submitted class selection, approval or return with note; correction acceptance or rejection | L3o · Review queue, evidence, computed results and recorded decision |
+| 8.0 | L8i · Personal notice panel selection or read acknowledgement | L8o · Personal notices and unread count |
 
 ## Internal process exchanges
 
@@ -135,7 +164,7 @@ A flow denotes information in transit. C identifies one entity’s bundle at the
 | H08 | 4.0 → 8.0 | Session cancellation change | A qualifying cancellation or reinstatement recorded from the instructor workflow can also invoke the session observer. |
 | H09 | 1.0 → 10.0 | Account and grant changes | Primary role, status, assigned roles or enabled permissions. |
 | H10 | 2.0 → 10.0 | Identity change details | Selected corrected fields, correction decisions or the reference to a confirmed match. |
-| H11 | 3.0 → 10.0 | Quarterly grade changes | Enrollment, subject, period and changed grade values. |
+| H11 | 3.0 → 10.0 | Academic grade and approval events | Historical grade changes, policy configuration, assessment workflow actions, submissions, returns, approvals and correction decisions with actor and record references. |
 | H12 | 4.0 → 10.0 | Assessment and certificate events | Attempt, correction, issuance, status or void references from trigger-backed inserts. |
 | H13 | 6.0 → 10.0 | Ledger and adjustment events | Receipt event or charge adjustment reference and selected changes from trigger-backed inserts. |
 | H14 | 7.0 → 10.0 | Authorized file download | Document reference and successful download event. |
@@ -159,3 +188,10 @@ SHS denotes Senior High School. SF2 is School Form 2, the daily attendance repor
 | Audit CSV | Timestamp, actor ID, action, module, source type and identifier, and selected changes | An audit reviewer with the export grant receives the filtered file. |
 
 [Report](../../app/Http/Controllers/ReportController.php) · [Attendance](../../app/Http/Controllers/AttendanceController.php) · [DrivingRecords](../../app/Http/Controllers/DrivingRecordsController.php) · [Payment](../../app/Http/Controllers/PaymentController.php) · [Audit](../../app/Http/Controllers/AuditController.php)
+
+
+Released-grade reports read the latest approved learner revision for each grading period. A final result refers to the matching three approved term revisions. The registrar sees released records and the student sees only personal records. The School Head receives submission evidence and review outcomes through 3.0.
+
+## Reading the compact internal labels
+
+The two directions of a handoff repeat its information where the source and destination processes appear. The external input/output arrows carry the L bundles specified above even where the printed figure spells out their content. The five outgoing driving handoffs (¹) correspond, in endpoint order, to H02, H04, H05, H08 and H12. The audit inputs (²) correspond to H09–H15. The internal-exchange table identifies each source, destination and condition. For 2.0 the grouped outputs are H01/H10; for 3.0 they are H03/H11; for 5.0 they are H06/H07. Tuition and course fee inputs to 6.0 are H03/H04. Notice inputs to 8.0 are H07/H08.
