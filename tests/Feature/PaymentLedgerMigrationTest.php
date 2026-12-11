@@ -7,11 +7,12 @@ use Tests\TestCase;
 
 class PaymentLedgerMigrationTest extends TestCase
 {
+    use HistoricalDatabase;
+
     public function test_legacy_receipts_reconcile_without_assigning_historical_charges(): void
     {
         $original = DB::getDefaultConnection();
-        config(['database.connections.financial_upgrade' => ['driver' => 'sqlite', 'database' => ':memory:', 'foreign_key_constraints' => true]]);
-        DB::setDefaultConnection('financial_upgrade');
+        $scratch = $this->openHistoricalDatabase('financial_upgrade');
         try {
             $target = database_path('migrations/2026_12_10_070000_create_payment_ledger.php');
             foreach (glob(database_path('migrations/*.php')) as $path) {
@@ -30,8 +31,7 @@ class PaymentLedgerMigrationTest extends TestCase
             $this->assertDatabaseHas('payments', ['id' => 41, 'or_number' => 'OLD-41', 'balance_after' => '39.40']);
             $this->assertDatabaseHas('financial_migration_totals', ['department' => 'student', 'assessed' => 11015, 'gross' => 7600, 'voided' => 525, 'old_balance' => 3940, 'new_balance' => 11015, 'unapplied' => 7075, 'allocated' => 0, 'receipts_for_review' => 1]);
         } finally {
-            DB::purge('financial_upgrade');
-            DB::setDefaultConnection($original);
+            $this->closeHistoricalDatabase('financial_upgrade', $original, $scratch);
         }
     }
 }

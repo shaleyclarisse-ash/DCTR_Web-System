@@ -17,9 +17,10 @@ class PaymentLedgerConcurrencyTest extends TestCase
         $sqlite = $settings['driver'] === 'sqlite';
         $scratch = 'dctr_race_'.bin2hex(random_bytes(8));
         $barrier = tempnam(sys_get_temp_dir(), 'ledger');
+        $settings['url'] = null;
         $settings['database'] = $sqlite ? tempnam(sys_get_temp_dir(), 'ledgerdb') : $scratch;
         if (! $sqlite) {
-            DB::statement("CREATE DATABASE `$scratch`");
+            DB::statement("CREATE DATABASE $scratch");
         }
         config(['database.connections.race' => $settings]);
         DB::setDefaultConnection('race');
@@ -77,7 +78,7 @@ class PaymentLedgerConcurrencyTest extends TestCase
             if ($sqlite) {
                 unlink($settings['database']);
             } else {
-                DB::statement("DROP DATABASE `$scratch`");
+                DB::statement("DROP DATABASE $scratch");
             }
         }
     }

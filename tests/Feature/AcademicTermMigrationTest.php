@@ -11,15 +11,15 @@ class AcademicTermMigrationTest extends TestCase
     public function test_populated_upgrade_preserves_history_and_refuses_to_merge_colliding_enrollments(): void
     {
         $original = DB::getDefaultConnection();
-        $mysql = DB::getDriverName() === 'mysql';
+        $serverDatabase = DB::getDriverName() !== 'sqlite';
         $database = 'dctr_calendar_test_'.bin2hex(random_bytes(6));
-        if ($mysql) {
+        if ($serverDatabase) {
             $connection = DB::connection()->getConfig();
-            DB::statement("CREATE DATABASE `$database`");
+            DB::statement("CREATE DATABASE $database");
             $connection['url'] = null;
             $connection['database'] = $database;
         }
-        config(['database.connections.legacy_calendar' => $mysql ? $connection : [
+        config(['database.connections.legacy_calendar' => $serverDatabase ? $connection : [
             'driver' => 'sqlite', 'database' => ':memory:', 'foreign_key_constraints' => true,
         ]]);
         DB::setDefaultConnection('legacy_calendar');
@@ -95,14 +95,14 @@ class AcademicTermMigrationTest extends TestCase
             (require database_path('migrations/2026_12_10_050000_add_driving_assignment_credentials.php'))->up();
             $this->assertDatabaseHas('instructors',['id'=>$instructor,'accreditation_no'=>null,'first_name'=>null,'name'=>'Instructor']);
             $this->assertDatabaseHas('training_sessions',['id'=>$lesson,'instructor_id'=>$instructor,'attendance'=>'present','scheduled_minutes'=>90]);
-            if (! $mysql) {
+            if (! $serverDatabase) {
                 $this->assertSame([], DB::select('PRAGMA foreign_key_check'));
             }
         } finally {
             DB::purge('legacy_calendar');
             DB::setDefaultConnection($original);
-            if ($mysql) {
-                DB::statement("DROP DATABASE `$database`");
+            if ($serverDatabase) {
+                DB::statement("DROP DATABASE $database");
             }
         }
     }

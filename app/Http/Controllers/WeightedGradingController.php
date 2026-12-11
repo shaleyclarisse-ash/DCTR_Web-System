@@ -79,9 +79,18 @@ class WeightedGradingController extends Controller
 
             return back()->with('success', 'Class grading policy assigned.');
         }
-        $schedules = ClassSchedule::with('subject', 'section')->whereHas('section', fn ($q) => $q->where('grade_level', 11))->get();
+        $term = $terms->firstWhere('id', $request->integer('academic_term_id')) ?? $terms->first();
+        $books = $this->books()->where('b.grading_policy_id', $policy->id)
+            ->where('b.academic_term_id', $term?->id)->get()->groupBy(fn ($book) => $book->section_id.'-'.$book->subject_id);
+        $schedules = $term ? ClassSchedule::forTerm($term)->with('subject', 'section')
+            ->whereHas('section', fn ($q) => $q->where('grade_level', $policy->grade_level))
+            ->whereHas('subject', fn ($q) => $q->where('grade_level', $policy->grade_level))
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('class_gradebooks')
+                ->where('academic_term_id', $term->id)->whereColumn('section_id', 'class_schedules.section_id')
+                ->whereColumn('subject_id', 'class_schedules.subject_id'))
+            ->orderBy('id')->get()->unique(fn ($slot) => $slot->section_id.'-'.$slot->subject_id) : collect();
 
-        return view('grades.weighted', ['mode' => 'configure', 'books' => $this->books()->get()] + compact('terms', 'choices', 'schedules', 'policies', 'policy'));
+        return view('grades.configure', compact('terms', 'term', 'choices', 'schedules', 'policies', 'policy', 'books'));
     }
 
     private function authorizedClass($book, Request $request): bool

@@ -8,13 +8,12 @@ use Tests\TestCase;
 
 class PersonMigrationTest extends TestCase
 {
+    use HistoricalDatabase;
+
     public function test_upgrade_preserves_profile_ids_history_and_conflicting_legacy_values(): void
     {
         $original = DB::getDefaultConnection();
-        config(['database.connections.legacy_learners' => [
-            'driver' => 'sqlite', 'database' => ':memory:', 'foreign_key_constraints' => true,
-        ]]);
-        DB::setDefaultConnection('legacy_learners');
+        $scratch = $this->openHistoricalDatabase('legacy_learners');
         try {
             $migrationPath = database_path('migrations/2026_12_10_000000_normalize_learner_persons.php');
             foreach (glob(database_path('migrations/*.php')) as $path) {
@@ -38,7 +37,13 @@ class PersonMigrationTest extends TestCase
             DB::table('course_enrollments')->insert(['course_id' => $course, 'trainee_id' => 17, 'enrolled_at' => '2026-12-01']);
             DB::table('payments')->insert(['payable_type' => 'student', 'payable_id' => 41, 'amount' => 100, 'paid_at' => '2026-12-01', 'or_number' => 'OR-001']);
 
+            $document = ['documentable_type' => 'student', 'documentable_id' => 41, 'title' => 'Synthetic reference', 'path' => 'synthetic/test.pdf', 'original_name' => 'test.pdf', 'uploaded_by' => null];
+            DB::table('documents')->insert($document);
+            $session = ['course_enrollment_id' => DB::table('course_enrollments')->value('id'), 'instructor_id' => DB::table('instructors')->insertGetId(['name' => 'Synthetic instructor']), 'session_date' => '2026-12-02', 'start_time' => '08:00:00', 'end_time' => '09:15:00', 'attendance' => null, 'score' => null];
+            DB::table('training_sessions')->insert($session);
             (require $migrationPath)->up();
+            $this->assertDatabaseHas('documents', $document);
+            $this->assertDatabaseHas('training_sessions', $session);
             $personId = DB::table('students')->where('id', 41)->value('person_id');
             $this->assertDatabaseHas('persons', ['id' => $personId, 'city' => 'Digos', 'region' => 'XI',
                 'address' => 'Legacy SHS address', 'email' => 'contact@example.test']);
@@ -55,11 +60,12 @@ class PersonMigrationTest extends TestCase
             $this->assertDatabaseHas('course_enrollments', ['trainee_id' => 17, 'course_id' => $course]);
             $this->assertDatabaseHas('payments', ['payable_type' => 'student', 'payable_id' => 41, 'or_number' => 'OR-001']);
             $this->assertTrue(Schema::hasColumn('persons', 'birthdate'));
-            $this->assertSame(1, DB::scalar('PRAGMA foreign_keys'));
-            $this->assertSame([], DB::select('PRAGMA foreign_key_check'));
+            if (DB::getDriverName() === 'sqlite') {
+                $this->assertSame(1, DB::scalar('PRAGMA foreign_keys'));
+                $this->assertSame([], DB::select('PRAGMA foreign_key_check'));
+            }
         } finally {
-            DB::purge('legacy_learners');
-            DB::setDefaultConnection($original);
+            $this->closeHistoricalDatabase('legacy_learners', $original, $scratch);
         }
     }
 }

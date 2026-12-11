@@ -97,6 +97,7 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'sslrootcert' => env('DB_SSLROOTCERT'),
             'options' => env('DB_EMULATE_PREPARES', false)
                 ? [PDO::ATTR_EMULATE_PREPARES => true]
                 : [],

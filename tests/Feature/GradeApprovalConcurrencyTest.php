@@ -24,7 +24,7 @@ class GradeApprovalConcurrencyTest extends TestCase
         $settings['url'] = null;
         $settings['database'] = $sqlite ? tempnam(sys_get_temp_dir(),'grade-db') : $scratch;
         if (!$sqlite) {
-            DB::statement("CREATE DATABASE `$scratch`");
+            DB::statement("CREATE DATABASE $scratch");
         }
         config(['database.connections.grade_race'=>$settings]);
         DB::setDefaultConnection('grade_race');
@@ -54,7 +54,7 @@ class GradeApprovalConcurrencyTest extends TestCase
             if ($sqlite) {
                 unlink($settings['database']);
             } else {
-                DB::statement("DROP DATABASE `$scratch`");
+                DB::statement("DROP DATABASE $scratch");
             }
         }
     }

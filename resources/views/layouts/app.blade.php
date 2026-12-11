@@ -5,9 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Dashboard') | DCTR</title>
-    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="{{ asset('css/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('css/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
     <link href="{{ asset('css/app.css') }}" rel="stylesheet">
     @stack('styles')
 </head>
@@ -67,7 +66,11 @@
             ['Sections', 'bi-diagram-3', 'sections.index', 'sections.*', ['shs_staff']],
             ['Subjects', 'bi-book', 'subjects.index', 'subjects.*', ['shs_staff']],
             ['Class Schedules', 'bi-calendar-week', 'class-schedules.index', 'class-schedules.*', ['shs_staff']],
-            ['Grades', 'bi-award', 'grades.index', 'grades.*', ['shs_staff', 'teacher']],
+            ['Quarterly grades', 'bi-award', 'grades.index', 'grades.*', ['shs_staff', 'teacher']],
+            ['Configure weighted grades', 'bi-sliders', 'grading.configure', 'grading.configure', []],
+            ['Weighted class records', 'bi-journal-text', 'grading.teach', 'grading.teach', ['teacher']],
+            ['School Head grade review', 'bi-clipboard-check', 'grading.review', 'grading.review', ['school_head']],
+            ['Approved academic grades', 'bi-award', 'grading.report', 'grading.report', ['registrar', 'student']],
             ['Attendance', 'bi-clipboard-check', 'attendance.index', 'attendance.*', ['shs_staff', 'driving_staff', 'teacher']],
         ],
         'Driving School' => [
@@ -261,17 +264,10 @@
         </div>
     @endif
 
-@auth
-@foreach(['configure'=>'Configure weighted grades','teach'=>'Weighted class records','review'=>'School Head grade review','report'=>'Approved academic grades'] as $action=>$label)
-    @if(auth()->user()->permits('grading.'.$action))
-        <a class="btn btn-outline-primary mb-2" href="{{ route('grading.'.$action) }}">{{ $label }}</a>
-    @endif
-@endforeach
-@endauth
 @yield('content')
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ asset('js/bootstrap.bundle.min.js') }}"></script>
 @stack('scripts')
 </body>
 </html>

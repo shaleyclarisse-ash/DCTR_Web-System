@@ -12,11 +12,12 @@ use Tests\TestCase;
 
 class WeightedGradeMigrationTest extends TestCase
 {
+    use HistoricalDatabase;
+
     public function test_forward_upgrade_preserves_legacy_keys_and_period_four_without_inferred_scores(): void
     {
         $original = DB::getDefaultConnection();
-        config(['database.connections.grade_upgrade' => ['driver'=>'sqlite','database'=>':memory:','foreign_key_constraints'=>true]]);
-        DB::setDefaultConnection('grade_upgrade');
+        $scratch = $this->openHistoricalDatabase('grade_upgrade');
         try {
             $target = database_path('migrations/2026_12_11_000000_create_weighted_class_records.php');
             foreach (glob(database_path('migrations/*.php')) as $path) {
@@ -37,8 +38,7 @@ class WeightedGradeMigrationTest extends TestCase
                 $this->assertDatabaseCount($table,0);
             }
         } finally {
-            DB::purge('grade_upgrade');
-            DB::setDefaultConnection($original);
+            $this->closeHistoricalDatabase('grade_upgrade', $original, $scratch);
         }
     }
 }
