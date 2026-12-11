@@ -5,7 +5,6 @@
 @endphp
 @section('title', $pageTitles[$page] ?? 'Dashboard')
 @section('content')
-@include('payments.account-figures',['owner'=>$student])
 @if (in_array($page, ['announcements', 'schedule', 'grades'], true))
     @include('portal.student-records.'.$page)
 @else
