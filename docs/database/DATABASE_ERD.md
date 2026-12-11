@@ -1,529 +1,643 @@
 # Entity relationship diagrams
 
-Each fenced block is independent Mermaid ERD source. The overall diagram includes all 46 business tables and 426 attributes. Module diagrams repeat referenced entities for context. Read the symbol at the parent end as the number of parents per child, and the child end as the number of children per parent. A circle indicates optional participation. Solid lines are physical foreign keys; dashed lines are conditional application references. The line style is used here to distinguish enforcement. PK, FK and UK mark key participation; see the dictionary for the exact composite groups. Attribute comments preserve the full MySQL type where the Mermaid type token is simplified.
+The overall diagram and seven module diagrams use crow’s-foot cardinality. Solid connectors represent catalog foreign keys. Dashed connectors represent logical references enforced by application workflows. Attribute comments give the PostgreSQL type and identify retained legacy columns. PK, FK and UK denote key participation, including members of composite keys.
 
 ## Overall business ERD
 
 ```mermaid
 erDiagram
     users {
-        bigint id PK "bigint unsigned"
-        varchar name "varchar(255)"
-        varchar email UK "varchar(255)"
-        varchar role "varchar(20)"
-        tinyint is_active "tinyint(1)"
-        timestamp email_verified_at
-        varchar password "varchar(255)"
-        varchar remember_token "varchar(100)"
-        timestamp created_at
-        timestamp updated_at
-        varchar google_id UK "varchar(255)"
+        bigint id PK "bigint"
+        varchar name "character varying(255)"
+        varchar email UK "character varying(255)"
+        varchar role "character varying(20), legacy"
+        boolean is_active "boolean"
+        timestamp email_verified_at "timestamp(0) without time zone"
+        varchar password "character varying(255)"
+        varchar remember_token "character varying(100)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar google_id UK "character varying(255)"
     }
     roles {
-        bigint id PK "bigint unsigned"
-        varchar name UK "varchar(100)"
+        bigint id PK "bigint"
+        varchar name UK "character varying(100)"
     }
     permissions {
-        bigint id PK "bigint unsigned"
-        varchar name UK "varchar(100)"
+        bigint id PK "bigint"
+        varchar name UK "character varying(100)"
     }
     role_user {
-        bigint user_id PK, FK "bigint unsigned"
-        bigint role_id PK, FK "bigint unsigned"
+        bigint user_id PK, FK "bigint"
+        bigint role_id PK, FK "bigint"
     }
     permission_role {
-        bigint role_id PK, FK "bigint unsigned"
-        bigint permission_id PK, FK "bigint unsigned"
-        tinyint enabled "tinyint(1)"
+        bigint role_id PK, FK "bigint"
+        bigint permission_id PK, FK "bigint"
+        boolean enabled "boolean"
     }
     audit_logs {
-        bigint id PK "bigint unsigned"
-        bigint user_id "bigint unsigned"
-        varchar module "varchar(40)"
-        varchar action "varchar(80)"
-        varchar record_type "varchar(80)"
-        varchar record_id "varchar(100)"
-        json changes
-        timestamp created_at
+        bigint id PK "bigint"
+        bigint user_id "bigint"
+        varchar module "character varying(40)"
+        varchar action "character varying(80)"
+        varchar record_type "character varying(80)"
+        varchar record_id "character varying(100)"
+        json changes "json"
+        timestamp created_at "timestamp(0) without time zone"
     }
     persons {
-        bigint id PK "bigint unsigned"
-        varchar first_name "varchar(255)"
-        varchar last_name "varchar(255)"
-        varchar middle_name "varchar(255)"
-        date birthdate
-        varchar sex "varchar(10)"
-        varchar place_of_birth "varchar(150)"
-        varchar contact_no "varchar(30)"
-        varchar email "varchar(255)"
-        text address
-        varchar house_no "varchar(255)"
-        varchar street_name "varchar(255)"
-        varchar barangay "varchar(255)"
-        varchar city "varchar(255)"
-        varchar province "varchar(255)"
-        varchar country "varchar(255)"
-        varchar region "varchar(255)"
-        varchar zip_code "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        timestamp deleted_at
+        bigint id PK "bigint"
+        varchar first_name "character varying(255)"
+        varchar last_name "character varying(255)"
+        varchar middle_name "character varying(255)"
+        date birthdate "date"
+        varchar sex "character varying(10)"
+        varchar place_of_birth "character varying(150)"
+        varchar contact_no "character varying(30)"
+        varchar email "character varying(255)"
+        text address "text"
+        varchar house_no "character varying(255)"
+        varchar street_name "character varying(255)"
+        varchar barangay "character varying(255)"
+        varchar city "character varying(255)"
+        varchar province "character varying(255)"
+        varchar country "character varying(255)"
+        varchar region "character varying(255)"
+        varchar zip_code "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        timestamp deleted_at "timestamp(0) without time zone"
     }
     students {
-        bigint id PK "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        varchar lrn UK "varchar(12)"
-        varchar guardian_name "varchar(255)"
-        varchar guardian_contact "varchar(30)"
-        varchar grade_level "varchar(2)"
-        varchar strand "varchar(20)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        varchar learner_entry_type "varchar(40)"
-        varchar program_track "varchar(20)"
-        varchar religion "varchar(100)"
-        json learner_classifications
-        varchar classification_details "varchar(255)"
-        tinyint permanent_address_same_as_current "tinyint(1)"
-        varchar permanent_house_no "varchar(255)"
-        varchar permanent_street_name "varchar(255)"
-        varchar permanent_barangay "varchar(255)"
-        varchar permanent_city "varchar(255)"
-        varchar permanent_province "varchar(255)"
-        varchar permanent_country "varchar(255)"
-        varchar permanent_zip_code "varchar(20)"
-        text permanent_address
-        varchar father_name "varchar(255)"
-        varchar mother_maiden_name "varchar(255)"
-        text guardian_address
-        varchar last_grade_level_completed "varchar(30)"
-        varchar last_school_attended "varchar(255)"
-        varchar last_school_year_completed "varchar(9)"
-        json documents_submitted
-        bigint person_id FK, UK "bigint unsigned"
+        bigint id PK "bigint"
+        bigint user_id FK "bigint"
+        varchar lrn UK "character varying(12)"
+        varchar guardian_name "character varying(255)"
+        varchar guardian_contact "character varying(30)"
+        varchar grade_level "character varying(2)"
+        varchar strand "character varying(20)"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar learner_entry_type "character varying(40)"
+        varchar program_track "character varying(20)"
+        varchar religion "character varying(100)"
+        json learner_classifications "json"
+        varchar classification_details "character varying(255)"
+        boolean permanent_address_same_as_current "boolean"
+        varchar permanent_house_no "character varying(255)"
+        varchar permanent_street_name "character varying(255)"
+        varchar permanent_barangay "character varying(255)"
+        varchar permanent_city "character varying(255)"
+        varchar permanent_province "character varying(255)"
+        varchar permanent_country "character varying(255)"
+        varchar permanent_zip_code "character varying(20)"
+        text permanent_address "text"
+        varchar father_name "character varying(255)"
+        varchar mother_maiden_name "character varying(255)"
+        text guardian_address "text"
+        varchar last_grade_level_completed "character varying(30)"
+        varchar last_school_attended "character varying(255)"
+        varchar last_school_year_completed "character varying(9)"
+        json documents_submitted "json"
+        bigint person_id UK, FK "bigint"
     }
     trainees {
-        bigint id PK "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        varchar license_no "varchar(50)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        varchar middle_initial "varchar(10)"
-        varchar marital_status "varchar(30)"
-        varchar highest_education "varchar(100)"
-        varchar facebook_account "varchar(255)"
-        varchar contact_person "varchar(255)"
-        varchar contact_person_no "varchar(30)"
-        varchar lto_client_id "varchar(50)"
-        bigint person_id FK, UK "bigint unsigned"
-        varchar student_permit_no "varchar(50)"
+        bigint id PK "bigint"
+        bigint user_id FK "bigint"
+        varchar license_no "character varying(50)"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar middle_initial "character varying(10)"
+        varchar marital_status "character varying(30)"
+        varchar highest_education "character varying(100)"
+        varchar facebook_account "character varying(255)"
+        varchar contact_person "character varying(255)"
+        varchar contact_person_no "character varying(30)"
+        varchar lto_client_id "character varying(50)"
+        bigint person_id UK, FK "bigint"
+        varchar student_permit_no "character varying(50)"
     }
     shared_profiles {
-        bigint id PK "bigint unsigned"
-        bigint student_id FK, UK "bigint unsigned"
-        bigint trainee_id FK, UK "bigint unsigned"
-        bigint linked_by FK "bigint unsigned"
-        timestamp created_at
-        timestamp updated_at
-        json identity_conflicts
+        bigint id PK "bigint"
+        bigint student_id UK, FK "bigint"
+        bigint trainee_id UK, FK "bigint"
+        bigint linked_by FK "bigint"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        json identity_conflicts "json"
     }
     record_corrections {
-        bigint id PK "bigint unsigned"
-        varchar learner_type "varchar(255)"
-        bigint learner_id "bigint unsigned"
-        varchar field "varchar(255)"
-        varchar original_value "varchar(255)"
-        varchar corrected_value "varchar(255)"
-        text reason
-        varchar status "varchar(255)"
-        bigint requested_by FK "bigint unsigned"
-        bigint reviewed_by FK "bigint unsigned"
-        timestamp reviewed_at
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        varchar learner_type "character varying(255)"
+        bigint learner_id "bigint"
+        varchar field "character varying(255)"
+        varchar original_value "character varying(255)"
+        varchar corrected_value "character varying(255)"
+        text reason "text"
+        varchar status "character varying(255)"
+        bigint requested_by FK "bigint"
+        bigint reviewed_by FK "bigint"
+        timestamp reviewed_at "timestamp(0) without time zone"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     academic_terms {
-        bigint id PK "bigint unsigned"
-        varchar school_year UK "varchar(9)"
-        enum semester UK "enum('1st','2nd','3rd')"
-        date start_date
-        date end_date
-        enum status "enum('inactive','active')"
-        tinyint active_slot UK "tinyint unsigned"
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        varchar school_year UK "character varying(9)"
+        varchar semester UK "character varying(255)"
+        date start_date "date"
+        date end_date "date"
+        varchar status "character varying(255)"
+        smallint active_slot UK "smallint"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     teachers {
-        bigint user_id PK, FK "bigint unsigned"
+        bigint user_id PK, FK "bigint"
     }
     rooms {
-        bigint id PK "bigint unsigned"
-        varchar code UK "varchar(50)"
-        varchar name "varchar(255)"
-        int capacity "int unsigned"
-        enum status "enum('available','unavailable')"
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        varchar code UK "character varying(50)"
+        varchar name "character varying(255)"
+        integer capacity "integer"
+        varchar status "character varying(255)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     sections {
-        bigint id PK "bigint unsigned"
-        varchar name "varchar(255)"
-        varchar grade_level "varchar(2)"
-        varchar strand "varchar(20)"
-        varchar adviser "varchar(255)"
-        varchar room "varchar(50)"
-        int capacity "int unsigned"
-        timestamp created_at
-        timestamp updated_at
-        bigint adviser_id FK "bigint unsigned"
-        bigint room_id FK "bigint unsigned"
+        bigint id PK "bigint"
+        varchar name "character varying(255)"
+        varchar grade_level "character varying(2)"
+        varchar strand "character varying(20)"
+        varchar adviser "character varying(255), legacy"
+        varchar room "character varying(50), legacy"
+        integer capacity "integer"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        bigint adviser_id FK "bigint"
+        bigint room_id FK "bigint"
     }
     subjects {
-        bigint id PK "bigint unsigned"
-        varchar code UK "varchar(30)"
-        varchar name "varchar(255)"
-        varchar grade_level "varchar(2)"
-        varchar strand "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        tinyint semester_number "tinyint unsigned"
+        bigint id PK "bigint"
+        varchar code UK "character varying(30)"
+        varchar name "character varying(255)"
+        varchar grade_level "character varying(2)"
+        varchar strand "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        smallint semester_number "smallint"
     }
     class_schedules {
-        bigint id PK "bigint unsigned"
-        bigint section_id FK "bigint unsigned"
-        bigint subject_id FK "bigint unsigned"
-        bigint teacher_id FK "bigint unsigned"
-        varchar room "varchar(50)"
-        varchar day "varchar(12)"
-        time start_time
-        time end_time
-        timestamp created_at
-        timestamp updated_at
-        bigint academic_term_id FK "bigint unsigned"
-        bigint room_id FK "bigint unsigned"
+        bigint id PK "bigint"
+        bigint section_id FK "bigint"
+        bigint subject_id FK "bigint"
+        bigint teacher_id FK "bigint"
+        varchar room "character varying(50), legacy"
+        varchar day "character varying(12)"
+        time start_time "time(0) without time zone"
+        time end_time "time(0) without time zone"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        bigint academic_term_id FK "bigint"
+        bigint room_id FK "bigint"
     }
     enrollments {
-        bigint id PK "bigint unsigned"
-        bigint student_id FK, UK "bigint unsigned"
-        bigint section_id FK "bigint unsigned"
-        decimal fee "decimal(10,2)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        varchar review_status "varchar(24)"
-        text review_note
-        bigint reviewed_by FK "bigint unsigned"
-        timestamp reviewed_at
-        bigint academic_term_id FK, UK "bigint unsigned"
+        bigint id PK "bigint"
+        bigint student_id UK, FK "bigint"
+        bigint section_id FK "bigint"
+        numeric fee "numeric(10,2), legacy"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar review_status "character varying(24)"
+        text review_note "text"
+        bigint reviewed_by FK "bigint"
+        timestamp reviewed_at "timestamp(0) without time zone"
+        bigint academic_term_id UK, FK "bigint"
     }
     grades {
-        bigint id PK "bigint unsigned"
-        bigint enrollment_id FK, UK "bigint unsigned"
-        bigint subject_id FK, UK "bigint unsigned"
-        tinyint period UK "tinyint unsigned"
-        decimal grade "decimal(5,2)"
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        bigint enrollment_id UK, FK "bigint"
+        bigint subject_id UK, FK "bigint"
+        smallint period UK "smallint"
+        numeric grade "numeric(5,2)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     student_attendances {
-        bigint id PK "bigint unsigned"
-        bigint enrollment_id FK, UK "bigint unsigned"
-        bigint class_schedule_id FK, UK "bigint unsigned"
-        date date UK
-        varchar status "varchar(10)"
-        timestamp created_at
-        timestamp updated_at
-        timestamp attendance_verified_at
-        bigint attendance_verified_by FK "bigint unsigned"
+        bigint id PK "bigint"
+        bigint enrollment_id UK, FK "bigint"
+        bigint class_schedule_id UK, FK "bigint"
+        date date UK "date"
+        varchar status "character varying(10)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        timestamp attendance_verified_at "timestamp(0) without time zone"
+        bigint attendance_verified_by FK "bigint"
     }
     attendance_monthly_remarks {
-        bigint class_schedule_id PK, FK "bigint unsigned"
-        bigint enrollment_id PK, FK "bigint unsigned"
-        date month PK
-        varchar remark "varchar(255)"
+        bigint class_schedule_id PK, FK "bigint"
+        bigint enrollment_id PK, FK "bigint"
+        date month PK "date"
+        varchar remark "character varying(255)"
     }
     courses {
-        bigint id PK "bigint unsigned"
-        varchar code UK "varchar(20)"
-        varchar name "varchar(255)"
-        text description
-        int required_sessions "int unsigned"
-        decimal fee "decimal(10,2)"
-        timestamp created_at
-        timestamp updated_at
-        int required_minutes "int unsigned"
+        bigint id PK "bigint"
+        varchar code UK "character varying(20)"
+        varchar name "character varying(255)"
+        text description "text"
+        integer required_sessions "integer, legacy"
+        numeric fee "numeric(10,2)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        integer required_minutes "integer"
     }
     course_enrollments {
-        bigint id PK "bigint unsigned"
-        bigint trainee_id FK "bigint unsigned"
-        bigint course_id FK "bigint unsigned"
-        varchar program_type "varchar(30)"
-        date enrolled_at
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        text training_purpose
-        varchar preferred_schedule "varchar(20)"
-        varchar preferred_transmission "varchar(20)"
-        varchar preferred_day "varchar(15)"
-        date preferred_date
-        time preferred_time
-        varchar review_status "varchar(24)"
-        text review_note
-        bigint reviewed_by FK "bigint unsigned"
-        timestamp reviewed_at
+        bigint id PK "bigint"
+        bigint trainee_id FK "bigint"
+        bigint course_id FK "bigint"
+        varchar program_type "character varying(30)"
+        date enrolled_at "date"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        text training_purpose "text"
+        varchar preferred_schedule "character varying(20)"
+        varchar preferred_transmission "character varying(20)"
+        varchar preferred_day "character varying(15)"
+        date preferred_date "date"
+        time preferred_time "time(0) without time zone"
+        varchar review_status "character varying(24)"
+        text review_note "text"
+        bigint reviewed_by FK "bigint"
+        timestamp reviewed_at "timestamp(0) without time zone"
     }
     instructors {
-        bigint id PK "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        varchar name "varchar(255)"
-        varchar license_no "varchar(50)"
-        varchar contact_no "varchar(30)"
-        varchar specialization "varchar(20)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        varchar first_name "varchar(255)"
-        varchar middle_name "varchar(255)"
-        varchar last_name "varchar(255)"
-        varchar accreditation_no "varchar(255)"
-        date accreditation_expires_on
+        bigint id PK "bigint"
+        bigint user_id FK "bigint"
+        varchar name "character varying(255), legacy"
+        varchar license_no "character varying(50)"
+        varchar contact_no "character varying(30)"
+        varchar specialization "character varying(20)"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar first_name "character varying(255)"
+        varchar middle_name "character varying(255)"
+        varchar last_name "character varying(255)"
+        varchar accreditation_no "character varying(255)"
+        date accreditation_expires_on "date"
     }
     vehicles {
-        bigint id PK "bigint unsigned"
-        varchar plate_no UK "varchar(20)"
-        varchar model "varchar(255)"
-        varchar type "varchar(20)"
-        varchar transmission "varchar(20)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        date registration_expires_on
-        date insurance_expires_on
+        bigint id PK "bigint"
+        varchar plate_no UK "character varying(20)"
+        varchar model "character varying(255)"
+        varchar type "character varying(20)"
+        varchar transmission "character varying(20)"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        date registration_expires_on "date"
+        date insurance_expires_on "date"
     }
     training_sessions {
-        bigint id PK "bigint unsigned"
-        bigint course_enrollment_id FK, UK "bigint unsigned"
-        bigint instructor_id FK "bigint unsigned"
-        bigint vehicle_id FK "bigint unsigned"
-        date session_date
-        time start_time
-        time end_time
-        varchar status "varchar(20)"
-        varchar attendance "varchar(10)"
-        tinyint score "tinyint unsigned"
-        varchar remarks "varchar(255)"
-        timestamp created_at
-        timestamp updated_at
-        timestamp attendance_verified_at
-        bigint attendance_verified_by FK "bigint unsigned"
-        int scheduled_minutes "int unsigned"
-        int actual_minutes "int unsigned"
-        bigint lecture_id FK, UK "bigint unsigned"
+        bigint id PK "bigint"
+        bigint course_enrollment_id UK, FK "bigint"
+        bigint instructor_id FK "bigint"
+        bigint vehicle_id FK "bigint"
+        date session_date "date"
+        time start_time "time(0) without time zone"
+        time end_time "time(0) without time zone"
+        varchar status "character varying(20)"
+        varchar attendance "character varying(10)"
+        smallint score "smallint"
+        varchar remarks "character varying(255)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        timestamp attendance_verified_at "timestamp(0) without time zone"
+        bigint attendance_verified_by FK "bigint"
+        integer scheduled_minutes "integer"
+        integer actual_minutes "integer"
+        bigint lecture_id UK, FK "bigint"
     }
     tdc_batches {
-        bigint id PK "bigint unsigned"
-        varchar code UK "varchar(255)"
-        bigint course_id FK "bigint unsigned"
-        bigint instructor_id FK "bigint unsigned"
-        int capacity "int unsigned"
+        bigint id PK "bigint"
+        varchar code UK "character varying(255)"
+        bigint course_id FK "bigint"
+        bigint instructor_id FK "bigint"
+        integer capacity "integer"
     }
     tdc_memberships {
-        bigint id PK "bigint unsigned"
-        bigint batch_id FK, UK "bigint unsigned"
-        bigint course_enrollment_id FK, UK "bigint unsigned"
+        bigint id PK "bigint"
+        bigint batch_id UK, FK "bigint"
+        bigint course_enrollment_id UK, FK "bigint"
     }
     tdc_lectures {
-        bigint id PK "bigint unsigned"
-        bigint batch_id FK "bigint unsigned"
-        bigint room_id FK "bigint unsigned"
-        date session_date
-        time start_time
-        time end_time
+        bigint id PK "bigint"
+        bigint batch_id FK "bigint"
+        bigint room_id FK "bigint"
+        date session_date "date"
+        time start_time "time(0) without time zone"
+        time end_time "time(0) without time zone"
     }
     driving_assessments {
-        bigint id PK "bigint unsigned"
-        bigint course_enrollment_id FK "bigint unsigned"
-        date exam_date
-        int score "int unsigned"
-        int maximum "int unsigned"
-        tinyint passing_percent "tinyint unsigned"
-        varchar result "varchar(12)"
-        bigint recorded_by FK "bigint unsigned"
-        bigint corrects_id FK, UK "bigint unsigned"
-        varchar reason "varchar(255)"
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        bigint course_enrollment_id FK "bigint"
+        date exam_date "date"
+        integer score "integer"
+        integer maximum "integer"
+        smallint passing_percent "smallint"
+        varchar result "character varying(12)"
+        bigint recorded_by FK "bigint"
+        bigint corrects_id UK, FK "bigint"
+        varchar reason "character varying(255)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     driving_certificates {
-        bigint id PK "bigint unsigned"
-        bigint course_enrollment_id FK "bigint unsigned"
-        bigint assessment_id FK "bigint unsigned"
-        varchar number UK "varchar(100)"
-        date issued_on
-        bigint issued_by FK "bigint unsigned"
-        varchar status "varchar(12)"
-        varchar ltms_status "varchar(24)"
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        bigint course_enrollment_id FK "bigint"
+        bigint assessment_id FK "bigint"
+        varchar number UK "character varying(100)"
+        date issued_on "date"
+        bigint issued_by FK "bigint"
+        varchar status "character varying(12)"
+        varchar ltms_status "character varying(24)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     certificate_events {
-        bigint id PK "bigint unsigned"
-        bigint certificate_id FK "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        varchar action "varchar(255)"
-        varchar reason "varchar(255)"
-        date effective_on
-        timestamp recorded_at
+        bigint id PK "bigint"
+        bigint certificate_id FK "bigint"
+        bigint user_id FK "bigint"
+        varchar action "character varying(255)"
+        varchar reason "character varying(255)"
+        date effective_on "date"
+        timestamp recorded_at "timestamp(0) without time zone"
     }
     charges {
-        bigint id PK "bigint unsigned"
-        varchar payable_type "varchar(255)"
-        bigint payable_id "bigint unsigned"
-        varchar description "varchar(255)"
-        decimal amount "decimal(10,2)"
-        date due_date
-        timestamp created_at
-        timestamp updated_at
-        bigint enrollment_id FK, UK "bigint unsigned"
-        bigint course_enrollment_id FK, UK "bigint unsigned"
+        bigint id PK "bigint"
+        varchar payable_type "character varying(255)"
+        bigint payable_id "bigint"
+        varchar description "character varying(255)"
+        numeric amount "numeric(10,2)"
+        date due_date "date"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        bigint enrollment_id UK, FK "bigint"
+        bigint course_enrollment_id UK, FK "bigint"
     }
     payments {
-        bigint id PK "bigint unsigned"
-        varchar payable_type "varchar(255)"
-        bigint payable_id "bigint unsigned"
-        varchar or_number UK "varchar(30)"
-        decimal amount "decimal(10,2)"
-        varchar method "varchar(20)"
-        date paid_at
-        bigint received_by FK "bigint unsigned"
-        varchar remarks "varchar(255)"
-        timestamp created_at
-        timestamp updated_at
-        decimal balance_after "decimal(12,2)"
-        varchar reversal_reason "varchar(500)"
-        bigint requested_by FK "bigint unsigned"
-        timestamp requested_at
-        bigint approved_by FK "bigint unsigned"
-        timestamp reversed_at
+        bigint id PK "bigint"
+        varchar payable_type "character varying(255)"
+        bigint payable_id "bigint"
+        varchar or_number UK "character varying(30)"
+        numeric amount "numeric(10,2)"
+        varchar method "character varying(20)"
+        date paid_at "date"
+        bigint received_by FK "bigint"
+        varchar remarks "character varying(255)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        numeric balance_after "numeric(12,2)"
+        varchar reversal_reason "character varying(500)"
+        bigint requested_by FK "bigint"
+        timestamp requested_at "timestamp(0) without time zone"
+        bigint approved_by FK "bigint"
+        timestamp reversed_at "timestamp(0) without time zone"
     }
     payment_events {
-        bigint id PK "bigint unsigned"
-        bigint payment_id FK "bigint unsigned"
-        varchar kind "varchar(20)"
-        bigint centavos "bigint unsigned"
-        date action_date
-        varchar refund_method "varchar(12)"
-        bigint cashier_id FK "bigint unsigned"
-        char request_key UK "char(36)"
-        varchar reason "varchar(500)"
-        bigint user_id FK "bigint unsigned"
-        timestamp created_at
+        bigint id PK "bigint"
+        bigint payment_id FK "bigint"
+        varchar kind "character varying(20)"
+        bigint centavos "bigint"
+        date action_date "date"
+        varchar refund_method "character varying(12)"
+        bigint cashier_id FK "bigint"
+        uuid request_key UK "uuid"
+        varchar reason "character varying(500)"
+        bigint user_id FK "bigint"
+        timestamp created_at "timestamp(0) without time zone"
     }
     payment_allocations {
-        bigint id PK "bigint unsigned"
-        bigint event_id FK, UK "bigint unsigned"
-        bigint payment_id FK "bigint unsigned"
-        bigint charge_id FK, UK "bigint unsigned"
-        bigint centavos
+        bigint id PK "bigint"
+        bigint event_id UK, FK "bigint"
+        bigint payment_id FK "bigint"
+        bigint charge_id UK, FK "bigint"
+        bigint centavos "bigint"
     }
     charge_adjustments {
-        bigint id PK "bigint unsigned"
-        bigint charge_id FK "bigint unsigned"
-        bigint before_centavos "bigint unsigned"
-        bigint after_centavos "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        varchar reason "varchar(255)"
-        timestamp created_at
+        bigint id PK "bigint"
+        bigint charge_id FK "bigint"
+        bigint before_centavos "bigint"
+        bigint after_centavos "bigint"
+        bigint user_id FK "bigint"
+        varchar reason "character varying(255)"
+        timestamp created_at "timestamp(0) without time zone"
     }
     cash_reconciliations {
-        bigint id PK "bigint unsigned"
-        bigint cashier_id FK, UK "bigint unsigned"
-        date business_date UK
-        json collections
-        decimal counted_cash "decimal(12,2)"
-        varchar note "varchar(500)"
-        timestamp created_at
-        timestamp updated_at
-        decimal variance "decimal(14,2)"
+        bigint id PK "bigint"
+        bigint cashier_id UK, FK "bigint"
+        date business_date UK "date"
+        json collections "json"
+        numeric counted_cash "numeric(12,2)"
+        varchar note "character varying(500)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        numeric variance "numeric(14,2)"
     }
     financial_requests {
-        bigint id PK "bigint unsigned"
-        varchar kind "varchar(255)"
-        bigint student_id FK "bigint unsigned"
-        bigint trainee_id FK "bigint unsigned"
-        json details
-        bigint requested_by FK "bigint unsigned"
-        bigint approved_by FK "bigint unsigned"
-        bigint charge_id FK "bigint unsigned"
-        bigint payment_id FK "bigint unsigned"
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        varchar kind "character varying(255)"
+        bigint student_id FK "bigint"
+        bigint trainee_id FK "bigint"
+        json details "json"
+        bigint requested_by FK "bigint"
+        bigint approved_by FK "bigint"
+        bigint charge_id FK "bigint"
+        bigint payment_id FK "bigint"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     receipt_counter {
-        bigint id PK "bigint unsigned"
-        bigint last_number "bigint unsigned"
+        bigint id PK "bigint"
+        bigint last_number "bigint"
     }
     financial_migration_totals {
-        varchar department PK "varchar(255)"
-        bigint assessed
-        bigint gross
-        bigint voided
-        bigint old_balance
-        bigint new_balance
-        bigint unapplied
-        bigint allocated
-        bigint receipts_for_review "bigint unsigned"
-        bigint fee_discrepancies "bigint unsigned"
+        varchar department PK "character varying(255)"
+        bigint assessed "bigint"
+        bigint gross "bigint"
+        bigint voided "bigint"
+        bigint old_balance "bigint"
+        bigint new_balance "bigint"
+        bigint unapplied "bigint"
+        bigint allocated "bigint"
+        bigint receipts_for_review "bigint"
+        bigint fee_discrepancies "bigint"
     }
     enrollment_fee_reviews {
-        bigint enrollment_id PK "bigint unsigned"
-        bigint student_id "bigint unsigned"
-        decimal legacy_fee "decimal(10,2)"
-        decimal linked_charge "decimal(10,2)"
+        bigint enrollment_id PK "bigint"
+        bigint student_id "bigint"
+        numeric legacy_fee "numeric(10,2)"
+        numeric linked_charge "numeric(10,2)"
     }
     documents {
-        bigint id PK "bigint unsigned"
-        varchar documentable_type "varchar(255)"
-        bigint documentable_id "bigint unsigned"
-        varchar title "varchar(255)"
-        varchar path "varchar(255)"
-        varchar original_name "varchar(255)"
-        bigint uploaded_by FK "bigint unsigned"
-        timestamp created_at
-        timestamp updated_at
-        varchar review_status "varchar(24)"
-        text review_note
-        bigint reviewed_by FK "bigint unsigned"
-        timestamp reviewed_at
+        bigint id PK "bigint"
+        varchar documentable_type "character varying(255)"
+        bigint documentable_id "bigint"
+        varchar title "character varying(255)"
+        varchar path "character varying(255)"
+        varchar original_name "character varying(255)"
+        bigint uploaded_by FK "bigint"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar review_status "character varying(24)"
+        text review_note "text"
+        bigint reviewed_by FK "bigint"
+        timestamp reviewed_at "timestamp(0) without time zone"
     }
     announcements {
-        bigint id PK "bigint unsigned"
-        varchar title "varchar(255)"
-        text body
-        varchar audience "varchar(10)"
-        bigint created_by FK "bigint unsigned"
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        varchar title "character varying(255)"
+        text body "text"
+        varchar audience "character varying(10)"
+        bigint created_by FK "bigint"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     learner_notices {
-        bigint id PK "bigint unsigned"
-        bigint sender_id FK "bigint unsigned"
-        bigint recipient_id FK "bigint unsigned"
-        varchar subject "varchar(150)"
-        text message
-        timestamp created_at
-        timestamp read_at
+        bigint id PK "bigint"
+        bigint sender_id FK "bigint"
+        bigint recipient_id FK "bigint"
+        varchar subject "character varying(150)"
+        text message "text"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp read_at "timestamp(0) without time zone"
     }
     schedule_notices {
-        bigint id PK "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        text message
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        bigint user_id FK "bigint"
+        text message "text"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
+    grading_policies {
+        bigint id PK "bigint"
+        varchar version UK "character varying(255)"
+        varchar curriculum "character varying(255)"
+        varchar school_year "character varying(9)"
+        smallint grade_level "smallint"
+        varchar method "character varying(20)"
+        smallint passing_grade "smallint"
+        boolean enabled "boolean"
+    }
+    grading_classifications {
+        bigint id PK "bigint"
+        bigint grading_policy_id UK, FK "bigint"
+        varchar code UK "character varying(80)"
+        boolean enabled "boolean"
+    }
+    grading_component_weights {
+        bigint id PK "bigint"
+        bigint grading_classification_id UK, FK "bigint"
+        varchar component UK "character varying(12)"
+        smallint weight "smallint"
+    }
+    grading_transmutations {
+        bigint id PK "bigint"
+        bigint grading_policy_id UK, FK "bigint"
+        smallint lower_hundredths "smallint"
+        smallint grade UK "smallint"
+    }
+    class_gradebooks {
+        bigint id PK "bigint"
+        bigint grading_policy_id FK "bigint"
+        bigint academic_term_id UK, FK "bigint"
+        bigint section_id UK, FK "bigint"
+        bigint subject_id UK, FK "bigint"
+        varchar classification "character varying(255)"
+        smallint grading_period UK "smallint"
+        varchar status "character varying(255)"
+        bigint submitted_by FK "bigint"
+        bigint reviewed_by FK "bigint"
+        text review_note "text"
+        varchar submission_digest "character varying(64)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+    }
+    assessment_activities {
+        bigint id PK "bigint"
+        bigint class_gradebook_id FK "bigint"
+        varchar title "character varying(255)"
+        varchar component "character varying(12)"
+        date assessed_on "date"
+        numeric maximum "numeric(10,2)"
+    }
+    assessment_scores {
+        bigint id PK "bigint"
+        bigint assessment_activity_id UK, FK "bigint"
+        bigint enrollment_id UK, FK "bigint"
+        numeric score "numeric(10,2)"
+    }
+    term_grade_revisions {
+        bigint id PK "bigint"
+        bigint class_gradebook_id UK, FK "bigint"
+        bigint enrollment_id UK, FK "bigint"
+        integer revision UK "integer"
+        numeric initial "numeric(5,2)"
+        smallint grade "smallint"
+        json evidence "json"
+        bigint approved_by FK "bigint"
+        timestamp approved_at "timestamp(0) without time zone"
+    }
+    final_grade_revisions {
+        bigint id PK "bigint"
+        bigint first_revision_id UK, FK "bigint"
+        bigint second_revision_id UK, FK "bigint"
+        bigint third_revision_id UK, FK "bigint"
+        smallint grade "smallint"
+        timestamp approved_at "timestamp(0) without time zone"
+    }
+    grade_corrections {
+        bigint id PK "bigint"
+        bigint assessment_score_id FK "bigint"
+        numeric previous "numeric(10,2)"
+        numeric proposed "numeric(10,2)"
+        text reason "text"
+        varchar supporting_reference "character varying(255)"
+        bigint requested_by FK "bigint"
+        bigint reviewed_by FK "bigint"
+        varchar status "character varying(255)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+    }
+    grading_policies ||--o{ grading_classifications : "grading_policy_id"
+    grading_classifications ||--o{ grading_component_weights : "grading_classification_id"
+    grading_policies ||--o{ grading_transmutations : "grading_policy_id"
+    grading_policies ||--o{ class_gradebooks : "grading_policy_id"
+    academic_terms ||--o{ class_gradebooks : "academic_term_id"
+    sections ||--o{ class_gradebooks : "section_id"
+    subjects ||--o{ class_gradebooks : "subject_id"
+    users |o--o{ class_gradebooks : "submitted_by"
+    users |o--o{ class_gradebooks : "reviewed_by"
+    class_gradebooks ||--o{ assessment_activities : "class_gradebook_id"
+    assessment_activities ||--o{ assessment_scores : "assessment_activity_id"
+    enrollments ||--o{ assessment_scores : "enrollment_id"
+    class_gradebooks ||--o{ term_grade_revisions : "class_gradebook_id"
+    enrollments ||--o{ term_grade_revisions : "enrollment_id"
+    users ||--o{ term_grade_revisions : "approved_by"
+    term_grade_revisions ||--o{ final_grade_revisions : "first_revision_id"
+    term_grade_revisions ||--o{ final_grade_revisions : "second_revision_id"
+    term_grade_revisions ||--o{ final_grade_revisions : "third_revision_id"
+    assessment_scores ||--o{ grade_corrections : "assessment_score_id"
+    users ||--o{ grade_corrections : "requested_by"
+    users |o--o{ grade_corrections : "reviewed_by"
+    grading_classifications ||..o{ class_gradebooks : "policy and classification code"
+    teachers }o..o{ class_gradebooks : "eligible by scheduled assignment"
+
     users |o--o{ announcements : "created_by"
     class_schedules ||--o{ attendance_monthly_remarks : "class_schedule_id"
     enrollments ||--o{ attendance_monthly_remarks : "enrollment_id"
@@ -635,51 +749,51 @@ erDiagram
     class_schedules |o..o{ audit_logs : "record_id (logical)"
 ```
 
-## User access and audit management
+## Module A – User Access and Audit
 
 Primary entities: `users`, `roles`, `permissions`, `role_user`, `permission_role`, `audit_logs`. Referenced parents are included with their actual attributes. The overall diagram also shows audit-source references.
 
 ```mermaid
 erDiagram
     users {
-        bigint id PK "bigint unsigned"
-        varchar name "varchar(255)"
-        varchar email UK "varchar(255)"
-        varchar role "varchar(20)"
-        tinyint is_active "tinyint(1)"
-        timestamp email_verified_at
-        varchar password "varchar(255)"
-        varchar remember_token "varchar(100)"
-        timestamp created_at
-        timestamp updated_at
-        varchar google_id UK "varchar(255)"
+        bigint id PK "bigint"
+        varchar name "character varying(255)"
+        varchar email UK "character varying(255)"
+        varchar role "character varying(20), legacy"
+        boolean is_active "boolean"
+        timestamp email_verified_at "timestamp(0) without time zone"
+        varchar password "character varying(255)"
+        varchar remember_token "character varying(100)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar google_id UK "character varying(255)"
     }
     roles {
-        bigint id PK "bigint unsigned"
-        varchar name UK "varchar(100)"
+        bigint id PK "bigint"
+        varchar name UK "character varying(100)"
     }
     permissions {
-        bigint id PK "bigint unsigned"
-        varchar name UK "varchar(100)"
+        bigint id PK "bigint"
+        varchar name UK "character varying(100)"
     }
     role_user {
-        bigint user_id PK, FK "bigint unsigned"
-        bigint role_id PK, FK "bigint unsigned"
+        bigint user_id PK, FK "bigint"
+        bigint role_id PK, FK "bigint"
     }
     permission_role {
-        bigint role_id PK, FK "bigint unsigned"
-        bigint permission_id PK, FK "bigint unsigned"
-        tinyint enabled "tinyint(1)"
+        bigint role_id PK, FK "bigint"
+        bigint permission_id PK, FK "bigint"
+        boolean enabled "boolean"
     }
     audit_logs {
-        bigint id PK "bigint unsigned"
-        bigint user_id "bigint unsigned"
-        varchar module "varchar(40)"
-        varchar action "varchar(80)"
-        varchar record_type "varchar(80)"
-        varchar record_id "varchar(100)"
-        json changes
-        timestamp created_at
+        bigint id PK "bigint"
+        bigint user_id "bigint"
+        varchar module "character varying(40)"
+        varchar action "character varying(80)"
+        varchar record_type "character varying(80)"
+        varchar record_id "character varying(100)"
+        json changes "json"
+        timestamp created_at "timestamp(0) without time zone"
     }
     permissions ||--o{ permission_role : "permission_id"
     roles ||--o{ permission_role : "role_id"
@@ -689,122 +803,122 @@ erDiagram
     roles |o..o{ users : "role (logical)"
 ```
 
-## Shared learner identity and registration
+## Module B – Learner Identity and Profiling
 
 Primary entities: `persons`, `students`, `trainees`, `shared_profiles`, `record_corrections`. Referenced parents are included with their actual attributes. The overall diagram also shows audit-source references.
 
 ```mermaid
 erDiagram
     persons {
-        bigint id PK "bigint unsigned"
-        varchar first_name "varchar(255)"
-        varchar last_name "varchar(255)"
-        varchar middle_name "varchar(255)"
-        date birthdate
-        varchar sex "varchar(10)"
-        varchar place_of_birth "varchar(150)"
-        varchar contact_no "varchar(30)"
-        varchar email "varchar(255)"
-        text address
-        varchar house_no "varchar(255)"
-        varchar street_name "varchar(255)"
-        varchar barangay "varchar(255)"
-        varchar city "varchar(255)"
-        varchar province "varchar(255)"
-        varchar country "varchar(255)"
-        varchar region "varchar(255)"
-        varchar zip_code "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        timestamp deleted_at
+        bigint id PK "bigint"
+        varchar first_name "character varying(255)"
+        varchar last_name "character varying(255)"
+        varchar middle_name "character varying(255)"
+        date birthdate "date"
+        varchar sex "character varying(10)"
+        varchar place_of_birth "character varying(150)"
+        varchar contact_no "character varying(30)"
+        varchar email "character varying(255)"
+        text address "text"
+        varchar house_no "character varying(255)"
+        varchar street_name "character varying(255)"
+        varchar barangay "character varying(255)"
+        varchar city "character varying(255)"
+        varchar province "character varying(255)"
+        varchar country "character varying(255)"
+        varchar region "character varying(255)"
+        varchar zip_code "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        timestamp deleted_at "timestamp(0) without time zone"
     }
     students {
-        bigint id PK "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        varchar lrn UK "varchar(12)"
-        varchar guardian_name "varchar(255)"
-        varchar guardian_contact "varchar(30)"
-        varchar grade_level "varchar(2)"
-        varchar strand "varchar(20)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        varchar learner_entry_type "varchar(40)"
-        varchar program_track "varchar(20)"
-        varchar religion "varchar(100)"
-        json learner_classifications
-        varchar classification_details "varchar(255)"
-        tinyint permanent_address_same_as_current "tinyint(1)"
-        varchar permanent_house_no "varchar(255)"
-        varchar permanent_street_name "varchar(255)"
-        varchar permanent_barangay "varchar(255)"
-        varchar permanent_city "varchar(255)"
-        varchar permanent_province "varchar(255)"
-        varchar permanent_country "varchar(255)"
-        varchar permanent_zip_code "varchar(20)"
-        text permanent_address
-        varchar father_name "varchar(255)"
-        varchar mother_maiden_name "varchar(255)"
-        text guardian_address
-        varchar last_grade_level_completed "varchar(30)"
-        varchar last_school_attended "varchar(255)"
-        varchar last_school_year_completed "varchar(9)"
-        json documents_submitted
-        bigint person_id FK, UK "bigint unsigned"
+        bigint id PK "bigint"
+        bigint user_id FK "bigint"
+        varchar lrn UK "character varying(12)"
+        varchar guardian_name "character varying(255)"
+        varchar guardian_contact "character varying(30)"
+        varchar grade_level "character varying(2)"
+        varchar strand "character varying(20)"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar learner_entry_type "character varying(40)"
+        varchar program_track "character varying(20)"
+        varchar religion "character varying(100)"
+        json learner_classifications "json"
+        varchar classification_details "character varying(255)"
+        boolean permanent_address_same_as_current "boolean"
+        varchar permanent_house_no "character varying(255)"
+        varchar permanent_street_name "character varying(255)"
+        varchar permanent_barangay "character varying(255)"
+        varchar permanent_city "character varying(255)"
+        varchar permanent_province "character varying(255)"
+        varchar permanent_country "character varying(255)"
+        varchar permanent_zip_code "character varying(20)"
+        text permanent_address "text"
+        varchar father_name "character varying(255)"
+        varchar mother_maiden_name "character varying(255)"
+        text guardian_address "text"
+        varchar last_grade_level_completed "character varying(30)"
+        varchar last_school_attended "character varying(255)"
+        varchar last_school_year_completed "character varying(9)"
+        json documents_submitted "json"
+        bigint person_id UK, FK "bigint"
     }
     trainees {
-        bigint id PK "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        varchar license_no "varchar(50)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        varchar middle_initial "varchar(10)"
-        varchar marital_status "varchar(30)"
-        varchar highest_education "varchar(100)"
-        varchar facebook_account "varchar(255)"
-        varchar contact_person "varchar(255)"
-        varchar contact_person_no "varchar(30)"
-        varchar lto_client_id "varchar(50)"
-        bigint person_id FK, UK "bigint unsigned"
-        varchar student_permit_no "varchar(50)"
+        bigint id PK "bigint"
+        bigint user_id FK "bigint"
+        varchar license_no "character varying(50)"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar middle_initial "character varying(10)"
+        varchar marital_status "character varying(30)"
+        varchar highest_education "character varying(100)"
+        varchar facebook_account "character varying(255)"
+        varchar contact_person "character varying(255)"
+        varchar contact_person_no "character varying(30)"
+        varchar lto_client_id "character varying(50)"
+        bigint person_id UK, FK "bigint"
+        varchar student_permit_no "character varying(50)"
     }
     shared_profiles {
-        bigint id PK "bigint unsigned"
-        bigint student_id FK, UK "bigint unsigned"
-        bigint trainee_id FK, UK "bigint unsigned"
-        bigint linked_by FK "bigint unsigned"
-        timestamp created_at
-        timestamp updated_at
-        json identity_conflicts
+        bigint id PK "bigint"
+        bigint student_id UK, FK "bigint"
+        bigint trainee_id UK, FK "bigint"
+        bigint linked_by FK "bigint"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        json identity_conflicts "json"
     }
     record_corrections {
-        bigint id PK "bigint unsigned"
-        varchar learner_type "varchar(255)"
-        bigint learner_id "bigint unsigned"
-        varchar field "varchar(255)"
-        varchar original_value "varchar(255)"
-        varchar corrected_value "varchar(255)"
-        text reason
-        varchar status "varchar(255)"
-        bigint requested_by FK "bigint unsigned"
-        bigint reviewed_by FK "bigint unsigned"
-        timestamp reviewed_at
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        varchar learner_type "character varying(255)"
+        bigint learner_id "bigint"
+        varchar field "character varying(255)"
+        varchar original_value "character varying(255)"
+        varchar corrected_value "character varying(255)"
+        text reason "text"
+        varchar status "character varying(255)"
+        bigint requested_by FK "bigint"
+        bigint reviewed_by FK "bigint"
+        timestamp reviewed_at "timestamp(0) without time zone"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     users {
-        bigint id PK "bigint unsigned"
-        varchar name "varchar(255)"
-        varchar email UK "varchar(255)"
-        varchar role "varchar(20)"
-        tinyint is_active "tinyint(1)"
-        timestamp email_verified_at
-        varchar password "varchar(255)"
-        varchar remember_token "varchar(100)"
-        timestamp created_at
-        timestamp updated_at
-        varchar google_id UK "varchar(255)"
+        bigint id PK "bigint"
+        varchar name "character varying(255)"
+        varchar email UK "character varying(255)"
+        varchar role "character varying(20), legacy"
+        boolean is_active "boolean"
+        timestamp email_verified_at "timestamp(0) without time zone"
+        varchar password "character varying(255)"
+        varchar remember_token "character varying(100)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar google_id UK "character varying(255)"
     }
     users ||--o{ record_corrections : "requested_by"
     users |o--o{ record_corrections : "reviewed_by"
@@ -819,158 +933,158 @@ erDiagram
     trainees |o..o{ record_corrections : "learner_id (logical)"
 ```
 
-## SHS academic management
+## Module C – Senior High School Academics
 
 Primary entities: `academic_terms`, `teachers`, `rooms`, `sections`, `subjects`, `class_schedules`, `enrollments`, `grades`, `student_attendances`, `attendance_monthly_remarks`. Referenced parents are included with their actual attributes. The overall diagram also shows audit-source references.
 
 ```mermaid
 erDiagram
     academic_terms {
-        bigint id PK "bigint unsigned"
-        varchar school_year UK "varchar(9)"
-        enum semester UK "enum('1st','2nd','3rd')"
-        date start_date
-        date end_date
-        enum status "enum('inactive','active')"
-        tinyint active_slot UK "tinyint unsigned"
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        varchar school_year UK "character varying(9)"
+        varchar semester UK "character varying(255)"
+        date start_date "date"
+        date end_date "date"
+        varchar status "character varying(255)"
+        smallint active_slot UK "smallint"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     teachers {
-        bigint user_id PK, FK "bigint unsigned"
+        bigint user_id PK, FK "bigint"
     }
     rooms {
-        bigint id PK "bigint unsigned"
-        varchar code UK "varchar(50)"
-        varchar name "varchar(255)"
-        int capacity "int unsigned"
-        enum status "enum('available','unavailable')"
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        varchar code UK "character varying(50)"
+        varchar name "character varying(255)"
+        integer capacity "integer"
+        varchar status "character varying(255)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     sections {
-        bigint id PK "bigint unsigned"
-        varchar name "varchar(255)"
-        varchar grade_level "varchar(2)"
-        varchar strand "varchar(20)"
-        varchar adviser "varchar(255)"
-        varchar room "varchar(50)"
-        int capacity "int unsigned"
-        timestamp created_at
-        timestamp updated_at
-        bigint adviser_id FK "bigint unsigned"
-        bigint room_id FK "bigint unsigned"
+        bigint id PK "bigint"
+        varchar name "character varying(255)"
+        varchar grade_level "character varying(2)"
+        varchar strand "character varying(20)"
+        varchar adviser "character varying(255), legacy"
+        varchar room "character varying(50), legacy"
+        integer capacity "integer"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        bigint adviser_id FK "bigint"
+        bigint room_id FK "bigint"
     }
     subjects {
-        bigint id PK "bigint unsigned"
-        varchar code UK "varchar(30)"
-        varchar name "varchar(255)"
-        varchar grade_level "varchar(2)"
-        varchar strand "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        tinyint semester_number "tinyint unsigned"
+        bigint id PK "bigint"
+        varchar code UK "character varying(30)"
+        varchar name "character varying(255)"
+        varchar grade_level "character varying(2)"
+        varchar strand "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        smallint semester_number "smallint"
     }
     class_schedules {
-        bigint id PK "bigint unsigned"
-        bigint section_id FK "bigint unsigned"
-        bigint subject_id FK "bigint unsigned"
-        bigint teacher_id FK "bigint unsigned"
-        varchar room "varchar(50)"
-        varchar day "varchar(12)"
-        time start_time
-        time end_time
-        timestamp created_at
-        timestamp updated_at
-        bigint academic_term_id FK "bigint unsigned"
-        bigint room_id FK "bigint unsigned"
+        bigint id PK "bigint"
+        bigint section_id FK "bigint"
+        bigint subject_id FK "bigint"
+        bigint teacher_id FK "bigint"
+        varchar room "character varying(50), legacy"
+        varchar day "character varying(12)"
+        time start_time "time(0) without time zone"
+        time end_time "time(0) without time zone"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        bigint academic_term_id FK "bigint"
+        bigint room_id FK "bigint"
     }
     enrollments {
-        bigint id PK "bigint unsigned"
-        bigint student_id FK, UK "bigint unsigned"
-        bigint section_id FK "bigint unsigned"
-        decimal fee "decimal(10,2)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        varchar review_status "varchar(24)"
-        text review_note
-        bigint reviewed_by FK "bigint unsigned"
-        timestamp reviewed_at
-        bigint academic_term_id FK, UK "bigint unsigned"
+        bigint id PK "bigint"
+        bigint student_id UK, FK "bigint"
+        bigint section_id FK "bigint"
+        numeric fee "numeric(10,2), legacy"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar review_status "character varying(24)"
+        text review_note "text"
+        bigint reviewed_by FK "bigint"
+        timestamp reviewed_at "timestamp(0) without time zone"
+        bigint academic_term_id UK, FK "bigint"
     }
     grades {
-        bigint id PK "bigint unsigned"
-        bigint enrollment_id FK, UK "bigint unsigned"
-        bigint subject_id FK, UK "bigint unsigned"
-        tinyint period UK "tinyint unsigned"
-        decimal grade "decimal(5,2)"
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        bigint enrollment_id UK, FK "bigint"
+        bigint subject_id UK, FK "bigint"
+        smallint period UK "smallint"
+        numeric grade "numeric(5,2)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     student_attendances {
-        bigint id PK "bigint unsigned"
-        bigint enrollment_id FK, UK "bigint unsigned"
-        bigint class_schedule_id FK, UK "bigint unsigned"
-        date date UK
-        varchar status "varchar(10)"
-        timestamp created_at
-        timestamp updated_at
-        timestamp attendance_verified_at
-        bigint attendance_verified_by FK "bigint unsigned"
+        bigint id PK "bigint"
+        bigint enrollment_id UK, FK "bigint"
+        bigint class_schedule_id UK, FK "bigint"
+        date date UK "date"
+        varchar status "character varying(10)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        timestamp attendance_verified_at "timestamp(0) without time zone"
+        bigint attendance_verified_by FK "bigint"
     }
     attendance_monthly_remarks {
-        bigint class_schedule_id PK, FK "bigint unsigned"
-        bigint enrollment_id PK, FK "bigint unsigned"
-        date month PK
-        varchar remark "varchar(255)"
+        bigint class_schedule_id PK, FK "bigint"
+        bigint enrollment_id PK, FK "bigint"
+        date month PK "date"
+        varchar remark "character varying(255)"
     }
     users {
-        bigint id PK "bigint unsigned"
-        varchar name "varchar(255)"
-        varchar email UK "varchar(255)"
-        varchar role "varchar(20)"
-        tinyint is_active "tinyint(1)"
-        timestamp email_verified_at
-        varchar password "varchar(255)"
-        varchar remember_token "varchar(100)"
-        timestamp created_at
-        timestamp updated_at
-        varchar google_id UK "varchar(255)"
+        bigint id PK "bigint"
+        varchar name "character varying(255)"
+        varchar email UK "character varying(255)"
+        varchar role "character varying(20), legacy"
+        boolean is_active "boolean"
+        timestamp email_verified_at "timestamp(0) without time zone"
+        varchar password "character varying(255)"
+        varchar remember_token "character varying(100)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar google_id UK "character varying(255)"
     }
     students {
-        bigint id PK "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        varchar lrn UK "varchar(12)"
-        varchar guardian_name "varchar(255)"
-        varchar guardian_contact "varchar(30)"
-        varchar grade_level "varchar(2)"
-        varchar strand "varchar(20)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        varchar learner_entry_type "varchar(40)"
-        varchar program_track "varchar(20)"
-        varchar religion "varchar(100)"
-        json learner_classifications
-        varchar classification_details "varchar(255)"
-        tinyint permanent_address_same_as_current "tinyint(1)"
-        varchar permanent_house_no "varchar(255)"
-        varchar permanent_street_name "varchar(255)"
-        varchar permanent_barangay "varchar(255)"
-        varchar permanent_city "varchar(255)"
-        varchar permanent_province "varchar(255)"
-        varchar permanent_country "varchar(255)"
-        varchar permanent_zip_code "varchar(20)"
-        text permanent_address
-        varchar father_name "varchar(255)"
-        varchar mother_maiden_name "varchar(255)"
-        text guardian_address
-        varchar last_grade_level_completed "varchar(30)"
-        varchar last_school_attended "varchar(255)"
-        varchar last_school_year_completed "varchar(9)"
-        json documents_submitted
-        bigint person_id FK, UK "bigint unsigned"
+        bigint id PK "bigint"
+        bigint user_id FK "bigint"
+        varchar lrn UK "character varying(12)"
+        varchar guardian_name "character varying(255)"
+        varchar guardian_contact "character varying(30)"
+        varchar grade_level "character varying(2)"
+        varchar strand "character varying(20)"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar learner_entry_type "character varying(40)"
+        varchar program_track "character varying(20)"
+        varchar religion "character varying(100)"
+        json learner_classifications "json"
+        varchar classification_details "character varying(255)"
+        boolean permanent_address_same_as_current "boolean"
+        varchar permanent_house_no "character varying(255)"
+        varchar permanent_street_name "character varying(255)"
+        varchar permanent_barangay "character varying(255)"
+        varchar permanent_city "character varying(255)"
+        varchar permanent_province "character varying(255)"
+        varchar permanent_country "character varying(255)"
+        varchar permanent_zip_code "character varying(20)"
+        text permanent_address "text"
+        varchar father_name "character varying(255)"
+        varchar mother_maiden_name "character varying(255)"
+        text guardian_address "text"
+        varchar last_grade_level_completed "character varying(30)"
+        varchar last_school_attended "character varying(255)"
+        varchar last_school_year_completed "character varying(9)"
+        json documents_submitted "json"
+        bigint person_id UK, FK "bigint"
     }
     class_schedules ||--o{ attendance_monthly_remarks : "class_schedule_id"
     enrollments ||--o{ attendance_monthly_remarks : "enrollment_id"
@@ -993,184 +1107,184 @@ erDiagram
     users ||--o| teachers : "user_id"
 ```
 
-## Driving-training management
+## Module D – Driving Training Management
 
 Primary entities: `courses`, `course_enrollments`, `instructors`, `vehicles`, `training_sessions`, `tdc_batches`, `tdc_memberships`, `tdc_lectures`, `driving_assessments`, `driving_certificates`, `certificate_events`. Referenced parents are included with their actual attributes. The overall diagram also shows audit-source references.
 
 ```mermaid
 erDiagram
     courses {
-        bigint id PK "bigint unsigned"
-        varchar code UK "varchar(20)"
-        varchar name "varchar(255)"
-        text description
-        int required_sessions "int unsigned"
-        decimal fee "decimal(10,2)"
-        timestamp created_at
-        timestamp updated_at
-        int required_minutes "int unsigned"
+        bigint id PK "bigint"
+        varchar code UK "character varying(20)"
+        varchar name "character varying(255)"
+        text description "text"
+        integer required_sessions "integer, legacy"
+        numeric fee "numeric(10,2)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        integer required_minutes "integer"
     }
     course_enrollments {
-        bigint id PK "bigint unsigned"
-        bigint trainee_id FK "bigint unsigned"
-        bigint course_id FK "bigint unsigned"
-        varchar program_type "varchar(30)"
-        date enrolled_at
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        text training_purpose
-        varchar preferred_schedule "varchar(20)"
-        varchar preferred_transmission "varchar(20)"
-        varchar preferred_day "varchar(15)"
-        date preferred_date
-        time preferred_time
-        varchar review_status "varchar(24)"
-        text review_note
-        bigint reviewed_by FK "bigint unsigned"
-        timestamp reviewed_at
+        bigint id PK "bigint"
+        bigint trainee_id FK "bigint"
+        bigint course_id FK "bigint"
+        varchar program_type "character varying(30)"
+        date enrolled_at "date"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        text training_purpose "text"
+        varchar preferred_schedule "character varying(20)"
+        varchar preferred_transmission "character varying(20)"
+        varchar preferred_day "character varying(15)"
+        date preferred_date "date"
+        time preferred_time "time(0) without time zone"
+        varchar review_status "character varying(24)"
+        text review_note "text"
+        bigint reviewed_by FK "bigint"
+        timestamp reviewed_at "timestamp(0) without time zone"
     }
     instructors {
-        bigint id PK "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        varchar name "varchar(255)"
-        varchar license_no "varchar(50)"
-        varchar contact_no "varchar(30)"
-        varchar specialization "varchar(20)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        varchar first_name "varchar(255)"
-        varchar middle_name "varchar(255)"
-        varchar last_name "varchar(255)"
-        varchar accreditation_no "varchar(255)"
-        date accreditation_expires_on
+        bigint id PK "bigint"
+        bigint user_id FK "bigint"
+        varchar name "character varying(255), legacy"
+        varchar license_no "character varying(50)"
+        varchar contact_no "character varying(30)"
+        varchar specialization "character varying(20)"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar first_name "character varying(255)"
+        varchar middle_name "character varying(255)"
+        varchar last_name "character varying(255)"
+        varchar accreditation_no "character varying(255)"
+        date accreditation_expires_on "date"
     }
     vehicles {
-        bigint id PK "bigint unsigned"
-        varchar plate_no UK "varchar(20)"
-        varchar model "varchar(255)"
-        varchar type "varchar(20)"
-        varchar transmission "varchar(20)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        date registration_expires_on
-        date insurance_expires_on
+        bigint id PK "bigint"
+        varchar plate_no UK "character varying(20)"
+        varchar model "character varying(255)"
+        varchar type "character varying(20)"
+        varchar transmission "character varying(20)"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        date registration_expires_on "date"
+        date insurance_expires_on "date"
     }
     training_sessions {
-        bigint id PK "bigint unsigned"
-        bigint course_enrollment_id FK, UK "bigint unsigned"
-        bigint instructor_id FK "bigint unsigned"
-        bigint vehicle_id FK "bigint unsigned"
-        date session_date
-        time start_time
-        time end_time
-        varchar status "varchar(20)"
-        varchar attendance "varchar(10)"
-        tinyint score "tinyint unsigned"
-        varchar remarks "varchar(255)"
-        timestamp created_at
-        timestamp updated_at
-        timestamp attendance_verified_at
-        bigint attendance_verified_by FK "bigint unsigned"
-        int scheduled_minutes "int unsigned"
-        int actual_minutes "int unsigned"
-        bigint lecture_id FK, UK "bigint unsigned"
+        bigint id PK "bigint"
+        bigint course_enrollment_id UK, FK "bigint"
+        bigint instructor_id FK "bigint"
+        bigint vehicle_id FK "bigint"
+        date session_date "date"
+        time start_time "time(0) without time zone"
+        time end_time "time(0) without time zone"
+        varchar status "character varying(20)"
+        varchar attendance "character varying(10)"
+        smallint score "smallint"
+        varchar remarks "character varying(255)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        timestamp attendance_verified_at "timestamp(0) without time zone"
+        bigint attendance_verified_by FK "bigint"
+        integer scheduled_minutes "integer"
+        integer actual_minutes "integer"
+        bigint lecture_id UK, FK "bigint"
     }
     tdc_batches {
-        bigint id PK "bigint unsigned"
-        varchar code UK "varchar(255)"
-        bigint course_id FK "bigint unsigned"
-        bigint instructor_id FK "bigint unsigned"
-        int capacity "int unsigned"
+        bigint id PK "bigint"
+        varchar code UK "character varying(255)"
+        bigint course_id FK "bigint"
+        bigint instructor_id FK "bigint"
+        integer capacity "integer"
     }
     tdc_memberships {
-        bigint id PK "bigint unsigned"
-        bigint batch_id FK, UK "bigint unsigned"
-        bigint course_enrollment_id FK, UK "bigint unsigned"
+        bigint id PK "bigint"
+        bigint batch_id UK, FK "bigint"
+        bigint course_enrollment_id UK, FK "bigint"
     }
     tdc_lectures {
-        bigint id PK "bigint unsigned"
-        bigint batch_id FK "bigint unsigned"
-        bigint room_id FK "bigint unsigned"
-        date session_date
-        time start_time
-        time end_time
+        bigint id PK "bigint"
+        bigint batch_id FK "bigint"
+        bigint room_id FK "bigint"
+        date session_date "date"
+        time start_time "time(0) without time zone"
+        time end_time "time(0) without time zone"
     }
     driving_assessments {
-        bigint id PK "bigint unsigned"
-        bigint course_enrollment_id FK "bigint unsigned"
-        date exam_date
-        int score "int unsigned"
-        int maximum "int unsigned"
-        tinyint passing_percent "tinyint unsigned"
-        varchar result "varchar(12)"
-        bigint recorded_by FK "bigint unsigned"
-        bigint corrects_id FK, UK "bigint unsigned"
-        varchar reason "varchar(255)"
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        bigint course_enrollment_id FK "bigint"
+        date exam_date "date"
+        integer score "integer"
+        integer maximum "integer"
+        smallint passing_percent "smallint"
+        varchar result "character varying(12)"
+        bigint recorded_by FK "bigint"
+        bigint corrects_id UK, FK "bigint"
+        varchar reason "character varying(255)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     driving_certificates {
-        bigint id PK "bigint unsigned"
-        bigint course_enrollment_id FK "bigint unsigned"
-        bigint assessment_id FK "bigint unsigned"
-        varchar number UK "varchar(100)"
-        date issued_on
-        bigint issued_by FK "bigint unsigned"
-        varchar status "varchar(12)"
-        varchar ltms_status "varchar(24)"
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        bigint course_enrollment_id FK "bigint"
+        bigint assessment_id FK "bigint"
+        varchar number UK "character varying(100)"
+        date issued_on "date"
+        bigint issued_by FK "bigint"
+        varchar status "character varying(12)"
+        varchar ltms_status "character varying(24)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     certificate_events {
-        bigint id PK "bigint unsigned"
-        bigint certificate_id FK "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        varchar action "varchar(255)"
-        varchar reason "varchar(255)"
-        date effective_on
-        timestamp recorded_at
+        bigint id PK "bigint"
+        bigint certificate_id FK "bigint"
+        bigint user_id FK "bigint"
+        varchar action "character varying(255)"
+        varchar reason "character varying(255)"
+        date effective_on "date"
+        timestamp recorded_at "timestamp(0) without time zone"
     }
     users {
-        bigint id PK "bigint unsigned"
-        varchar name "varchar(255)"
-        varchar email UK "varchar(255)"
-        varchar role "varchar(20)"
-        tinyint is_active "tinyint(1)"
-        timestamp email_verified_at
-        varchar password "varchar(255)"
-        varchar remember_token "varchar(100)"
-        timestamp created_at
-        timestamp updated_at
-        varchar google_id UK "varchar(255)"
+        bigint id PK "bigint"
+        varchar name "character varying(255)"
+        varchar email UK "character varying(255)"
+        varchar role "character varying(20), legacy"
+        boolean is_active "boolean"
+        timestamp email_verified_at "timestamp(0) without time zone"
+        varchar password "character varying(255)"
+        varchar remember_token "character varying(100)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar google_id UK "character varying(255)"
     }
     trainees {
-        bigint id PK "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        varchar license_no "varchar(50)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        varchar middle_initial "varchar(10)"
-        varchar marital_status "varchar(30)"
-        varchar highest_education "varchar(100)"
-        varchar facebook_account "varchar(255)"
-        varchar contact_person "varchar(255)"
-        varchar contact_person_no "varchar(30)"
-        varchar lto_client_id "varchar(50)"
-        bigint person_id FK, UK "bigint unsigned"
-        varchar student_permit_no "varchar(50)"
+        bigint id PK "bigint"
+        bigint user_id FK "bigint"
+        varchar license_no "character varying(50)"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar middle_initial "character varying(10)"
+        varchar marital_status "character varying(30)"
+        varchar highest_education "character varying(100)"
+        varchar facebook_account "character varying(255)"
+        varchar contact_person "character varying(255)"
+        varchar contact_person_no "character varying(30)"
+        varchar lto_client_id "character varying(50)"
+        bigint person_id UK, FK "bigint"
+        varchar student_permit_no "character varying(50)"
     }
     rooms {
-        bigint id PK "bigint unsigned"
-        varchar code UK "varchar(50)"
-        varchar name "varchar(255)"
-        int capacity "int unsigned"
-        enum status "enum('available','unavailable')"
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        varchar code UK "character varying(50)"
+        varchar name "character varying(255)"
+        integer capacity "integer"
+        varchar status "character varying(255)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     driving_certificates ||--o{ certificate_events : "certificate_id"
     users ||--o{ certificate_events : "user_id"
@@ -1197,215 +1311,215 @@ erDiagram
     vehicles |o--o{ training_sessions : "vehicle_id"
 ```
 
-## Financial management
+## Module E – Financial Management
 
 Primary entities: `charges`, `payments`, `payment_events`, `payment_allocations`, `charge_adjustments`, `cash_reconciliations`, `financial_requests`, `receipt_counter`, `financial_migration_totals`, `enrollment_fee_reviews`. Referenced parents are included with their actual attributes. The overall diagram also shows audit-source references.
 
 ```mermaid
 erDiagram
     charges {
-        bigint id PK "bigint unsigned"
-        varchar payable_type "varchar(255)"
-        bigint payable_id "bigint unsigned"
-        varchar description "varchar(255)"
-        decimal amount "decimal(10,2)"
-        date due_date
-        timestamp created_at
-        timestamp updated_at
-        bigint enrollment_id FK, UK "bigint unsigned"
-        bigint course_enrollment_id FK, UK "bigint unsigned"
+        bigint id PK "bigint"
+        varchar payable_type "character varying(255)"
+        bigint payable_id "bigint"
+        varchar description "character varying(255)"
+        numeric amount "numeric(10,2)"
+        date due_date "date"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        bigint enrollment_id UK, FK "bigint"
+        bigint course_enrollment_id UK, FK "bigint"
     }
     payments {
-        bigint id PK "bigint unsigned"
-        varchar payable_type "varchar(255)"
-        bigint payable_id "bigint unsigned"
-        varchar or_number UK "varchar(30)"
-        decimal amount "decimal(10,2)"
-        varchar method "varchar(20)"
-        date paid_at
-        bigint received_by FK "bigint unsigned"
-        varchar remarks "varchar(255)"
-        timestamp created_at
-        timestamp updated_at
-        decimal balance_after "decimal(12,2)"
-        varchar reversal_reason "varchar(500)"
-        bigint requested_by FK "bigint unsigned"
-        timestamp requested_at
-        bigint approved_by FK "bigint unsigned"
-        timestamp reversed_at
+        bigint id PK "bigint"
+        varchar payable_type "character varying(255)"
+        bigint payable_id "bigint"
+        varchar or_number UK "character varying(30)"
+        numeric amount "numeric(10,2)"
+        varchar method "character varying(20)"
+        date paid_at "date"
+        bigint received_by FK "bigint"
+        varchar remarks "character varying(255)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        numeric balance_after "numeric(12,2)"
+        varchar reversal_reason "character varying(500)"
+        bigint requested_by FK "bigint"
+        timestamp requested_at "timestamp(0) without time zone"
+        bigint approved_by FK "bigint"
+        timestamp reversed_at "timestamp(0) without time zone"
     }
     payment_events {
-        bigint id PK "bigint unsigned"
-        bigint payment_id FK "bigint unsigned"
-        varchar kind "varchar(20)"
-        bigint centavos "bigint unsigned"
-        date action_date
-        varchar refund_method "varchar(12)"
-        bigint cashier_id FK "bigint unsigned"
-        char request_key UK "char(36)"
-        varchar reason "varchar(500)"
-        bigint user_id FK "bigint unsigned"
-        timestamp created_at
+        bigint id PK "bigint"
+        bigint payment_id FK "bigint"
+        varchar kind "character varying(20)"
+        bigint centavos "bigint"
+        date action_date "date"
+        varchar refund_method "character varying(12)"
+        bigint cashier_id FK "bigint"
+        uuid request_key UK "uuid"
+        varchar reason "character varying(500)"
+        bigint user_id FK "bigint"
+        timestamp created_at "timestamp(0) without time zone"
     }
     payment_allocations {
-        bigint id PK "bigint unsigned"
-        bigint event_id FK, UK "bigint unsigned"
-        bigint payment_id FK "bigint unsigned"
-        bigint charge_id FK, UK "bigint unsigned"
-        bigint centavos
+        bigint id PK "bigint"
+        bigint event_id UK, FK "bigint"
+        bigint payment_id FK "bigint"
+        bigint charge_id UK, FK "bigint"
+        bigint centavos "bigint"
     }
     charge_adjustments {
-        bigint id PK "bigint unsigned"
-        bigint charge_id FK "bigint unsigned"
-        bigint before_centavos "bigint unsigned"
-        bigint after_centavos "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        varchar reason "varchar(255)"
-        timestamp created_at
+        bigint id PK "bigint"
+        bigint charge_id FK "bigint"
+        bigint before_centavos "bigint"
+        bigint after_centavos "bigint"
+        bigint user_id FK "bigint"
+        varchar reason "character varying(255)"
+        timestamp created_at "timestamp(0) without time zone"
     }
     cash_reconciliations {
-        bigint id PK "bigint unsigned"
-        bigint cashier_id FK, UK "bigint unsigned"
-        date business_date UK
-        json collections
-        decimal counted_cash "decimal(12,2)"
-        varchar note "varchar(500)"
-        timestamp created_at
-        timestamp updated_at
-        decimal variance "decimal(14,2)"
+        bigint id PK "bigint"
+        bigint cashier_id UK, FK "bigint"
+        date business_date UK "date"
+        json collections "json"
+        numeric counted_cash "numeric(12,2)"
+        varchar note "character varying(500)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        numeric variance "numeric(14,2)"
     }
     financial_requests {
-        bigint id PK "bigint unsigned"
-        varchar kind "varchar(255)"
-        bigint student_id FK "bigint unsigned"
-        bigint trainee_id FK "bigint unsigned"
-        json details
-        bigint requested_by FK "bigint unsigned"
-        bigint approved_by FK "bigint unsigned"
-        bigint charge_id FK "bigint unsigned"
-        bigint payment_id FK "bigint unsigned"
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        varchar kind "character varying(255)"
+        bigint student_id FK "bigint"
+        bigint trainee_id FK "bigint"
+        json details "json"
+        bigint requested_by FK "bigint"
+        bigint approved_by FK "bigint"
+        bigint charge_id FK "bigint"
+        bigint payment_id FK "bigint"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     receipt_counter {
-        bigint id PK "bigint unsigned"
-        bigint last_number "bigint unsigned"
+        bigint id PK "bigint"
+        bigint last_number "bigint"
     }
     financial_migration_totals {
-        varchar department PK "varchar(255)"
-        bigint assessed
-        bigint gross
-        bigint voided
-        bigint old_balance
-        bigint new_balance
-        bigint unapplied
-        bigint allocated
-        bigint receipts_for_review "bigint unsigned"
-        bigint fee_discrepancies "bigint unsigned"
+        varchar department PK "character varying(255)"
+        bigint assessed "bigint"
+        bigint gross "bigint"
+        bigint voided "bigint"
+        bigint old_balance "bigint"
+        bigint new_balance "bigint"
+        bigint unapplied "bigint"
+        bigint allocated "bigint"
+        bigint receipts_for_review "bigint"
+        bigint fee_discrepancies "bigint"
     }
     enrollment_fee_reviews {
-        bigint enrollment_id PK "bigint unsigned"
-        bigint student_id "bigint unsigned"
-        decimal legacy_fee "decimal(10,2)"
-        decimal linked_charge "decimal(10,2)"
+        bigint enrollment_id PK "bigint"
+        bigint student_id "bigint"
+        numeric legacy_fee "numeric(10,2)"
+        numeric linked_charge "numeric(10,2)"
     }
     users {
-        bigint id PK "bigint unsigned"
-        varchar name "varchar(255)"
-        varchar email UK "varchar(255)"
-        varchar role "varchar(20)"
-        tinyint is_active "tinyint(1)"
-        timestamp email_verified_at
-        varchar password "varchar(255)"
-        varchar remember_token "varchar(100)"
-        timestamp created_at
-        timestamp updated_at
-        varchar google_id UK "varchar(255)"
+        bigint id PK "bigint"
+        varchar name "character varying(255)"
+        varchar email UK "character varying(255)"
+        varchar role "character varying(20), legacy"
+        boolean is_active "boolean"
+        timestamp email_verified_at "timestamp(0) without time zone"
+        varchar password "character varying(255)"
+        varchar remember_token "character varying(100)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar google_id UK "character varying(255)"
     }
     course_enrollments {
-        bigint id PK "bigint unsigned"
-        bigint trainee_id FK "bigint unsigned"
-        bigint course_id FK "bigint unsigned"
-        varchar program_type "varchar(30)"
-        date enrolled_at
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        text training_purpose
-        varchar preferred_schedule "varchar(20)"
-        varchar preferred_transmission "varchar(20)"
-        varchar preferred_day "varchar(15)"
-        date preferred_date
-        time preferred_time
-        varchar review_status "varchar(24)"
-        text review_note
-        bigint reviewed_by FK "bigint unsigned"
-        timestamp reviewed_at
+        bigint id PK "bigint"
+        bigint trainee_id FK "bigint"
+        bigint course_id FK "bigint"
+        varchar program_type "character varying(30)"
+        date enrolled_at "date"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        text training_purpose "text"
+        varchar preferred_schedule "character varying(20)"
+        varchar preferred_transmission "character varying(20)"
+        varchar preferred_day "character varying(15)"
+        date preferred_date "date"
+        time preferred_time "time(0) without time zone"
+        varchar review_status "character varying(24)"
+        text review_note "text"
+        bigint reviewed_by FK "bigint"
+        timestamp reviewed_at "timestamp(0) without time zone"
     }
     enrollments {
-        bigint id PK "bigint unsigned"
-        bigint student_id FK, UK "bigint unsigned"
-        bigint section_id FK "bigint unsigned"
-        decimal fee "decimal(10,2)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        varchar review_status "varchar(24)"
-        text review_note
-        bigint reviewed_by FK "bigint unsigned"
-        timestamp reviewed_at
-        bigint academic_term_id FK, UK "bigint unsigned"
+        bigint id PK "bigint"
+        bigint student_id UK, FK "bigint"
+        bigint section_id FK "bigint"
+        numeric fee "numeric(10,2), legacy"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar review_status "character varying(24)"
+        text review_note "text"
+        bigint reviewed_by FK "bigint"
+        timestamp reviewed_at "timestamp(0) without time zone"
+        bigint academic_term_id UK, FK "bigint"
     }
     students {
-        bigint id PK "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        varchar lrn UK "varchar(12)"
-        varchar guardian_name "varchar(255)"
-        varchar guardian_contact "varchar(30)"
-        varchar grade_level "varchar(2)"
-        varchar strand "varchar(20)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        varchar learner_entry_type "varchar(40)"
-        varchar program_track "varchar(20)"
-        varchar religion "varchar(100)"
-        json learner_classifications
-        varchar classification_details "varchar(255)"
-        tinyint permanent_address_same_as_current "tinyint(1)"
-        varchar permanent_house_no "varchar(255)"
-        varchar permanent_street_name "varchar(255)"
-        varchar permanent_barangay "varchar(255)"
-        varchar permanent_city "varchar(255)"
-        varchar permanent_province "varchar(255)"
-        varchar permanent_country "varchar(255)"
-        varchar permanent_zip_code "varchar(20)"
-        text permanent_address
-        varchar father_name "varchar(255)"
-        varchar mother_maiden_name "varchar(255)"
-        text guardian_address
-        varchar last_grade_level_completed "varchar(30)"
-        varchar last_school_attended "varchar(255)"
-        varchar last_school_year_completed "varchar(9)"
-        json documents_submitted
-        bigint person_id FK, UK "bigint unsigned"
+        bigint id PK "bigint"
+        bigint user_id FK "bigint"
+        varchar lrn UK "character varying(12)"
+        varchar guardian_name "character varying(255)"
+        varchar guardian_contact "character varying(30)"
+        varchar grade_level "character varying(2)"
+        varchar strand "character varying(20)"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar learner_entry_type "character varying(40)"
+        varchar program_track "character varying(20)"
+        varchar religion "character varying(100)"
+        json learner_classifications "json"
+        varchar classification_details "character varying(255)"
+        boolean permanent_address_same_as_current "boolean"
+        varchar permanent_house_no "character varying(255)"
+        varchar permanent_street_name "character varying(255)"
+        varchar permanent_barangay "character varying(255)"
+        varchar permanent_city "character varying(255)"
+        varchar permanent_province "character varying(255)"
+        varchar permanent_country "character varying(255)"
+        varchar permanent_zip_code "character varying(20)"
+        text permanent_address "text"
+        varchar father_name "character varying(255)"
+        varchar mother_maiden_name "character varying(255)"
+        text guardian_address "text"
+        varchar last_grade_level_completed "character varying(30)"
+        varchar last_school_attended "character varying(255)"
+        varchar last_school_year_completed "character varying(9)"
+        json documents_submitted "json"
+        bigint person_id UK, FK "bigint"
     }
     trainees {
-        bigint id PK "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        varchar license_no "varchar(50)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        varchar middle_initial "varchar(10)"
-        varchar marital_status "varchar(30)"
-        varchar highest_education "varchar(100)"
-        varchar facebook_account "varchar(255)"
-        varchar contact_person "varchar(255)"
-        varchar contact_person_no "varchar(30)"
-        varchar lto_client_id "varchar(50)"
-        bigint person_id FK, UK "bigint unsigned"
-        varchar student_permit_no "varchar(50)"
+        bigint id PK "bigint"
+        bigint user_id FK "bigint"
+        varchar license_no "character varying(50)"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar middle_initial "character varying(10)"
+        varchar marital_status "character varying(30)"
+        varchar highest_education "character varying(100)"
+        varchar facebook_account "character varying(255)"
+        varchar contact_person "character varying(255)"
+        varchar contact_person_no "character varying(30)"
+        varchar lto_client_id "character varying(50)"
+        bigint person_id UK, FK "bigint"
+        varchar student_permit_no "character varying(50)"
     }
     users ||--o{ cash_reconciliations : "cashier_id"
     charges ||--o{ charge_adjustments : "charge_id"
@@ -1436,115 +1550,115 @@ erDiagram
     payments |o..o{ financial_requests : "details.payment_id (logical)"
 ```
 
-## Document management, announcements, and notifications
+## Module F – Documents and Notifications
 
 Primary entities: `documents`, `announcements`, `learner_notices`, `schedule_notices`. Referenced parents are included with their actual attributes. The overall diagram also shows audit-source references.
 
 ```mermaid
 erDiagram
     documents {
-        bigint id PK "bigint unsigned"
-        varchar documentable_type "varchar(255)"
-        bigint documentable_id "bigint unsigned"
-        varchar title "varchar(255)"
-        varchar path "varchar(255)"
-        varchar original_name "varchar(255)"
-        bigint uploaded_by FK "bigint unsigned"
-        timestamp created_at
-        timestamp updated_at
-        varchar review_status "varchar(24)"
-        text review_note
-        bigint reviewed_by FK "bigint unsigned"
-        timestamp reviewed_at
+        bigint id PK "bigint"
+        varchar documentable_type "character varying(255)"
+        bigint documentable_id "bigint"
+        varchar title "character varying(255)"
+        varchar path "character varying(255)"
+        varchar original_name "character varying(255)"
+        bigint uploaded_by FK "bigint"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar review_status "character varying(24)"
+        text review_note "text"
+        bigint reviewed_by FK "bigint"
+        timestamp reviewed_at "timestamp(0) without time zone"
     }
     announcements {
-        bigint id PK "bigint unsigned"
-        varchar title "varchar(255)"
-        text body
-        varchar audience "varchar(10)"
-        bigint created_by FK "bigint unsigned"
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        varchar title "character varying(255)"
+        text body "text"
+        varchar audience "character varying(10)"
+        bigint created_by FK "bigint"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     learner_notices {
-        bigint id PK "bigint unsigned"
-        bigint sender_id FK "bigint unsigned"
-        bigint recipient_id FK "bigint unsigned"
-        varchar subject "varchar(150)"
-        text message
-        timestamp created_at
-        timestamp read_at
+        bigint id PK "bigint"
+        bigint sender_id FK "bigint"
+        bigint recipient_id FK "bigint"
+        varchar subject "character varying(150)"
+        text message "text"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp read_at "timestamp(0) without time zone"
     }
     schedule_notices {
-        bigint id PK "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        text message
-        timestamp created_at
-        timestamp updated_at
+        bigint id PK "bigint"
+        bigint user_id FK "bigint"
+        text message "text"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
     }
     users {
-        bigint id PK "bigint unsigned"
-        varchar name "varchar(255)"
-        varchar email UK "varchar(255)"
-        varchar role "varchar(20)"
-        tinyint is_active "tinyint(1)"
-        timestamp email_verified_at
-        varchar password "varchar(255)"
-        varchar remember_token "varchar(100)"
-        timestamp created_at
-        timestamp updated_at
-        varchar google_id UK "varchar(255)"
+        bigint id PK "bigint"
+        varchar name "character varying(255)"
+        varchar email UK "character varying(255)"
+        varchar role "character varying(20), legacy"
+        boolean is_active "boolean"
+        timestamp email_verified_at "timestamp(0) without time zone"
+        varchar password "character varying(255)"
+        varchar remember_token "character varying(100)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar google_id UK "character varying(255)"
     }
     students {
-        bigint id PK "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        varchar lrn UK "varchar(12)"
-        varchar guardian_name "varchar(255)"
-        varchar guardian_contact "varchar(30)"
-        varchar grade_level "varchar(2)"
-        varchar strand "varchar(20)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        varchar learner_entry_type "varchar(40)"
-        varchar program_track "varchar(20)"
-        varchar religion "varchar(100)"
-        json learner_classifications
-        varchar classification_details "varchar(255)"
-        tinyint permanent_address_same_as_current "tinyint(1)"
-        varchar permanent_house_no "varchar(255)"
-        varchar permanent_street_name "varchar(255)"
-        varchar permanent_barangay "varchar(255)"
-        varchar permanent_city "varchar(255)"
-        varchar permanent_province "varchar(255)"
-        varchar permanent_country "varchar(255)"
-        varchar permanent_zip_code "varchar(20)"
-        text permanent_address
-        varchar father_name "varchar(255)"
-        varchar mother_maiden_name "varchar(255)"
-        text guardian_address
-        varchar last_grade_level_completed "varchar(30)"
-        varchar last_school_attended "varchar(255)"
-        varchar last_school_year_completed "varchar(9)"
-        json documents_submitted
-        bigint person_id FK, UK "bigint unsigned"
+        bigint id PK "bigint"
+        bigint user_id FK "bigint"
+        varchar lrn UK "character varying(12)"
+        varchar guardian_name "character varying(255)"
+        varchar guardian_contact "character varying(30)"
+        varchar grade_level "character varying(2)"
+        varchar strand "character varying(20)"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar learner_entry_type "character varying(40)"
+        varchar program_track "character varying(20)"
+        varchar religion "character varying(100)"
+        json learner_classifications "json"
+        varchar classification_details "character varying(255)"
+        boolean permanent_address_same_as_current "boolean"
+        varchar permanent_house_no "character varying(255)"
+        varchar permanent_street_name "character varying(255)"
+        varchar permanent_barangay "character varying(255)"
+        varchar permanent_city "character varying(255)"
+        varchar permanent_province "character varying(255)"
+        varchar permanent_country "character varying(255)"
+        varchar permanent_zip_code "character varying(20)"
+        text permanent_address "text"
+        varchar father_name "character varying(255)"
+        varchar mother_maiden_name "character varying(255)"
+        text guardian_address "text"
+        varchar last_grade_level_completed "character varying(30)"
+        varchar last_school_attended "character varying(255)"
+        varchar last_school_year_completed "character varying(9)"
+        json documents_submitted "json"
+        bigint person_id UK, FK "bigint"
     }
     trainees {
-        bigint id PK "bigint unsigned"
-        bigint user_id FK "bigint unsigned"
-        varchar license_no "varchar(50)"
-        varchar status "varchar(20)"
-        timestamp created_at
-        timestamp updated_at
-        varchar middle_initial "varchar(10)"
-        varchar marital_status "varchar(30)"
-        varchar highest_education "varchar(100)"
-        varchar facebook_account "varchar(255)"
-        varchar contact_person "varchar(255)"
-        varchar contact_person_no "varchar(30)"
-        varchar lto_client_id "varchar(50)"
-        bigint person_id FK, UK "bigint unsigned"
-        varchar student_permit_no "varchar(50)"
+        bigint id PK "bigint"
+        bigint user_id FK "bigint"
+        varchar license_no "character varying(50)"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar middle_initial "character varying(10)"
+        varchar marital_status "character varying(30)"
+        varchar highest_education "character varying(100)"
+        varchar facebook_account "character varying(255)"
+        varchar contact_person "character varying(255)"
+        varchar contact_person_no "character varying(30)"
+        varchar lto_client_id "character varying(50)"
+        bigint person_id UK, FK "bigint"
+        varchar student_permit_no "character varying(50)"
     }
     users |o--o{ announcements : "created_by"
     users |o--o{ documents : "reviewed_by"
@@ -1554,4 +1668,248 @@ erDiagram
     users ||--o{ schedule_notices : "user_id"
     students |o..o{ documents : "documentable_id (logical)"
     trainees |o..o{ documents : "documentable_id (logical)"
+```
+
+## Module G – Academic Grading and Assessment
+
+The three revision references identify the exact evidence for a released final grade. Each term revision can support several historical final revisions. The classification code and teaching assignment are application-level matches. Ordered composite keys appear in the [dictionary](DATA_DICTIONARY.md).
+
+```mermaid
+erDiagram
+    academic_terms {
+        bigint id PK "bigint"
+        varchar school_year UK "character varying(9)"
+        varchar semester UK "character varying(255)"
+        date start_date "date"
+        date end_date "date"
+        varchar status "character varying(255)"
+        smallint active_slot UK "smallint"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+    }
+    subjects {
+        bigint id PK "bigint"
+        varchar code UK "character varying(30)"
+        varchar name "character varying(255)"
+        varchar grade_level "character varying(2)"
+        varchar strand "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        smallint semester_number "smallint"
+    }
+    sections {
+        bigint id PK "bigint"
+        varchar name "character varying(255)"
+        varchar grade_level "character varying(2)"
+        varchar strand "character varying(20)"
+        varchar adviser "character varying(255), legacy"
+        varchar room "character varying(50), legacy"
+        integer capacity "integer"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        bigint adviser_id FK "bigint"
+        bigint room_id FK "bigint"
+    }
+    enrollments {
+        bigint id PK "bigint"
+        bigint student_id UK, FK "bigint"
+        bigint section_id FK "bigint"
+        numeric fee "numeric(10,2), legacy"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar review_status "character varying(24)"
+        text review_note "text"
+        bigint reviewed_by FK "bigint"
+        timestamp reviewed_at "timestamp(0) without time zone"
+        bigint academic_term_id UK, FK "bigint"
+    }
+    users {
+        bigint id PK "bigint"
+        varchar name "character varying(255)"
+        varchar email UK "character varying(255)"
+        varchar role "character varying(20), legacy"
+        boolean is_active "boolean"
+        timestamp email_verified_at "timestamp(0) without time zone"
+        varchar password "character varying(255)"
+        varchar remember_token "character varying(100)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar google_id UK "character varying(255)"
+    }
+    teachers {
+        bigint user_id PK, FK "bigint"
+    }
+    students {
+        bigint id PK "bigint"
+        bigint user_id FK "bigint"
+        varchar lrn UK "character varying(12)"
+        varchar guardian_name "character varying(255)"
+        varchar guardian_contact "character varying(30)"
+        varchar grade_level "character varying(2)"
+        varchar strand "character varying(20)"
+        varchar status "character varying(20)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        varchar learner_entry_type "character varying(40)"
+        varchar program_track "character varying(20)"
+        varchar religion "character varying(100)"
+        json learner_classifications "json"
+        varchar classification_details "character varying(255)"
+        boolean permanent_address_same_as_current "boolean"
+        varchar permanent_house_no "character varying(255)"
+        varchar permanent_street_name "character varying(255)"
+        varchar permanent_barangay "character varying(255)"
+        varchar permanent_city "character varying(255)"
+        varchar permanent_province "character varying(255)"
+        varchar permanent_country "character varying(255)"
+        varchar permanent_zip_code "character varying(20)"
+        text permanent_address "text"
+        varchar father_name "character varying(255)"
+        varchar mother_maiden_name "character varying(255)"
+        text guardian_address "text"
+        varchar last_grade_level_completed "character varying(30)"
+        varchar last_school_attended "character varying(255)"
+        varchar last_school_year_completed "character varying(9)"
+        json documents_submitted "json"
+        bigint person_id UK, FK "bigint"
+    }
+    class_schedules {
+        bigint id PK "bigint"
+        bigint section_id FK "bigint"
+        bigint subject_id FK "bigint"
+        bigint teacher_id FK "bigint"
+        varchar room "character varying(50), legacy"
+        varchar day "character varying(12)"
+        time start_time "time(0) without time zone"
+        time end_time "time(0) without time zone"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+        bigint academic_term_id FK "bigint"
+        bigint room_id FK "bigint"
+    }
+    grading_policies {
+        bigint id PK "bigint"
+        varchar version UK "character varying(255)"
+        varchar curriculum "character varying(255)"
+        varchar school_year "character varying(9)"
+        smallint grade_level "smallint"
+        varchar method "character varying(20)"
+        smallint passing_grade "smallint"
+        boolean enabled "boolean"
+    }
+    grading_classifications {
+        bigint id PK "bigint"
+        bigint grading_policy_id UK, FK "bigint"
+        varchar code UK "character varying(80)"
+        boolean enabled "boolean"
+    }
+    grading_component_weights {
+        bigint id PK "bigint"
+        bigint grading_classification_id UK, FK "bigint"
+        varchar component UK "character varying(12)"
+        smallint weight "smallint"
+    }
+    grading_transmutations {
+        bigint id PK "bigint"
+        bigint grading_policy_id UK, FK "bigint"
+        smallint lower_hundredths "smallint"
+        smallint grade UK "smallint"
+    }
+    class_gradebooks {
+        bigint id PK "bigint"
+        bigint grading_policy_id FK "bigint"
+        bigint academic_term_id UK, FK "bigint"
+        bigint section_id UK, FK "bigint"
+        bigint subject_id UK, FK "bigint"
+        varchar classification "character varying(255)"
+        smallint grading_period UK "smallint"
+        varchar status "character varying(255)"
+        bigint submitted_by FK "bigint"
+        bigint reviewed_by FK "bigint"
+        text review_note "text"
+        varchar submission_digest "character varying(64)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+    }
+    assessment_activities {
+        bigint id PK "bigint"
+        bigint class_gradebook_id FK "bigint"
+        varchar title "character varying(255)"
+        varchar component "character varying(12)"
+        date assessed_on "date"
+        numeric maximum "numeric(10,2)"
+    }
+    assessment_scores {
+        bigint id PK "bigint"
+        bigint assessment_activity_id UK, FK "bigint"
+        bigint enrollment_id UK, FK "bigint"
+        numeric score "numeric(10,2)"
+    }
+    term_grade_revisions {
+        bigint id PK "bigint"
+        bigint class_gradebook_id UK, FK "bigint"
+        bigint enrollment_id UK, FK "bigint"
+        integer revision UK "integer"
+        numeric initial "numeric(5,2)"
+        smallint grade "smallint"
+        json evidence "json"
+        bigint approved_by FK "bigint"
+        timestamp approved_at "timestamp(0) without time zone"
+    }
+    final_grade_revisions {
+        bigint id PK "bigint"
+        bigint first_revision_id UK, FK "bigint"
+        bigint second_revision_id UK, FK "bigint"
+        bigint third_revision_id UK, FK "bigint"
+        smallint grade "smallint"
+        timestamp approved_at "timestamp(0) without time zone"
+    }
+    grade_corrections {
+        bigint id PK "bigint"
+        bigint assessment_score_id FK "bigint"
+        numeric previous "numeric(10,2)"
+        numeric proposed "numeric(10,2)"
+        text reason "text"
+        varchar supporting_reference "character varying(255)"
+        bigint requested_by FK "bigint"
+        bigint reviewed_by FK "bigint"
+        varchar status "character varying(255)"
+        timestamp created_at "timestamp(0) without time zone"
+        timestamp updated_at "timestamp(0) without time zone"
+    }
+    grading_policies ||--o{ grading_classifications : "grading_policy_id"
+    grading_classifications ||--o{ grading_component_weights : "grading_classification_id"
+    grading_policies ||--o{ grading_transmutations : "grading_policy_id"
+    grading_policies ||--o{ class_gradebooks : "grading_policy_id"
+    academic_terms ||--o{ class_gradebooks : "academic_term_id"
+    sections ||--o{ class_gradebooks : "section_id"
+    subjects ||--o{ class_gradebooks : "subject_id"
+    users |o--o{ class_gradebooks : "submitted_by"
+    users |o--o{ class_gradebooks : "reviewed_by"
+    class_gradebooks ||--o{ assessment_activities : "class_gradebook_id"
+    assessment_activities ||--o{ assessment_scores : "assessment_activity_id"
+    enrollments ||--o{ assessment_scores : "enrollment_id"
+    class_gradebooks ||--o{ term_grade_revisions : "class_gradebook_id"
+    enrollments ||--o{ term_grade_revisions : "enrollment_id"
+    users ||--o{ term_grade_revisions : "approved_by"
+    term_grade_revisions ||--o{ final_grade_revisions : "first_revision_id"
+    term_grade_revisions ||--o{ final_grade_revisions : "second_revision_id"
+    term_grade_revisions ||--o{ final_grade_revisions : "third_revision_id"
+    assessment_scores ||--o{ grade_corrections : "assessment_score_id"
+    users ||--o{ grade_corrections : "requested_by"
+    users |o--o{ grade_corrections : "reviewed_by"
+    academic_terms |o--o{ class_schedules : "academic_term_id"
+    sections ||--o{ class_schedules : "section_id"
+    subjects ||--o{ class_schedules : "subject_id"
+    teachers |o--o{ class_schedules : "teacher_id"
+    academic_terms ||--o{ enrollments : "academic_term_id"
+    users |o--o{ enrollments : "reviewed_by"
+    sections ||--o{ enrollments : "section_id"
+    students ||--o{ enrollments : "student_id"
+    teachers |o--o{ sections : "adviser_id"
+    users |o--o{ students : "user_id"
+    users ||--o| teachers : "user_id"
+    grading_classifications ||..o{ class_gradebooks : "policy and classification code"
+    teachers }o..o{ class_gradebooks : "eligible by scheduled assignment"
 ```

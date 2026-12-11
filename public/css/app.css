@@ -107,6 +107,27 @@ article.notice-unread h3 { font-weight: 700; }
 .note { border-left: 4px solid var(--accent); border-radius: 0 8px 8px 0; padding: .7rem .9rem; background: #edf5ff; font-size: .9rem; }
 
 /* Buttons, links, forms */
+.audit-fields { display: grid; gap: .85rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+.audit-fields > div { min-width: 0; }
+.audit-log td { overflow-wrap: anywhere; }
+.audit-log summary { cursor: pointer; color: var(--dctr-blue); }
+.audit-log pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 32rem; margin: .5rem 0 0; }
+.driving-records form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    align-items: end;
+    gap: .85rem 1rem;
+}
+.driving-records form label { min-width: 0; font-weight: 600; font-size: .88rem; }
+.driving-records form label :is(input, select) { margin-top: .3rem; width: 100%; min-width: 0; }
+.driving-records .record-actions { grid-column: 1 / -1; }
+.driving-records form > button { justify-self: start; }
+.driving-records .record-entry { border-top: 1px solid var(--line); padding: .8rem 0; }
+.driving-records summary { font-weight: 650; overflow-wrap: anywhere; }
+.driving-records summary span { display: inline-block; margin-left: .5rem; font-weight: 400; color: var(--muted); }
+.driving-records .record-entry form { margin: .8rem 0; }
+.driving-records .record-entry h3 { margin: 1.2rem 0 .5rem; font-size: 1rem; }
+.driving-records .record-entry[open] summary { margin-bottom: .8rem; }
 .btn { min-height: 40px; border-radius: 11px; font-weight: 600; }
 .btn-sm { min-height: 34px; border-radius: 7px; }
 .btn-accent { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }

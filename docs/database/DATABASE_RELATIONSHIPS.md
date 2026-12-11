@@ -1,6 +1,6 @@
 # Database relationships
 
-MySQL enforces the following 81 foreign keys. Read the first cardinality from child to parent and the second from parent to children. Parent participation is optional in every relationship. A unique composite index does not make any single member unique. Actions below are those reported by MySQL, including NO ACTION.
+PostgreSQL enforces the following 102 foreign keys. Read the first cardinality from child to parent and the second from parent to children. Parent participation is optional in every relationship. A unique composite index does not make any single member unique. Actions below are those reported by PostgreSQL, including NO ACTION.
 
 | Parent key | Child column | Parents / child | Children / parent | ON UPDATE | ON DELETE | Constraint | Meaning |
 |---|---|---|---|---|---|---|---|
@@ -85,10 +85,31 @@ MySQL enforces the following 81 foreign keys. Read the first cardinality from ch
 | `instructors.id` | `training_sessions.instructor_id` | 1 | 0–many | NO ACTION | RESTRICT | `training_sessions_instructor_id_foreign` | Driving instructor assigned to the training. |
 | `tdc_lectures.id` | `training_sessions.lecture_id` | 0–1 | 0–many | NO ACTION | NO ACTION | `training_sessions_lecture_id_foreign` | Group lecture that generated the individual attendance slot. |
 | `vehicles.id` | `training_sessions.vehicle_id` | 0–1 | 0–many | NO ACTION | SET NULL | `training_sessions_vehicle_id_foreign` | Vehicle booked for this lesson. |
+| `grading_policies.id` | `grading_classifications.grading_policy_id` | 1 | 0–many | NO ACTION | NO ACTION | `grading_classifications_grading_policy_id_foreign` | Identifies the related grading policies record. |
+| `grading_classifications.id` | `grading_component_weights.grading_classification_id` | 1 | 0–many | NO ACTION | NO ACTION | `grading_component_weights_grading_classification_id_foreign` | Identifies the related grading classifications record. |
+| `grading_policies.id` | `grading_transmutations.grading_policy_id` | 1 | 0–many | NO ACTION | NO ACTION | `grading_transmutations_grading_policy_id_foreign` | Identifies the related grading policies record. |
+| `grading_policies.id` | `class_gradebooks.grading_policy_id` | 1 | 0–many | NO ACTION | NO ACTION | `class_gradebooks_grading_policy_id_foreign` | Identifies the related grading policies record. |
+| `academic_terms.id` | `class_gradebooks.academic_term_id` | 1 | 0–many | NO ACTION | NO ACTION | `class_gradebooks_academic_term_id_foreign` | Identifies the related academic terms record. |
+| `sections.id` | `class_gradebooks.section_id` | 1 | 0–many | NO ACTION | NO ACTION | `class_gradebooks_section_id_foreign` | Identifies the related sections record. |
+| `subjects.id` | `class_gradebooks.subject_id` | 1 | 0–many | NO ACTION | NO ACTION | `class_gradebooks_subject_id_foreign` | Identifies the related subjects record. |
+| `users.id` | `class_gradebooks.submitted_by` | 0–1 | 0–many | NO ACTION | NO ACTION | `class_gradebooks_submitted_by_foreign` | Account that submitted this class record. |
+| `users.id` | `class_gradebooks.reviewed_by` | 0–1 | 0–many | NO ACTION | NO ACTION | `class_gradebooks_reviewed_by_foreign` | Account responsible for the review decision. |
+| `class_gradebooks.id` | `assessment_activities.class_gradebook_id` | 1 | 0–many | NO ACTION | NO ACTION | `assessment_activities_class_gradebook_id_foreign` | Identifies the related class gradebooks record. |
+| `assessment_activities.id` | `assessment_scores.assessment_activity_id` | 1 | 0–many | NO ACTION | NO ACTION | `assessment_scores_assessment_activity_id_foreign` | Identifies the related assessment activities record. |
+| `enrollments.id` | `assessment_scores.enrollment_id` | 1 | 0–many | NO ACTION | NO ACTION | `assessment_scores_enrollment_id_foreign` | Identifies the related enrollments record. |
+| `class_gradebooks.id` | `term_grade_revisions.class_gradebook_id` | 1 | 0–many | NO ACTION | NO ACTION | `term_grade_revisions_class_gradebook_id_foreign` | Identifies the related class gradebooks record. |
+| `enrollments.id` | `term_grade_revisions.enrollment_id` | 1 | 0–many | NO ACTION | NO ACTION | `term_grade_revisions_enrollment_id_foreign` | Identifies the related enrollments record. |
+| `users.id` | `term_grade_revisions.approved_by` | 1 | 0–many | NO ACTION | NO ACTION | `term_grade_revisions_approved_by_foreign` | Approving School Head account. |
+| `term_grade_revisions.id` | `final_grade_revisions.first_revision_id` | 1 | 0–many | NO ACTION | NO ACTION | `final_grade_revisions_first_revision_id_foreign` | Identifies the related term grade revisions record. |
+| `term_grade_revisions.id` | `final_grade_revisions.second_revision_id` | 1 | 0–many | NO ACTION | NO ACTION | `final_grade_revisions_second_revision_id_foreign` | Identifies the related term grade revisions record. |
+| `term_grade_revisions.id` | `final_grade_revisions.third_revision_id` | 1 | 0–many | NO ACTION | NO ACTION | `final_grade_revisions_third_revision_id_foreign` | Identifies the related term grade revisions record. |
+| `assessment_scores.id` | `grade_corrections.assessment_score_id` | 1 | 0–many | NO ACTION | NO ACTION | `grade_corrections_assessment_score_id_foreign` | Identifies the related assessment scores record. |
+| `users.id` | `grade_corrections.requested_by` | 1 | 0–many | NO ACTION | NO ACTION | `grade_corrections_requested_by_foreign` | Account initiating the correction. |
+| `users.id` | `grade_corrections.reviewed_by` | 0–1 | 0–many | NO ACTION | NO ACTION | `grade_corrections_reviewed_by_foreign` | Account responsible for the review decision. |
 
 ## Application references without foreign keys
 
-Neither update nor delete propagates through these references in MySQL. A stored reference can outlive its source. For polymorphic owners, at most one of the two possible parent types applies to a row.
+Neither update nor delete propagates through these references in PostgreSQL. A stored reference can outlive its source. For polymorphic owners, at most one of the two possible parent types applies to a row.
 
 | Intended parent | Child / reference | Parents of this type / child | Children / parent | Resolution |
 |---|---|---|---|---|
@@ -130,3 +151,5 @@ Neither update nor delete propagates through these references in MySQL. A stored
 - A receipt can pay several charges and a charge can receive several receipts through allocation lines. The ledger checks that both account discriminators and IDs match. It also keeps the payment on each allocation consistent with its event.
 - An assessment on a certificate must belong to that same course enrollment; the issuance transaction performs this check. Revision chains use driving_assessments.corrects_id. Reissued certificates remain associated through the enrollment and event history.
 - Migration totals are classified by department; receipt_counter is a sequence source. Neither table is a parent of individual receipt rows. Collections and migration snapshots are historical values, not live entity links.
+
+A class book resolves its classification by policy ID and classification code. Its teacher authorization uses the class timetable for the section, subject and enrollment term. The application checks that the three final revision references select the same learner, subject and policy in period order. The physical foreign keys enforce existence of the referenced rows. A correction reaches the learner and subject through its score, activity and class book.
