@@ -53,6 +53,11 @@ class CourseEnrollment extends Model
 
     public function getCompletedMinutesAttribute(): int
     {
+        // A preloaded SUM is null when no sessions qualify. That still means zero minutes.
+        if (array_key_exists('credited_minutes', $this->attributes)) {
+            return (int) $this->attributes['credited_minutes'];
+        }
+
         return (int)$this->sessions()->credited()->sum('actual_minutes');
     }
 

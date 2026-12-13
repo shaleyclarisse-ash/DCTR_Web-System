@@ -18,6 +18,7 @@ use App\Models\Vehicle;
 use App\Support\Options;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
@@ -78,7 +79,7 @@ class DashboardController extends Controller
                 $start = Carbon::createMidnightDate((int) substr($d['financeYear'], 0, 4), 6, 1);
                 $financeDates = [$start->toDateString(), $start->copy()->addYear()->subSecond()->toDateTimeString()];
             }
-            $d['attendanceToday'] = $this->attendanceToday();
+            $d['attendanceToday'] = $this->attendanceToday($active);
         }
 
         // ---------------- Senior High School ----------------
@@ -139,7 +140,8 @@ class DashboardController extends Controller
                 ->where('status', 'scheduled')->whereBetween('session_date', [today(), today()->addDays(7)])
                 ->orderBy('session_date')->orderBy('start_time')->take(8)->get();
 
-            $d['progress'] = $courses->with('trainee', 'course')->withCount('completedSessions')
+            $d['progress'] = $courses->with('trainee', 'course')
+                ->withSum(['sessions as credited_minutes' => fn ($sessions) => $sessions->credited()], 'actual_minutes')
                 ->where('status', 'ongoing')->latest('id')->take(6)->get();
         }
 
@@ -160,22 +162,54 @@ class DashboardController extends Controller
         $d['monthLabels'] = $months->map(fn ($m) => $m->format('M Y'))->all();
         $d['monthValues'] = $months->map(fn ($m) => (float) ($byMonth[$m->format('Y-m')] ?? collect())->sum('amount')-($refundMonths[$m->format('Y-m')] ?? collect())->sum('centavos')/100)->all();
 
-        $accounts = collect();
-        foreach ($types as $type) {
-            $class = $type === 'student' ? Student::class : Trainee::class;
-            $class::withSum('charges as charged', 'amount')->withSum('payments as paid', 'amount')->get()
-                ->each(fn ($a) => $accounts->push([
-                    'type' => $type, 'id' => $a->id, 'name' => $a->full_name, 'balance' => $a->balance,
-                ]));
-        }
-        $owing = $accounts->where('balance', '>', 0);
-        $d['outstanding'] = $owing->sum('balance');
-        $d['withBalance'] = $owing->count();
-        $d['topBalances'] = $owing->sortByDesc('balance')->take(6);
+        $d += $this->outstandingBalances($types);
 
         $d['announcements'] = Announcement::visibleTo($user)->latest()->take(4)->get();
 
         return view('dashboard.staff', ['d' => $d]);
+    }
+
+    private function outstandingBalances(array $types): array
+    {
+        // Sum signed allocations first so installments and refunds never duplicate a charge.
+        $allocations = DB::table('payment_allocations')
+            ->selectRaw('charge_id, sum(centavos) as applied')
+            ->groupBy('charge_id');
+        $totalCents = 0;
+        $count = 0;
+        $top = collect();
+
+        foreach ($types as $type) {
+            $balances = DB::table('charges as c')
+                ->leftJoinSub($allocations, 'a', 'a.charge_id', '=', 'c.id')
+                ->where('c.payable_type', $type)
+                ->selectRaw('c.payable_id, sum(round(c.amount * 100, 0) - coalesce(a.applied, 0)) as balance_cents')
+                ->groupBy('c.payable_id');
+
+            // Count all current owners with a balance, but load only the six largest per department.
+            $owners = $type === 'student' ? Student::query() : Trainee::query();
+            $table = $owners->getModel()->getTable();
+            $rows = $owners->joinSub($balances, 'b', 'b.payable_id', '=', "$table.id")
+                ->where('b.balance_cents', '>', 0)
+                ->select("$table.*", 'b.balance_cents')
+                ->selectRaw('count(*) over () as owing_count, sum(b.balance_cents) over () as owing_cents')
+                ->orderByDesc('b.balance_cents')->orderBy("$table.id")->limit(6)->get();
+
+            $totalCents += (int) $rows->first()?->owing_cents;
+            $count += (int) $rows->first()?->owing_count;
+            foreach ($rows as $owner) {
+                $top->push([
+                    'type' => $type, 'id' => $owner->id, 'name' => $owner->full_name,
+                    'balance' => (int) $owner->balance_cents / 100,
+                ]);
+            }
+        }
+
+        return [
+            'outstanding' => $totalCents / 100,
+            'withBalance' => $count,
+            'topBalances' => $top->sortByDesc('balance')->take(6),
+        ];
     }
 
     private function financeYears(string $currentYear): Collection
@@ -195,7 +229,7 @@ class DashboardController extends Controller
         return $years->unique()->sortDesc()->values();
     }
 
-    private function attendanceToday(): array
+    private function attendanceToday(?AcademicTerm $active): array
     {
         $date = today()->toDateString();
         $records = StudentAttendance::whereDate('student_attendances.date', $date);
@@ -206,7 +240,6 @@ class DashboardController extends Controller
         $attended = ($marks['present'] ?? 0) + ($marks['late'] ?? 0);
         $marked = $attended + ($marks['absent'] ?? 0);
         $recorded = $records->get(['class_schedule_id', 'enrollment_id'])->groupBy('class_schedule_id');
-        $active = AcademicTerm::active();
         $schedules = ClassSchedule::with(['subject', 'section.enrollments' => fn ($query) => $query
             ->where('status', 'enrolled')->when($active, fn ($q) => $q->where('academic_term_id', $active->id), fn ($q) => $q->forSchoolYear(Options::schoolYear()))])
             ->when($active, fn ($q) => $q->forTerm($active))

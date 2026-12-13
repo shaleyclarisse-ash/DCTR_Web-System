@@ -61,6 +61,10 @@ class PaymentLedgerTest extends TestCase
         $this->actingAs($cashier)->post(route('payments.reverse', $first), ['reason' => 'Incorrect receipt'])->assertSessionHas('success');
         $this->actingAs($admin)->post(route('payments.approve', $first))->assertSessionHas('success');
         $this->assertSame(50.75, $student->balance);
+        $this->get(route('dashboard'))->assertOk()->assertViewHas('d', fn ($d) =>
+            $d['withBalance'] === 2 && $d['outstanding'] === 140.75
+            && $d['topBalances']->pluck('balance')->all() == [90, 50.75]
+        );
         $this->assertSame(3075, $student->financial_summary['voided']);
         $remainder = array_replace($data, ['amount' => '49.25', 'request_key' => (string) Str::uuid(), 'allocations' => [$a->id => '49.25']]);
         $this->actingAs($cashier)->post($refund, $remainder)->assertSessionHas('success');
@@ -72,6 +76,42 @@ class PaymentLedgerTest extends TestCase
             ->assertOk()->assertSeeTextInOrder(['Refunded', '₱90.00']);
         $this->post($url, $base + ['amount' => '1.01', 'allocations' => [$a->id => '1.02']])->assertSessionHasErrors('ledger');
         $this->assertDatabaseCount('payments', 2);
+    }
+
+    public function test_dashboard_query_count_does_not_grow_per_learner_or_course(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $course = \App\Models\Course::create(['code' => 'TDC', 'name' => 'Theory', 'required_minutes' => 900]);
+        $addPair = function (int $n) use ($course) {
+            $student = Student::create(['first_name' => 'Student', 'last_name' => "Sample $n"]);
+            $student->charges()->create(['description' => 'Tuition', 'amount' => $n]);
+            $trainee = Trainee::create(['first_name' => 'Trainee', 'last_name' => "Sample $n"]);
+            $trainee->charges()->create(['description' => 'Course', 'amount' => 10 * $n]);
+            $trainee->courseEnrollments()->create(['course_id' => $course->id, 'enrolled_at' => today()]);
+        };
+        $loadDashboard = function () {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $data = $this->get(route('dashboard'))->assertOk()->viewData('d');
+            DB::disableQueryLog();
+
+            return [count(DB::getQueryLog()), $data];
+        };
+
+        $addPair(1);
+        [$small] = $loadDashboard();
+        foreach (range(2, 10) as $n) {
+            $addPair($n);
+        }
+        [$large, $data] = $loadDashboard();
+        $this->assertLessThanOrEqual($small, $large);
+        $this->assertSame(20, $data['withBalance']);
+        $this->assertEquals(605, $data['outstanding']);
+        $this->assertEquals([100, 90, 80, 70, 60, 50], $data['topBalances']->pluck('balance')->all());
+        $this->assertSame(0, $data['progress']->first()->completed_minutes);
+
+        $this->actingAs($this->user('shs_staff'))->get(route('dashboard'))->assertOk()
+            ->assertViewHas('d', fn ($d) => $d['withBalance'] === 10 && $d['outstanding'] == 55);
     }
 
     public function test_registration_assesses_the_current_price_and_preserves_excess_as_credit(): void
