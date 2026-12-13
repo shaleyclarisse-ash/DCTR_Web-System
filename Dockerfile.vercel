@@ -1,0 +1,46 @@
+FROM node:24-bookworm-slim AS assets
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY vite.config.js ./
+COPY public/ public/
+COPY resources/ resources/
+RUN npm run build
+
+FROM dunglas/frankenphp:1-php8.5-bookworm AS runtime
+WORKDIR /app
+ENV DCTR_HTTPS=1
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && install-php-extensions pdo_pgsql gd zip intl bcmath
+COPY deploy/vercel/php.ini /usr/local/etc/php/conf.d/dctr.ini
+COPY deploy/vercel/Caddyfile /etc/frankenphp/Caddyfile
+
+FROM runtime AS build
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --prefer-dist --no-interaction --no-progress --no-scripts --no-autoloader
+COPY artisan ./
+COPY app/ app/
+COPY bootstrap/app.php bootstrap/providers.php bootstrap/
+COPY config/ config/
+COPY routes/ routes/
+COPY resources/ resources/
+COPY --from=assets /app/public/ public/
+RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
+    && composer dump-autoload --no-dev --optimize --no-scripts \
+    && composer check-platform-reqs --no-dev \
+    && php artisan package:discover
+
+# Exercise the actual HTTP server before shipping the image. No deployment secrets or database required.
+COPY deploy/vercel/check.php /tmp/check.php
+RUN set -eu; \
+    export APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')" \
+        APP_ENV=production APP_DEBUG=false SESSION_DRIVER=array CACHE_STORE=array \
+        DB_CONNECTION=sqlite DB_DATABASE=:memory: PORT=8080; \
+    frankenphp run --config /etc/frankenphp/Caddyfile & server=$!; \
+    trap 'kill "$server" 2>/dev/null || true' EXIT; \
+    php /tmp/check.php
+
+FROM runtime
+COPY --from=build --chown=www-data:www-data /app/ /app/
+CMD ["frankenphp", "run", "--config", "/etc/frankenphp/Caddyfile"]

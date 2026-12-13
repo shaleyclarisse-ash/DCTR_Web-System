@@ -35,7 +35,7 @@ Document files are outside PostgreSQL. Preserve documents.id, learner type/profi
 
 ## Vercel configuration gates
 
-Repository evidence: vercel.json routes dynamic requests to api/index.php and builds dist assets. Composer requires PHP ^8.3 and PhpSpreadsheet. Verify the selected Vercel PHP runtime against composer.lock, PDO PostgreSQL and workbook extensions using an isolated preview. Confirm durable external storage for uploaded files, persistent shared sessions/cache and writable ephemeral view/cache locations. The application’s HTTPS proxy flag does not verify database transport.
+Vercel uses the container preset and Dockerfile.vercel. FrankenPHP serves the public directory on the platform port. The image build checks Composer requirements and exercises the homepage, login page and stylesheet. Verify PostgreSQL connectivity, workbook generation, external uploads, shared sessions and cache, and writable temporary views in a preview. The application’s HTTPS proxy flag does not verify database transport.
 
 Have the deployment owner verify the Production project/domain, source SHA, APP_KEY continuity, APP_ENV=production, APP_DEBUG=false, correct DB_CONNECTION, DB_URL precedence or separate DB parameters, TLS CA/hostname validation, pooling mode/prepare compatibility, cookie/HTTPS settings, and any OAuth callback. Keep migration credentials separate from runtime credentials. Prevent build/setup hooks from invoking production migrations. Confirm preview and production variables target different databases. The actual deployed revision, runtime grants, backup recovery and Production connection remain unverified.
 
