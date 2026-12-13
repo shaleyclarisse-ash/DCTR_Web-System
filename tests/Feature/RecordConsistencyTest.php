@@ -157,7 +157,7 @@ class RecordConsistencyTest extends TestCase
             $course = Course::create(['code' => 'T'.$year, 'name' => 'Training '.$year, 'required_minutes' => 60]);
             $courses[] = $trainee->courseEnrollments()->create(['course_id' => $course->id, 'enrolled_at' => $year.'-06-01']);
         }
-        $this->get(route('dashboard', ['school_year' => '2022-2023']))->assertViewHas('d', fn ($d) =>
+        $this->get(route('dashboard', ['school_year' => '2022-2023', 'driving_month' => '2022-06']))->assertViewHas('d', fn ($d) =>
             $d['ongoing'] === 1 && $d['progress']->modelKeys() === [$courses[0]->id] && $d['trainees'] === 1 && $d['students'] === 1);
         $this->get(route('dashboard', ['school_year' => 'all']))->assertViewHas('d', fn ($d) =>
             $d['ongoing'] === 2 && $d['trainees'] === 1 && $d['students'] === 1);

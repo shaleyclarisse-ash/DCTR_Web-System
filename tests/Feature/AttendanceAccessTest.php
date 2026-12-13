@@ -112,7 +112,7 @@ class AttendanceAccessTest extends TestCase
         $this->get(route('attendance.index'))->assertForbidden();
     }
 
-    public function test_admin_can_filter_dashboard_analytics_by_school_year(): void
+    public function test_admin_can_filter_each_dashboard_period_independently(): void
     {
         $teacher = $this->user('teacher');
         [$schedule, $enrollment] = $this->schoolClass($teacher, schoolYear: '2022-2023');
@@ -136,19 +136,19 @@ class AttendanceAccessTest extends TestCase
             $trainee->payments()->create(['amount' => 50, 'or_number' => $date, 'paid_at' => $date]);
         }
         $this->actingAs($this->user('admin'));
-        $response = $this->get(route('dashboard', ['school_year' => '2022-2023']))->assertOk()->assertSee('2022-2023" selected', false);
+        $response = $this->get(route('dashboard', ['school_year' => '2022-2023', 'driving_month' => '2023-05', 'finance_year' => '2022-2023']))->assertOk()->assertSee('2022-2023" selected', false);
         $data = $response->viewData('d');
-        $this->assertEquals([1, 2, 1, 2, 100], [$data['students'], $data['enrolled'], $data['trainees'], $data['ongoing'], $data['collected']]);
+        $this->assertEquals([1, 2, 1, 1, 100], [$data['students'], $data['enrolled'], $data['trainees'], $data['ongoing'], $data['collected']]);
         $this->assertEquals(['STEM' => 1], $data['byStrand']->all());
         $this->assertEquals([$schedule->subject->code => 70], $data['avgBySubject']->all());
         $this->assertEquals(['present' => 1], $data['shsAttendance']->all());
-        $this->assertEquals(['TDC' => 2], $data['byCourse']->all());
-        $this->assertEquals(['completed' => 2], $data['sessionStatus']->all());
+        $this->assertEquals(['TDC' => 1], $data['byCourse']->all());
+        $this->assertEquals(['completed' => 1], $data['sessionStatus']->all());
         $this->assertEquals(['Jun 2022', 'May 2023'], [$data['monthLabels'][0], $data['monthLabels'][11]]);
         $this->assertEquals([50, 50], [$data['monthValues'][0], $data['monthValues'][11]]);
         $this->assertEquals(100, array_sum($data['monthValues']));
-        $this->get(route('dashboard', ['school_year' => 'all']))->assertOk()
-            ->assertViewHas('d', fn ($d) => $d['schoolYear'] === null && $d['collected'] === 150.0);
+        $this->get(route('dashboard', ['school_year' => 'all', 'finance_year' => 'all']))->assertOk()
+            ->assertViewHas('d', fn ($d) => $d['schoolYear'] === null && $d['ongoing'] === 3 && $d['collected'] === 150.0);
         $this->get(route('dashboard'))->assertOk()->assertViewHas('d', fn ($d) => $d['schoolYear'] === Options::schoolYear());
         $this->actingAs($this->user('shs_staff'))->get(route('dashboard', ['school_year' => '2022-2023']))
             ->assertOk()->assertDontSee('id="dashboard-school-year"', false)

@@ -11,12 +11,16 @@ use App\Models\Payment;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\Trainee;
+use App\Support\Audit;
+use App\Support\Sf1Workbook;
 use Illuminate\Http\Request;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /** Automated academic, training and financial reports (screen / print / CSV). */
 class ReportController extends Controller
 {
     private const REPORTS = [
+        'sf1' => ['School Form 1 (SF1) school register', 'Download the learner register for an SHS section and school year.'],
         'deped-review' => ['SHS enrollment export for DepEd review', 'Enrollment data with LRN for staff to check against the school’s submission template.'],
         'lto-review' => ['Driving enrollment export for LTO review', 'Course enrollment data with LTO Client ID for staff review.'],
         'enrollment' => ['Enrollment list', 'All SHS and driving-course enrollments.'],
@@ -40,11 +44,11 @@ class ReportController extends Controller
     {
         $dept = $this->dept();
         if (auth()->user()->hasRole('registrar')) {
-            return array_intersect_key(self::REPORTS, array_flip(['enrollment','deped-review','lto-review']));
+            return array_intersect_key(self::REPORTS, array_flip(['enrollment','deped-review','lto-review','sf1']));
         }
 
         return collect(self::REPORTS)->filter(fn ($r, $key) => match ($key) {
-            'academic', 'deped-review' => $dept !== 'driving',
+            'academic', 'deped-review', 'sf1' => $dept !== 'driving',
             'training', 'lto-review' => $dept !== 'shs',
             default    => true,
         })->all();
@@ -65,6 +69,9 @@ class ReportController extends Controller
     public function show(Request $request, string $type)
     {
         abort_unless(isset($this->available()[$type]), 404);
+        if ($type === 'sf1') {
+            return $this->sf1($request);
+        }
 
         $termId = null;
         $filterTerms = $this->dept() !== 'driving' && in_array($type, ['deped-review', 'academic', 'enrollment'], true);
@@ -105,6 +112,53 @@ class ReportController extends Controller
             'headers' => $report['headers'],
             'rows'    => $report['rows'],
             'filters' => $report['filters'] ?? [],
+        ]);
+    }
+
+    private function sf1(Request $request)
+    {
+        if (! $request->has('export')) {
+            return view('reports.sf1', [
+                'years' => AcademicTerm::distinct()->orderByDesc('school_year')->pluck('school_year'),
+                'sections' => Section::orderBy('grade_level')->orderBy('name')->get(),
+            ]);
+        }
+
+        $filters = $request->validate([
+            'export' => 'required|in:preview,print,xlsx',
+            'school_year' => 'required|string|exists:academic_terms,school_year',
+            'section_id' => 'required|integer|exists:sections,id',
+        ]);
+        $section = Section::findOrFail($filters['section_id']);
+        $year = $filters['school_year'];
+        $workbook = (new Sf1Workbook)->build($section, $year);
+        $format = $filters['export'];
+        if ($format !== 'preview') {
+            Audit::record('exports', 'export.authorized', 'sf1', $section->id, ['school_year' => $year, 'format' => $format]);
+        }
+        if ($format !== 'xlsx') {
+            try {
+                return response()->view('reports.sf1-preview', [
+                    'title' => "SF1 school register · {$section->label} · {$year}",
+                    'sheet' => $workbook->getSheet(0),
+                    'rows' => Sf1Workbook::registerRows($workbook),
+                    'autoPrint' => $format === 'print',
+                    'selection' => ['type' => 'sf1', 'school_year' => $year, 'section_id' => $section->id],
+                ])->header('Cache-Control', 'private, no-store');
+            } finally {
+                $workbook->disconnectWorksheets();
+            }
+        }
+
+        return response()->streamDownload(function () use ($workbook) {
+            try {
+                (new Xlsx($workbook))->save('php://output');
+            } finally {
+                $workbook->disconnectWorksheets();
+            }
+        }, "SF1-{$year}-section-{$section->id}.xlsx", [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 

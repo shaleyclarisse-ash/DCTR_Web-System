@@ -23,6 +23,70 @@ class DocumentationAlignmentTest extends TestCase
         return User::create(['role' => $role, 'name' => ucfirst($role), 'email' => fake()->unique()->safeEmail(), 'password' => 'fictional-password', 'is_active' => true]);
     }
 
+    public function test_sf1_exports_the_section_register_once_per_learner_across_terms(): void
+    {
+        $section = Section::create(['name' => 'North', 'grade_level' => '11']);
+        $other = Section::create(['name' => 'South', 'grade_level' => '11']);
+        $first = $this->term('2026-2027', '1st');
+        $second = $this->term('2026-2027', '2nd');
+        $student = Student::create(['first_name' => 'Learner', 'last_name' => 'Alpha', 'lrn' => '001234567890',
+            'birthdate' => '2010-06-06', 'sex' => 'Female', 'guardian_name' => '=sample']);
+        foreach ([$first, $second] as $term) {
+            $student->enrollments()->create(['section_id' => $section->id, 'academic_term_id' => $term->id]);
+        }
+        foreach (range(1, 49) as $number) {
+            $peer = Student::create(['first_name' => 'Peer', 'last_name' => sprintf('Zulu%02d', $number)]);
+            $peer->enrollments()->create(['section_id' => $section->id, 'academic_term_id' => $first->id]);
+        }
+        $excluded = Student::create(['first_name' => 'Outside', 'last_name' => 'Aardvark']);
+        $excluded->enrollments()->create(['section_id' => $other->id, 'academic_term_id' => $first->id]);
+        $excluded->enrollments()->create(['section_id' => $section->id, 'academic_term_id' => $this->term('2025-2026')->id]);
+
+        $url = route('reports.show', ['sf1', 'school_year' => $first->school_year, 'section_id' => $section->id, 'export' => 'xlsx']);
+        $this->actingAs($this->user('driving_staff'))->get($url)->assertNotFound();
+        $options = ['type' => 'sf1', 'school_year' => $first->school_year, 'section_id' => $section->id];
+        $preview = route('reports.show', $options + ['export' => 'preview']);
+        $print = route('reports.show', $options + ['export' => 'print']);
+        $this->get($preview)->assertNotFound();
+        $this->get($print)->assertNotFound();
+        $this->actingAs($this->user('registrar'))->get(route('reports.show', 'sf1'))
+            ->assertOk()->assertSee('value="preview" formtarget="_blank">Preview report', false)
+            ->assertSee('Print report')->assertSee('Download SF1 workbook');
+        $this->get($preview)->assertOk()->assertSee('001234567890')->assertSee('Zulu49, Peer')
+            ->assertDontSee('Aardvark')->assertSee($print)->assertSee($url)->assertDontSee('window.print()');
+        $printed = $this->get($print)->assertOk()->assertSee('001234567890')->assertSee('Zulu49, Peer')
+            ->assertDontSee('Aardvark')->assertSee('window.print()');
+        $document = new \DOMDocument;
+        $document->loadHTML($printed->getContent(), LIBXML_NOERROR);
+        $xpath = new \DOMXPath($document);
+        $roster = '//table[@class="roster"]';
+        $this->assertSame(50, $xpath->query($roster.'/tbody/tr')->length);
+        $this->assertSame(19, $xpath->query($roster.'/tbody/tr[1]/td')->length);
+        $this->assertSame('ADDRESS', $xpath->evaluate('string('.$roster.'/thead/tr/th[@colspan="4"])'));
+        $this->assertSame('06/06/2010', $xpath->evaluate('string('.$roster.'/tbody/tr[1]/td[5])'));
+        $this->assertSame('15', $xpath->evaluate('string('.$roster.'/tbody/tr[1]/td[6])'));
+        $this->assertSame('=sample', $xpath->evaluate('string('.$roster.'/tbody/tr[1]/td[16])'));
+        $printed->assertSee('List and Code of Indicators')->assertSee('Certified Correct');
+        $bytes = $this->get($url)->assertOk()->assertDownload()->streamedContent();
+        $file = tempnam(sys_get_temp_dir(), 'sf1');
+        try {
+            file_put_contents($file, $bytes);
+            $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($file);
+            $this->assertSame(2, $book->getSheetCount());
+            $sheet = $book->getSheet(0);
+            $this->assertSame('North', $sheet->getCell('X6')->getValue());
+            $this->assertSame('001234567890', $sheet->getCell('B10')->getValue());
+            $this->assertSame('F', $sheet->getCell('G10')->getValue());
+            $this->assertEquals(15, $sheet->getCell('I10')->getValue());
+            $this->assertSame('s', $sheet->getCell('X10')->getDataType());
+            $this->assertSame('Zulu49, Peer', $book->getSheet(1)->getCell('C10')->getValue());
+            $this->assertNull($book->getSheet(1)->getCell('B11')->getValue());
+            $this->assertDatabaseHas('audit_logs', ['action' => 'export.authorized', 'record_type' => 'sf1']);
+        } finally {
+            unlink($file);
+        }
+    }
+
     public function test_shared_identity_requires_confirmation_and_keeps_department_records_separate(): void
     {
         $name = ['first_name' => 'Sample', 'last_name' => 'Learner'];

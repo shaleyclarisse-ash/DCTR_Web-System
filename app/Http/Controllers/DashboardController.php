@@ -49,21 +49,34 @@ class DashboardController extends Controller
         $selectedTerm = $active;
         $currentYear = $active?->school_year ?? Options::schoolYear();
         $schoolYear = null;
-        $dates = null;
+        $financeDates = null;
+        $drivingDates = null;
         $d = ['showShs' => $showShs, 'showDriving' => $showDriving];
         if ($user->hasRole('admin')) {
             $id = request()->validate(['academic_term_id' => 'nullable|integer|exists:academic_terms,id'])['academic_term_id'] ?? null;
             $selectedTerm = $id ? AcademicTerm::findOrFail($id) : (request()->has('school_year') ? null : $active);
             $d['termId'] = $selectedTerm?->id;
             $d['terms'] = AcademicTerm::choices();
-            $years = $this->schoolYears($currentYear);
+            $years = AcademicTerm::distinct()->pluck('school_year')->push($currentYear)->unique()->sortDesc()->values();
             $requested = $selectedTerm?->school_year ?? request()->input('school_year', $currentYear);
             $schoolYear = $requested === 'all' ? null : ($years->containsStrict($requested) ? $requested : $currentYear);
             $d['schoolYears'] = $years;
             $d['schoolYear'] = $schoolYear;
-            if ($schoolYear !== null) {
-                $start = Carbon::createMidnightDate((int) substr($schoolYear, 0, 4), 6, 1);
-                $dates = [$start->toDateString(), $start->copy()->addYear()->subSecond()->toDateTimeString()];
+            $filters = request()->validate([
+                'driving_month' => 'nullable|date_format:Y-m',
+                'finance_year' => 'nullable|string',
+            ]);
+            $d['drivingMonth'] = $filters['driving_month'] ?? null;
+            if ($d['drivingMonth']) {
+                $month = Carbon::createFromFormat('!Y-m', $d['drivingMonth']);
+                $drivingDates = [$month->toDateString(), $month->endOfMonth()->toDateTimeString()];
+            }
+            $d['financeYears'] = $this->financeYears($currentYear);
+            $financeYear = $filters['finance_year'] ?? $currentYear;
+            $d['financeYear'] = $financeYear === 'all' ? null : ($d['financeYears']->containsStrict($financeYear) ? $financeYear : $currentYear);
+            if ($d['financeYear'] !== null) {
+                $start = Carbon::createMidnightDate((int) substr($d['financeYear'], 0, 4), 6, 1);
+                $financeDates = [$start->toDateString(), $start->copy()->addYear()->subSecond()->toDateTimeString()];
             }
             $d['attendanceToday'] = $this->attendanceToday();
         }
@@ -106,8 +119,8 @@ class DashboardController extends Controller
 
         // ---------------- Driving School ----------------
         if ($showDriving) {
-            $enrolledInPeriod = fn ($query) => $query->whereBetween('enrolled_at', $dates);
-            $courses = CourseEnrollment::when($dates, $enrolledInPeriod);
+            $enrolledInPeriod = fn ($query) => $query->whereBetween('enrolled_at', $drivingDates);
+            $courses = CourseEnrollment::when($drivingDates, $enrolledInPeriod);
             $d['trainees'] = $user->hasRole('admin') ? (clone $courses)->distinct()->count('trainee_id') : Trainee::where('status', 'active')->count();
             $d['ongoing'] = (clone $courses)->where('status', 'ongoing')->count();
             $d['instructors'] = Instructor::where('status', 'active')->count();
@@ -119,7 +132,7 @@ class DashboardController extends Controller
             $d['byCourse'] = (clone $courses)->join('courses', 'courses.id', '=', 'course_enrollments.course_id')
                 ->selectRaw('courses.code as label, count(*) as total')->groupBy('courses.code')->pluck('total', 'label');
 
-            $d['sessionStatus'] = TrainingSession::when($dates, fn ($query) => $query->whereBetween('session_date', $dates))
+            $d['sessionStatus'] = TrainingSession::when($drivingDates, fn ($query) => $query->whereBetween('session_date', $drivingDates))
                 ->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
             $d['upcoming'] = TrainingSession::with('courseEnrollment.trainee', 'courseEnrollment.course', 'instructor', 'vehicle')
@@ -132,16 +145,16 @@ class DashboardController extends Controller
 
         // ---------------- Finance (limited to the department) ----------------
         $payments = Payment::posted()->whereIn('payable_type', $types);
-        $payments->when($dates, fn ($query) => $query->whereBetween('paid_at', $dates));
+        $payments->when($financeDates, fn ($query) => $query->whereBetween('paid_at', $financeDates));
         $d['collected'] = (float) (clone $payments)->sum('amount');
 
         $refunds=\Illuminate\Support\Facades\DB::table('payment_events as e')->join('payments as p','p.id','=','e.payment_id')
-            ->where('e.kind','refund')->whereIn('p.payable_type',$types)->when($dates,fn($q)=>$q->whereBetween('e.action_date',$dates))
+            ->where('e.kind','refund')->whereIn('p.payable_type',$types)->when($financeDates,fn($q)=>$q->whereBetween('e.action_date',$financeDates))
             ->get(['action_date','centavos']);
         $d['collected'] -= $refunds->sum('centavos')/100;
         $refundMonths=$refunds->groupBy(fn($r)=>substr($r->action_date,0,7));
-        $firstMonth = $dates ? Carbon::parse($dates[0]) : now()->startOfMonth()->subMonths(5);
-        $months = collect(range(0, $dates ? 11 : 5))->map(fn ($i) => $firstMonth->copy()->addMonths($i));
+        $firstMonth = $financeDates ? Carbon::parse($financeDates[0]) : now()->startOfMonth()->subMonths(5);
+        $months = collect(range(0, $financeDates ? 11 : 5))->map(fn ($i) => $firstMonth->copy()->addMonths($i));
         $byMonth = $payments->where('paid_at', '>=', $firstMonth->toDateString())
             ->get(['amount', 'paid_at'])->groupBy(fn ($p) => $p->paid_at->format('Y-m'));
         $d['monthLabels'] = $months->map(fn ($m) => $m->format('M Y'))->all();
@@ -165,14 +178,11 @@ class DashboardController extends Controller
         return view('dashboard.staff', ['d' => $d]);
     }
 
-    private function schoolYears(string $currentYear): Collection
+    private function financeYears(string $currentYear): Collection
     {
-        $years = AcademicTerm::distinct()->pluck('school_year')->push($currentYear)
-            ->map(fn ($year) => Options::normalizeSchoolYear($year))->filter();
-
-        // Driving and payment records can predate the first SHS enrollment.
-        foreach ([CourseEnrollment::class => 'enrolled_at', TrainingSession::class => 'session_date', Payment::class => 'paid_at'] as $model => $column) {
-            $bounds = $model::selectRaw("min({$column}) as earliest, max({$column}) as latest")->first();
+        $years = collect([$currentYear]);
+        foreach (['payments' => 'paid_at', 'payment_events' => 'action_date'] as $table => $column) {
+            $bounds = \Illuminate\Support\Facades\DB::table($table)->selectRaw("min({$column}) as earliest, max({$column}) as latest")->first();
             if ($bounds->earliest) {
                 $first = Carbon::parse($bounds->earliest)->subMonthsNoOverflow(5)->year;
                 $last = Carbon::parse($bounds->latest)->subMonthsNoOverflow(5)->year;

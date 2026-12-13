@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Reports')
 @section('content')
-<div class="page-head"><div><h1>Reports</h1><div class="sub">View, print or export to CSV (opens in Excel).</div></div></div>
+<div class="page-head"><div><h1>Reports</h1></div></div>
 <div class="row g-3">
     @if ($missing)
         <div class="col-12"><section class="panel panel-pad"><h2>Enrollment export checks</h2>
@@ -26,7 +26,11 @@
             <section class="panel panel-pad h-100">
                 <h2 class="mb-1"><a href="{{ route('reports.show', $key) }}">{{ $title }}</a></h2>
                 <p class="text-secondary">{{ $desc }}</p>
-                <a href="{{ route('reports.show', [$key, 'export' => 'print']) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm" aria-label="Print {{ $title }}"><i class="bi bi-printer" aria-hidden="true"></i> Print report</a>
+                @if ($key === 'sf1')
+                    <a href="{{ route('reports.show', $key) }}" class="btn btn-outline-secondary btn-sm">Select school year and section</a>
+                @else
+                    <a href="{{ route('reports.show', [$key, 'export' => 'print']) }}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm" aria-label="Print {{ $title }}"><i class="bi bi-printer" aria-hidden="true"></i> Print report</a>
+                @endif
             </section>
         </div>
     @endforeach

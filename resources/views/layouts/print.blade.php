@@ -24,8 +24,10 @@
     </style>
 </head>
 <body>
-    <nav aria-label="Print actions"><button type="button" onclick="window.print()">Print report</button></nav>
+    <nav aria-label="Print actions">@section('print-actions')<button type="button" onclick="window.print()">Print report</button>@show</nav>
     <main>@yield('content')</main>
-    <script>window.addEventListener('load', () => window.print(), { once: true });</script>
+    @if ($autoPrint ?? true)
+        <script>window.addEventListener('load', () => window.print(), { once: true });</script>
+    @endif
 </body>
 </html>
