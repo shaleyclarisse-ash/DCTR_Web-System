@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\ClassSchedule;
 use App\Models\Course;
 use App\Models\Instructor;
+use App\Models\Room;
 use App\Models\Section;
 use App\Models\Student;
 use App\Models\Subject;
@@ -177,6 +178,44 @@ class SchedulingCalendarTest extends TestCase
         $this->get(route('rooms.index'))->assertSee('Assignments awaiting review')->assertSee('East wing')->assertSee('Unverified adviser');
         $this->actingAs($staff)->post(route('class-schedules.store'), ['room_id'=>\App\Models\Room::sole()->id,
             'teacher_id'=>$staff->id])->assertSessionHasErrors(['room_id','teacher_id']);
+    }
+
+    public function test_classroom_directory_filters_by_status_and_searches_room_names_and_codes(): void
+    {
+        $this->actingAs($this->user(['role' => 'admin']));
+        $this->get(route('rooms.index'))->assertOk()->assertSee('Add your first classroom');
+        $lab = Room::create(['code' => 'LAB-2', 'name' => 'Science hall', 'capacity' => 35, 'status' => 'available']);
+        Room::create(['code' => 'B-101', 'name' => 'Computer Lab', 'capacity' => 22, 'status' => 'unavailable']);
+        Room::create(['code' => 'C-103', 'name' => 'Lecture hall', 'capacity' => 40, 'status' => 'available']);
+
+        $this->get(route('rooms.index', ['q' => 'lab', 'status' => 'available']))
+            ->assertOk()->assertSee('Science hall')->assertSee('35 seats')->assertSee(route('rooms.edit', $lab))
+            ->assertDontSee('Computer Lab')->assertDontSee('Lecture hall')
+            ->assertViewHas('counts', fn ($counts) => $counts->sum() === 2)
+            ->assertSee(route('rooms.index', ['q' => 'lab', 'status' => 'unavailable']));
+        $this->get(route('rooms.index', ['q' => 'lab', 'status' => 'unavailable']))
+            ->assertOk()->assertSee('Computer Lab')->assertDontSee('Science hall');
+        $this->get(route('rooms.index', ['q' => 'missing']))->assertOk()->assertSee('No matching classrooms');
+        $this->get(route('rooms.create'))->assertOk()->assertSee('Add classroom')->assertSee('Capacity (seats)');
+        $this->get(route('rooms.edit', $lab))->assertOk()->assertSee('Edit classroom')->assertSee('Science hall');
+    }
+
+    public function test_classroom_reviews_preserve_directory_filters_and_show_original_labels(): void
+    {
+        $this->actingAs($this->user(['role' => 'admin']));
+        Room::create(['code' => 'A-1', 'name' => 'Study hall', 'status' => 'available']);
+        foreach (range(1, 16) as $number) {
+            $section = Section::create(['name' => "Section $number", 'grade_level' => '11', 'room' => "East wing $number"]);
+        }
+        $schedule = $this->classBooking($section, $this->user(['role' => 'teacher']), 'Mathematics', '1st');
+        $schedule->update(['room_id' => null, 'room' => 'Original lab']);
+        $filters = ['q' => 'study', 'status' => 'available'];
+        $this->get(route('rooms.index', $filters))->assertOk()->assertSee('Capacity not set')
+            ->assertSee('section_page=2#section-reviews')->assertSee('Original lab')
+            ->assertSee(route('class-schedules.edit', $schedule));
+        $this->get(route('rooms.index', $filters + ['section_page' => 2]))->assertOk()
+            ->assertSee('East wing 16')->assertSee(route('sections.edit', $section))
+            ->assertSee('Study hall')->assertViewHas('status', 'available')->assertViewHas('term', 'study');
     }
 
     private function user(array $attributes): User

@@ -33,6 +33,7 @@
             || str_starts_with($routeName, 'vehicles.')
             || in_array($routeName, ['portal.trainee', 'portal.instructor'], true) => ['Driving School', 'department-driving'],
         str_starts_with($routeName, 'payments.')
+            || str_starts_with($routeName, 'rooms.')
             || str_starts_with($routeName, 'reports.')
             || str_starts_with($routeName, 'announcements.')
             || str_starts_with($routeName, 'users.') => ['Shared administration', 'department-shared'],

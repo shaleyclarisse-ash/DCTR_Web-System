@@ -88,7 +88,7 @@
                 @else
                     <input id="{{ $name }}" type="{{ $type }}" name="{{ $name }}" value="{{ $val }}"
                            @if (isset($f['step'])) step="{{ $f['step'] }}" @endif
-                           @if ($type === 'number') min="0" @endif
+                           @if ($type === 'number') min="{{ $f['min'] ?? 0 }}" @endif
                            class="form-control @error($name) is-invalid @enderror" autocomplete="off" @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror>
                 @endif
             @endif
