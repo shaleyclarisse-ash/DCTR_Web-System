@@ -29,6 +29,10 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->environment('production')) {
+            throw new \RuntimeException('The demo seeder cannot run in production.');
+        }
+
         $make = fn ($name, $email, $role) => User::updateOrCreate(
     ['email' => $email],
     [

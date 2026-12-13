@@ -13,6 +13,10 @@
         { "src": "/(.*)", "dest": "/api/index.php" }
     ],
     "env": {
+        "APP_ENV": "production",
+        "APP_DEBUG": "false",
+        "DB_CONNECTION": "pgsql",
+        "FILESYSTEM_DISK": "s3",
         "DOCUMENT_MAX_KIB": "4096",
         "LOG_CHANNEL": "stderr",
         "VIEW_COMPILED_PATH": "/tmp",

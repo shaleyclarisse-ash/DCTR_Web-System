@@ -68,7 +68,8 @@ class PaymentLedgerTest extends TestCase
         $this->assertSame(100.0, $student->balance);
         $this->assertSame(9000, PaymentLedger::refunded($p));
         $this->get(route('payments.migration-summary'))->assertOk();
-        $this->get(route('payments.account', ['student', $student->id]))->assertOk()->assertSee('Refunded');
+        $this->get(route('payments.account', ['student', $student->id]))
+            ->assertOk()->assertSeeTextInOrder(['Refunded', '₱90.00']);
         $this->post($url, $base + ['amount' => '1.01', 'allocations' => [$a->id => '1.02']])->assertSessionHasErrors('ledger');
         $this->assertDatabaseCount('payments', 2);
     }
