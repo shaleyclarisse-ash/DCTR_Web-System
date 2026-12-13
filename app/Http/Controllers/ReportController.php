@@ -132,6 +132,12 @@ class ReportController extends Controller
         $section = Section::findOrFail($filters['section_id']);
         $year = $filters['school_year'];
         $workbook = (new Sf1Workbook)->build($section, $year);
+        $selection = ['type' => 'sf1', 'school_year' => $year, 'section_id' => $section->id];
+        if ($workbook === null) {
+            return redirect()->route('reports.show', $selection)
+                ->with('error', "No learners enrolled in {$section->label} for {$year}. Choose another section or school year.");
+        }
+
         $format = $filters['export'];
         if ($format !== 'preview') {
             Audit::record('exports', 'export.authorized', 'sf1', $section->id, ['school_year' => $year, 'format' => $format]);
@@ -143,7 +149,7 @@ class ReportController extends Controller
                     'sheet' => $workbook->getSheet(0),
                     'rows' => Sf1Workbook::registerRows($workbook),
                     'autoPrint' => $format === 'print',
-                    'selection' => ['type' => 'sf1', 'school_year' => $year, 'section_id' => $section->id],
+                    'selection' => $selection,
                 ])->header('Cache-Control', 'private, no-store');
             } finally {
                 $workbook->disconnectWorksheets();

@@ -19,7 +19,7 @@
         .actions :is(a,button):hover { text-decoration: underline; }
         .register { color: #000; font: 6.3pt/1.12 "Arial Narrow", Arial, sans-serif; }
         .register * { box-sizing: border-box; }
-        .sf1-page { min-height: 188mm; border: .4mm solid; background: white; display: flex; flex-direction: column; }
+        .sf1-page { border: .4mm solid; background: white; }
         .sf1-page + .sf1-page { break-before: page; }
         .sf1-page header { position: relative; margin: 0; padding: .7mm 0 1.4mm; text-align: center; }
         .sf1-page header img { position: absolute; top: 1mm; left: 1mm; width: 21mm; height: 21mm; }
@@ -43,19 +43,18 @@
         .roster tbody tr:nth-child(13) { border-bottom: .8mm solid; }
         .roster td { text-align: center; }
         .roster td:is(:nth-child(3), :nth-child(14), :nth-child(15), :nth-child(16), :last-child) { text-align: left; }
-        .sf1-page footer { display: grid; grid-template-columns: 60% 12% 28%; flex-grow: 1; font-size: 5.8pt; break-inside: avoid; }
+        .sf1-page footer { display: grid; grid-template-columns: 60% 12% 28%; font-size: 5.8pt; break-inside: avoid; }
         .sf1-page .indicators { text-align: left; }
         .indicators caption { font-weight: bold; font-size: 6.6pt; padding: .6mm; }
         .indicators td, .indicators th { border-top: none; border-bottom: none; }
         .indicators thead { border-block: .2mm solid; }
         .sf1-page .totals { margin-top: 3.7mm; font-size: 5.3pt; }
-        .totals th:first-child { width: 42%; }
+        .totals th:first-child { width: 48%; white-space: pre-line; }
         .signatures { display: flex; gap: 6mm; padding: 3mm 2mm .6mm; }
         .signatures section { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
         .signatures b { display: block; min-height: 6mm; border-bottom: .2mm solid; text-align: center; padding-top: 3mm; overflow-wrap: anywhere; }
         .signatures small { text-align: center; font-size: 5.2pt; min-height: 5mm; }
         .signatures .dates { display: flex; gap: 5mm; border-bottom: .2mm solid; padding-top: 2mm; }
-        @media print { .empty-register { display: none; } }
         @media screen {
             body:has(.register) { background: #edf0f4; }
             .register { overflow-x: auto; }
@@ -64,9 +63,6 @@
     </style>
 @endpush
 @section('content')
-    @if ($sheet->getCell('A10')->getValue() === null)
-        <p class="empty-register">No learners enrolled in this section for the selected school year.</p>
-    @endif
     <div class="register">
     <article class="sf1-page">
         <header>
@@ -146,10 +142,10 @@
                 </tbody>
             </table>
             <table class="totals">
-                <thead><tr><th>REGISTERED</th><th>BoSY</th><th>EoSY</th></tr></thead>
+                <thead><tr><th>{{ $sheet->getCell('S60')->getValue() }}</th><th>BoSY</th><th>EoSY</th></tr></thead>
                 <tbody>
-                    @foreach (['MALE', 'FEMALE', 'TOTAL'] as $label)
-                        <tr><th>{{ $label }}</th><td></td><td></td></tr>
+                    @foreach (['S61', 'S62', 'S63'] as $cell)
+                        <tr><th>{{ $sheet->getCell($cell)->getValue() }}</th><td></td><td></td></tr>
                     @endforeach
                 </tbody>
             </table>
@@ -178,12 +174,11 @@
             const learners = Array.from(body.rows);
             body.replaceChildren();
             const blankPage = firstPage.cloneNode(true);
-            const blankRow = document.createElement('tr');
-            blankRow.setAttribute('aria-hidden', 'true');
-            firstPage.querySelectorAll('.roster col').forEach(() => blankRow.insertCell());
 
             // Measure wrapped text in the browser so each page keeps its legend and signatures.
+            firstPage.style.height = '188mm';
             const pageHeight = firstPage.offsetHeight;
+            firstPage.style.removeProperty('height');
             let page = firstPage;
             let roster = body;
             for (const learner of learners) {
@@ -193,17 +188,6 @@
                     register.append(page);
                     roster = page.querySelector('.roster tbody');
                     roster.append(learner);
-                }
-            }
-            for (const form of register.children) {
-                const rows = form.querySelector('.roster tbody');
-                while (rows.rows.length < 23) {
-                    const filler = blankRow.cloneNode(true);
-                    rows.append(filler);
-                    if (form.offsetHeight > pageHeight) {
-                        filler.remove();
-                        break;
-                    }
                 }
             }
         })();

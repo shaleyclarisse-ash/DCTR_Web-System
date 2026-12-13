@@ -34,10 +34,14 @@ class Sf1Workbook
         }
     }
 
-    public function build(Section $section, string $schoolYear): Spreadsheet
+    public function build(Section $section, string $schoolYear): ?Spreadsheet
     {
         $students = Student::whereHas('enrollments', fn ($query) => $query
             ->where('section_id', $section->id)->forSchoolYear($schoolYear))->inNameOrder()->get();
+        if ($students->isEmpty()) {
+            return null;
+        }
+
         $referenceDate = CarbonImmutable::parse('first Friday of June '.substr($schoolYear, 0, 4));
         $book = IOFactory::load(resource_path('sf1-template.xls'));
         $template = $book->getActiveSheet();
@@ -52,16 +56,21 @@ class Sf1Workbook
         for ($page = 2; $page <= $sheetCount; $page++) {
             $book->addSheet((clone $template)->setTitle('SF1 - '.$page));
         }
-        foreach ($students->values() as $index => $student) {
+        $counts = ['M' => 0, 'F' => 0];
+        foreach ($students as $index => $student) {
             $sheet = $book->getSheet(intdiv($index, self::ROWS_PER_SHEET));
             $row = self::FIRST_ROW + $index % self::ROWS_PER_SHEET;
             $sheet->setCellValue('A'.$row, $index + 1);
+            $sex = match (strtolower((string) $student->sex)) {
+                'female', 'f' => 'F', 'male', 'm' => 'M', default => null,
+            };
+            if ($sex !== null) {
+                $counts[$sex]++;
+            }
             $this->writeText($sheet, [
                 'B'.$row => $student->lrn,
                 'C'.$row => implode(', ', array_filter([$student->last_name, $student->first_name, $student->middle_name], 'filled')),
-                'G'.$row => match (strtolower((string) $student->sex)) {
-                    'female', 'f' => 'F', 'male', 'm' => 'M', default => null,
-                },
+                'G'.$row => $sex,
                 'J'.$row => $student->place_of_birth,
                 'N'.$row => $student->religion,
                 'O'.$row => implode(' ', array_filter([$student->house_no, $student->street_name], 'filled')),
@@ -76,6 +85,29 @@ class Sf1Workbook
                     $sheet->setCellValue('I'.$row, (int) $student->birthdate->diffInYears($referenceDate));
                 }
             }
+        }
+
+        // Keep the template footer at its original cell addresses on a partial sheet.
+        $lastSheet = $book->getSheet($sheetCount - 1);
+        $usedRows = ($students->count() - 1) % self::ROWS_PER_SHEET + 1;
+        for ($row = self::FIRST_ROW + $usedRows; $row < self::FIRST_ROW + self::ROWS_PER_SHEET; $row++) {
+            $lastSheet->getRowDimension($row)->setVisible(false);
+        }
+
+        // The annual roster is distinct from the school's dated BoSY and EoSY snapshots.
+        $unrecorded = $students->count() - array_sum($counts);
+        $total = 'Total: '.$students->count();
+        if ($unrecorded > 0) {
+            $total .= "\nSex unset: ".$unrecorded;
+        }
+        foreach ($book->getWorksheetIterator() as $sheet) {
+            $this->writeText($sheet, [
+                'S60' => 'LISTED IN SF1',
+                'S61' => 'Male: '.$counts['M'],
+                'S62' => 'Female: '.$counts['F'],
+                'S63' => $total,
+            ]);
+            $sheet->getStyle('S60:S63')->getAlignment()->setWrapText(true);
         }
 
         return $book;

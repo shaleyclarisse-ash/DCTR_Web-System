@@ -23,6 +23,20 @@ class DocumentationAlignmentTest extends TestCase
         return User::create(['role' => $role, 'name' => ucfirst($role), 'email' => fake()->unique()->safeEmail(), 'password' => 'fictional-password', 'is_active' => true]);
     }
 
+    public function test_sf1_returns_to_the_selection_form_without_exporting_an_empty_section(): void
+    {
+        $this->actingAs($this->user('registrar'));
+        $section = Section::create(['name' => 'North', 'grade_level' => '11']);
+        $selection = ['type' => 'sf1', 'school_year' => $this->term('2026-2027')->school_year, 'section_id' => $section->id];
+        foreach (['preview', 'print', 'xlsx'] as $format) {
+            $this->get(route('reports.show', $selection + ['export' => $format]))
+                ->assertRedirect(route('reports.show', $selection))->assertSessionHas('error');
+        }
+        $this->get(route('reports.show', $selection))->assertOk()->assertSee('No learners enrolled')
+            ->assertDontSee('class="roster"', false)->assertDontSee('window.print()');
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'export.authorized', 'record_type' => 'sf1']);
+    }
+
     public function test_sf1_exports_the_section_register_once_per_learner_across_terms(): void
     {
         $section = Section::create(['name' => 'North', 'grade_level' => '11']);
@@ -66,7 +80,8 @@ class DocumentationAlignmentTest extends TestCase
         $this->assertSame('06/06/2010', $xpath->evaluate('string('.$roster.'/tbody/tr[1]/td[5])'));
         $this->assertSame('15', $xpath->evaluate('string('.$roster.'/tbody/tr[1]/td[6])'));
         $this->assertSame('=sample', $xpath->evaluate('string('.$roster.'/tbody/tr[1]/td[16])'));
-        $printed->assertSee('List and Code of Indicators')->assertSee('Certified Correct');
+        $printed->assertSee('List and Code of Indicators')->assertSee('Certified Correct')
+            ->assertSee('Female: 1')->assertSee('Total: 50')->assertSee('Sex unset: 49');
         $bytes = $this->get($url)->assertOk()->assertDownload()->streamedContent();
         $file = tempnam(sys_get_temp_dir(), 'sf1');
         try {
@@ -80,7 +95,12 @@ class DocumentationAlignmentTest extends TestCase
             $this->assertEquals(15, $sheet->getCell('I10')->getValue());
             $this->assertSame('s', $sheet->getCell('X10')->getDataType());
             $this->assertSame('Zulu49, Peer', $book->getSheet(1)->getCell('C10')->getValue());
-            $this->assertNull($book->getSheet(1)->getCell('B11')->getValue());
+            $this->assertTrue($sheet->getRowDimension(58)->getVisible());
+            $this->assertTrue($book->getSheet(1)->getRowDimension(10)->getVisible());
+            $this->assertFalse($book->getSheet(1)->getRowDimension(11)->getVisible());
+            $this->assertFalse($book->getSheet(1)->getRowDimension(58)->getVisible());
+            $this->assertTrue($book->getSheet(1)->getRowDimension(59)->getVisible());
+            $this->assertStringContainsString('Total: 50', $book->getSheet(1)->getCell('S63')->getValue());
             $this->assertDatabaseHas('audit_logs', ['action' => 'export.authorized', 'record_type' => 'sf1']);
         } finally {
             unlink($file);
