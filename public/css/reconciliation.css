@@ -1,0 +1,60 @@
+.recon { font-variant-numeric: tabular-nums; }
+.recon-filters, .recon-grid { display: grid; gap: 1rem; align-items: start; }
+.recon-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 1.25rem; }
+.recon-filters a {
+    position: relative;
+    display: grid;
+    gap: .2rem;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    padding: 1rem 1.25rem;
+    color: var(--ink);
+    box-shadow: var(--shadow);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+.recon-filters a:hover { border-color: var(--accent); }
+.recon-filters a[aria-current] { color: white; background: var(--accent); border-color: var(--accent); }
+.recon-filters i { position: absolute; top: 1rem; right: 1.2rem; font-size: 1.25rem; color: var(--accent); }
+.recon-filters [aria-current] i { color: var(--dctr-gold); }
+.recon-filters span { font-size: .87rem; font-weight: 650; padding-right: 1.5rem; }
+.recon-filters strong { font-size: clamp(1.25rem, 1.7vw, 1.8rem); }
+.recon-filters small { color: var(--muted); font-size: .8rem; }
+.recon-filters [aria-current] small { color: #e3e7ff; }
+.recon-grid { grid-template-columns: minmax(0, 1.85fr) minmax(26rem, 1fr); }
+.recon .panel { min-width: 0; scroll-margin-top: 6rem; overflow: hidden; }
+.recon .panel-head { padding: 1.15rem 1.25rem; }
+.recon p { font-size: .86rem; line-height: 1.55; color: var(--muted); margin: .3rem 0 0; }
+.recon-count { background: #eef0ff; color: var(--accent); padding: .18rem .6rem; border-radius: 2rem; font-size: .8rem; margin-left: .3rem; }
+.recon .table { font-size: .88rem; }
+.recon .table-responsive .table { min-width: 0; }
+.recon .table :is(td, th) { overflow-wrap: anywhere; }
+.recon .table tbody tr:last-child > * { border-bottom: none; }
+.recon .table small { display: block; font-size: .78rem; margin-top: .2rem; color: var(--muted); }
+.recon-dot { display: inline-block; width: .52rem; height: .52rem; border-radius: 50%; margin-right: .36rem; background: var(--shs); }
+.recon-dot.trainee { background: var(--driving); }
+.recon .actions-cell .btn { color: var(--accent); font-weight: 650; border: 1px solid #d4d9f3; background: #f7f8ff; white-space: nowrap; padding: .42rem .7rem; }
+.recon .actions-cell .btn:hover { color: white; background: var(--accent); }
+.recon-history > p { margin: .85rem 1.2rem; }
+.recon-history .table :is(td, th) { padding: .66rem .8rem; font-size: .82rem; }
+.recon-history .table tbody th { color: #465572; font-weight: 500; }
+.recon-history .table tr > :not(:first-child) { text-align: right; }
+.recon-history .table .recon-emphasis > * { background: #fff7e1; color: #775000; font-weight: 700; }
+.recon-help { margin: 1rem; border-radius: .75rem; padding: 1rem; background: #f1f4fc; color: var(--accent); font-size: .87rem; }
+.recon-help p { color: #415373; }
+@media (max-width: 1399px) {
+    .recon-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+    .recon-filters { grid-template-columns: 1fr; gap: .5rem; }
+    .recon-filters a { grid-template-columns: 1fr auto; padding: .75rem 1rem; align-items: center; }
+    .recon-filters i { display: none; }
+    .recon-filters span { padding: 0; }
+    .recon-filters strong { font-size: 1rem; }
+    .recon-filters small { grid-column: 1 / -1; }
+    .recon-history .table :is(td, th) { padding: .6rem .35rem; font-size: .75rem; white-space: normal; }
+    .recon .actions-cell .btn { width: 100%; min-height: 42px; }
+    .recon .mobile-card-table .table tbody { display: block; }
+    .recon .mobile-card-table .table tbody tr + tr { margin-top: .65rem; }
+}

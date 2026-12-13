@@ -78,6 +78,32 @@ class PaymentLedgerTest extends TestCase
         $this->assertDatabaseCount('payments', 2);
     }
 
+    public function test_reconciliation_distinguishes_current_receipts_from_historical_totals(): void
+    {
+        $cashier = $this->user('cashier');
+        $student = Student::create(['first_name' => 'Test', 'last_name' => 'Student']);
+        $trainee = Trainee::create(['first_name' => 'Test', 'last_name' => 'Trainee']);
+        $charge = $student->charges()->create(['description' => 'Tuition', 'amount' => '100.00']);
+        $receipt = $student->payments()->create(['or_number' => 'S-101', 'amount' => '80.15', 'paid_at' => today()]);
+        PaymentLedger::post($receipt, 'allocate', [$charge->id => '20.00'], 0, $cashier->id, 'Tuition');
+        PaymentLedger::post($receipt, 'refund', [], 1000, $cashier->id, 'Return', null, 'cash');
+        $trainee->payments()->create(['or_number' => 'T-201', 'amount' => '25.00', 'paid_at' => today()]);
+        $trainee->payments()->create(['or_number' => 'T-void', 'amount' => '40.00', 'paid_at' => today(), 'reversed_at' => now()]);
+        $trainee->delete();
+        DB::table('financial_migration_totals')->where('department', 'student')->update(['unapplied' => 9100]);
+        DB::table('enrollment_fee_reviews')->insert(['student_id' => $student->id, 'enrollment_id' => 92, 'legacy_fee' => 123]);
+
+        $url = route('payments.migration-summary');
+        $this->actingAs($cashier)->get($url)->assertOk()->assertSee('₱75.15')->assertSee('₱50.15')
+            ->assertSee('₱91.00')->assertSee('Missing learner profile')->assertDontSee('T-void')
+            ->assertSee('₱123.00')->assertSee(route('payments.receipt', $receipt));
+        $this->get($url.'?department=student')->assertOk()->assertSee('S-101')->assertDontSee('T-201');
+        $this->get($url.'?department=trainee')->assertOk()->assertSee('T-201')->assertDontSee('S-101');
+        PaymentLedger::post($receipt, 'allocate', [$charge->id => '50.15'], 0, $cashier->id, 'Tuition');
+        $this->get($url.'?department=student')->assertOk()->assertSee('No receipts awaiting allocation.')->assertSee('₱91.00');
+        $this->actingAs($this->user('teacher'))->get($url)->assertForbidden();
+    }
+
     public function test_dashboard_query_count_does_not_grow_per_learner_or_course(): void
     {
         $this->actingAs($this->user('admin'));
