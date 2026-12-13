@@ -23,6 +23,8 @@ COPY artisan ./
 COPY app/ app/
 COPY bootstrap/app.php bootstrap/providers.php bootstrap/
 COPY config/ config/
+COPY database/migrations/ database/migrations/
+COPY deploy/vercel/start.sh /usr/local/bin/dctr-start
 COPY routes/ routes/
 COPY resources/ resources/
 COPY --from=assets /app/public/ public/
@@ -31,16 +33,15 @@ RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sess
     && composer check-platform-reqs --no-dev \
     && php artisan package:discover
 
-# Exercise the actual HTTP server before shipping the image. No deployment secrets or database required.
+# Test the isolated preview with no deployment secrets or external database.
 COPY deploy/vercel/check.php /tmp/check.php
 RUN set -eu; \
-    export APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')" \
-        APP_ENV=production APP_DEBUG=false SESSION_DRIVER=array CACHE_STORE=array \
-        DB_CONNECTION=sqlite DB_DATABASE=:memory: PORT=8080; \
-    frankenphp run --config /etc/frankenphp/Caddyfile & server=$!; \
+    export VERCEL_ENV=preview APP_ENV=production APP_DEBUG=false PORT=8080; \
+    sh /usr/local/bin/dctr-start & server=$!; \
     trap 'kill "$server" 2>/dev/null || true' EXIT; \
     php /tmp/check.php
 
 FROM runtime
 COPY --from=build --chown=www-data:www-data /app/ /app/
-CMD ["frankenphp", "run", "--config", "/etc/frankenphp/Caddyfile"]
+COPY --from=build /usr/local/bin/dctr-start /usr/local/bin/dctr-start
+CMD ["sh", "/usr/local/bin/dctr-start"]

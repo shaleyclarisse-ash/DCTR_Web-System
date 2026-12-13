@@ -6,6 +6,7 @@ bootstrap/cache/
 !composer.json
 !composer.lock
 !config/
+!database/migrations/
 !deploy/
 !package.json
 !package-lock.json
