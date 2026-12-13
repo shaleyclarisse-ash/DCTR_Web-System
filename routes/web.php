@@ -145,6 +145,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // ---- Cashiering (administrators also pass the role middleware)
+    Route::redirect('/payments/migration-summary', '/payments');
     Route::middleware('role:cashier')->group(function () {
         Route::get('/cashier/dashboard', [CashierController::class, 'dashboard'])->name('cashier.dashboard');
         Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
@@ -157,7 +158,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/payments/receipt/{payment}/approve', [CashierController::class, 'approve'])->middleware('role:admin')->name('payments.approve');
         Route::post('/payments/receipt/{payment}/ledger/{kind}', [PaymentController::class,'ledger'])->name('payments.ledger');
         Route::get('/payments/receipt/{payment}', [PaymentController::class, 'receipt'])->name('payments.receipt');
-        Route::get('/payments/migration-summary',[PaymentController::class,'migrationSummary'])->name('payments.migration-summary');
         Route::get('/payments/reviews', [PaymentController::class, 'reviews'])->middleware('role:admin')->name('payments.reviews');
         Route::post('/payments/reviews/{id}/approve', [PaymentController::class, 'approveRequest'])->middleware('role:admin')->name('payments.review.approve');
         Route::get('/payments/{type}/{id}', [PaymentController::class, 'account'])->name('payments.account');

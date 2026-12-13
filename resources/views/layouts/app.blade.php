@@ -104,7 +104,7 @@
             ...($role === 'admin' ? [
                 ['Financial approvals', 'bi-clipboard-check', 'payments.reviews', 'payments.reviews', ['admin']],
             ] : []),
-            ['Payments and Balances', 'bi-cash-coin', 'payments.index', ['payments.index', 'payments.account', 'payments.migration-summary'], ['cashier']],
+            ['Payments and Balances', 'bi-cash-coin', 'payments.index', ['payments.index', 'payments.account'], ['cashier']],
             ["Today's Collections", 'bi-wallet2', 'payments.collections', 'payments.collections', ['cashier']],
             ['Receipt Lookup', 'bi-receipt', 'payments.lookup', ['payments.lookup', 'payments.receipt'], ['cashier']],
             ['Daily Reconciliation', 'bi-calculator', 'payments.reconciliation', 'payments.reconciliation', ['cashier']],

@@ -93,31 +93,6 @@ class PaymentController extends Controller
         ]);
     }
 
-    public function migrationSummary(Request $request)
-    {
-        $department = $request->validate(['department' => 'nullable|in:student,trainee'])['department'] ?? null;
-        // Aggregate independently to avoid counting a refund once per allocation.
-        $allocations = DB::table('payment_allocations')->selectRaw('payment_id, sum(centavos) as applied')->groupBy('payment_id');
-        $refunds = DB::table('payment_events')->where('kind', 'refund')->selectRaw('payment_id, sum(centavos) as refunded')->groupBy('payment_id');
-        $receipts = Payment::posted()
-            ->leftJoinSub($allocations, 'a', 'a.payment_id', '=', 'payments.id')
-            ->leftJoinSub($refunds, 'r', 'r.payment_id', '=', 'payments.id')
-            ->select('payments.*')
-            ->selectRaw('round(payments.amount * 100, 0) - coalesce(a.applied, 0) - coalesce(r.refunded, 0) as available');
-        $open = Payment::fromSub($receipts, 'payments')->where('available', '>', 0);
-        $summary = (clone $open)->selectRaw('payable_type, count(*) as receipts, sum(available) as cents')
-            ->groupBy('payable_type')->get()->keyBy('payable_type');
-
-        return view('payments.migration-summary', [
-            'fees' => DB::table('enrollment_fee_reviews')->orderBy('enrollment_id')->paginate(25, ['*'], 'fees')->withQueryString()->fragment('fee-review'),
-            'totals' => DB::table('financial_migration_totals')->get()->keyBy('department'),
-            'department' => $department,
-            'summary' => $summary,
-            'unapplied' => $open->with('payable')->when($department, fn ($q) => $q->where('payable_type', $department))
-                ->orderBy('id')->paginate(30)->withQueryString()->fragment('receipts'),
-        ]);
-    }
-
     public function reviews()
     {
         $requests = DB::table('financial_requests as r')

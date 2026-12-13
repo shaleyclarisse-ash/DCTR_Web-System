@@ -1,7 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Payments')
 @section('content')
-<a href="{{ route('payments.migration-summary') }}">Migration reconciliation and unapplied receipts</a>
 <div class="page-head">
     <div><h1>Payments and balances</h1><div class="sub">{{ $type === 'student' ? 'Senior High School students' : 'Driving school trainees' }}</div></div>
         <nav class="btn-group" aria-label="Payment account type">

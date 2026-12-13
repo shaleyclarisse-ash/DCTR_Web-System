@@ -50,7 +50,7 @@
                 @forelse ($payments as $p)
                     <tr><td>{{ $p->or_number }} @if($p->reversed_at)<strong>Voided</strong>@endif</td><td>{{ $p->paid_at->format('M d, Y') }}</td><td>{{ $p->recorded_at_label }}</td><td>{{ $p->method_label }}</td>
                         <td class="text-end">₱{{ number_format($p->amount, 2) }}</td>
-                        <td class="text-end"><a target="_blank" href="{{ route('payments.receipt', $p->id) }}" title="Print receipt"><i class="bi bi-printer"></i></a></td></tr>
+                        <td class="text-end"><a target="_blank" rel="noopener" href="{{ route('payments.receipt', $p->id) }}" aria-label="Open receipt {{ $p->or_number }} in a new tab" class="text-nowrap">View receipt <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></td></tr>
                 @empty
                     <tr><td colspan="6" class="empty">No payments yet.</td></tr>
                 @endforelse

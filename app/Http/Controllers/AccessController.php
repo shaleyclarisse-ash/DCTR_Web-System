@@ -24,7 +24,8 @@ class AccessController extends Controller
     {
         $roles = Role::orderBy('name')->get();
         $role = Role::findOrFail($request->query('role_id', $roles->first()->id));
-        $permissions = DB::table('permission_role')->join('permissions', 'permissions.id', '=', 'permission_role.permission_id')->where('role_id', $role->id)->orderBy('name')->get();
+        $permissions = DB::table('permission_role')->join('permissions', 'permissions.id', '=', 'permission_role.permission_id')
+            ->where('role_id', $role->id)->where('permissions.name', '!=', 'payments.migration-summary')->orderBy('name')->get();
 
         return view('access.index', ['roles' => $roles, 'role' => $role, 'permissions' => $permissions, 'users' => User::with('roles')->orderBy('id')->paginate(20)->withQueryString()]);
     }
@@ -66,7 +67,8 @@ class AccessController extends Controller
         DB::transaction(function () use ($request, $role, $ids) {
             $this->lockAdministrator($request);
             abort_if($request->user()->roles()->whereKey($role->id)->exists(), 403);
-            $rows = DB::table('permission_role')->where('role_id', $role->id);
+            $rows = DB::table('permission_role')->where('role_id', $role->id)
+                ->whereNotIn('permission_id', DB::table('permissions')->select('id')->where('name', 'payments.migration-summary'));
             $all = $rows->pluck('permission_id')->all();
             abort_if(array_diff($ids, $all) !== [], 422, 'Permission is outside the role boundary.');
             $before = (clone $rows)->where('enabled', true)->pluck('permission_id')->all();
