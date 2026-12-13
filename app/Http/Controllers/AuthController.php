@@ -18,8 +18,14 @@ class AuthController extends Controller
     {
         $credentials = $request->validate([
             'email'    => 'required|email',
-            'password' => 'required',
+            'password' => 'required|string',
         ]);
+
+        // The repository publishes this shared credential for local demonstrations.
+        if (app()->isProduction() && $credentials['password'] === 'password') {
+            return back()->withErrors(['password' => 'The demo password is disabled on the live site. Please change it locally or contact your administrator.'])
+                ->onlyInput('email');
+        }
 
         // Inactive accounts are rejected here as well.
         if (Auth::attempt($credentials + ['is_active' => true])) {
@@ -72,7 +78,7 @@ class AuthController extends Controller
     {
         $request->validate([
             'current_password' => 'required|current_password',
-            'password'         => 'required|string|min:8|confirmed',
+            'password'         => 'required|string|min:8|confirmed|not_in:password',
         ]);
 
         $request->user()->update(['password' => $request->password]);   // hashed by the model cast

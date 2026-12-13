@@ -22,6 +22,9 @@ class DocumentController extends Controller
     public function store(Request $request, string $type, int $id)
     {
         $this->authorizeType($type);
+        if (! Document::storageConfigured()) {
+            return back()->with('error', 'Uploads are paused until private document storage is configured.');
+        }
 
         $request->validate([
             'title' => 'required_without:requirement_id|nullable|string|max:150',
@@ -37,7 +40,9 @@ class DocumentController extends Controller
             ? $owner->documents()->whereIn('review_status',['missing','replacement'])->findOrFail($request->input('requirement_id'))
             : null;
         $path = $file->store('documents');
-        abort_unless($path, 500, 'Unable to store the file.');
+        if (! $path) {
+            return back()->with('error', 'Unable to store the file. Please try again later.');
+        }
         $attributes = [
             'path'          => $path,
             'original_name' => $file->getClientOriginalName(),
@@ -68,6 +73,10 @@ class DocumentController extends Controller
         $this->authorizeType($document->documentable_type);
 
         abort_unless($document->path, 404);
+        if (! Document::storageConfigured() || ! Storage::exists($document->path)) {
+            return back()->with('error', 'This file is unavailable. Contact the registrar to restore it.');
+        }
+
         return Storage::download($document->path, $document->original_name);
     }
 
@@ -75,7 +84,9 @@ class DocumentController extends Controller
     {
         $this->authorizeType($document->documentable_type);
 
-        if ($document->path) Storage::delete($document->path);
+        if ($document->path && (! Document::storageConfigured() || ! Storage::exists($document->path) || ! Storage::delete($document->path))) {
+            return back()->with('error', 'The file could not be removed. Its record has been kept.');
+        }
         $document->delete();
 
         return back()->with('success', 'Document deleted.');

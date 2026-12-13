@@ -44,6 +44,23 @@ class RegistrarWorkflowsTest extends TestCase
         $this->actingAs($this->user('cashier'))->get(route('registrar.corrections'))->assertForbidden();
     }
 
+    public function test_unconfigured_storage_preserves_existing_files_and_blocks_new_uploads(): void
+    {
+        config(['filesystems.default' => 's3', 'filesystems.disks.s3.bucket' => null]);
+        $this->actingAs($this->user('shs_staff'));
+        $student = Student::create(['first_name' => 'Taylor', 'last_name' => 'Example']);
+        $doc = $student->documents()->create([
+            'title' => 'Proof', 'path' => 'documents/proof.pdf', 'original_name' => 'proof.pdf',
+            'uploaded_by' => auth()->id(),
+        ]);
+        $this->from('/')->post(route('documents.store', ['student', $student]), [
+            'title' => 'Test', 'file' => UploadedFile::fake()->create('test.pdf', 5, 'application/pdf'),
+        ])->assertSessionHas('error');
+        $this->get(route('documents.download', $doc))->assertRedirect('/')->assertSessionHas('error');
+        $this->delete(route('documents.destroy', $doc))->assertSessionHas('error');
+        $this->assertSame($doc->path, Document::sole()->path);
+    }
+
     public function test_requirement_can_be_submitted_replaced_and_verified(): void
     {
         Storage::fake();

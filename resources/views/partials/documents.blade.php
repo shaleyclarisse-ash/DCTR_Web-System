@@ -19,6 +19,9 @@
         @endforelse
         </tbody>
     </table></div>
+    @if (! \App\Models\Document::storageConfigured())
+        <p class="panel-pad border-top" role="status">Uploads are paused until private document storage is configured.</p>
+    @else
     <form method="POST" enctype="multipart/form-data" action="{{ route('documents.store', [$type, $owner->id]) }}" class="panel-pad border-top row g-2">
         @csrf
         <div class="col-md-4"><label>Requirement<select name="requirement_id" class="form-select"><option value="">New document</option>
@@ -38,4 +41,5 @@
             <div class="text-danger small">{{ $errors->first('file') ?: $errors->first('title') }}</div>
         @endif
     </form>
+    @endif
 </div>

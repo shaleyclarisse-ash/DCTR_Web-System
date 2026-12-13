@@ -56,7 +56,7 @@ class UserController extends CrudController
             ['name' => 'email', 'label' => 'Email', 'type' => 'email', 'rules' => 'required|email|max:255', 'unique' => true],
             ['name' => 'role', 'label' => 'Default workspace', 'type' => 'select', 'rules' => 'required', 'options' => User::ROLES],
             ['name' => 'password', 'label' => $record?->exists ? 'New password (leave blank to keep)' : 'Password', 'type' => 'password',
-                'rules' => $record?->exists ? 'nullable|string|min:8' : 'required|string|min:8'],
+                'rules' => $record?->exists ? 'nullable|string|min:8|not_in:password' : 'required|string|min:8|not_in:password'],
             ['name' => 'is_active', 'label' => 'Account is active', 'type' => 'checkbox', 'rules' => 'boolean', 'default' => 1, 'col' => 12],
         ];
     }

@@ -11,6 +11,24 @@ class ExampleTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_deployment_health_login_and_dashboard(): void
+    {
+        $admin = User::create([
+            'name' => 'Test administrator', 'email' => 'admin@example.test',
+            'password' => 'password', 'role' => 'admin', 'is_active' => true,
+        ]);
+        $this->app['env'] = 'production';
+        $this->getJson('/up')->assertOk()->assertJson(['status' => 'up']);
+        $this->get('/login')->assertOk();
+        $this->post('/login', ['_token' => csrf_token(), 'email' => $admin->email, 'password' => 'password'])
+            ->assertSessionHasErrors('password');
+        $this->assertGuest();
+        $admin->update(['password' => 'new-test-passphrase']);
+        $this->post('/login', ['_token' => csrf_token(), 'email' => $admin->email, 'password' => 'new-test-passphrase'])
+            ->assertRedirect(route('dashboard'));
+        $this->get('/dashboard')->assertOk()->assertSee('Dashboard');
+    }
+
     public function test_guests_can_read_the_school_profile_and_reach_login(): void
     {
         $this->get('/')->assertOk()

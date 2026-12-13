@@ -1,6 +1,24 @@
 #!/bin/sh
 set -eu
 
+if [ "${VERCEL_ENV:-}" = production ]; then
+    if [ -z "${APP_URL:-}" ] && [ -n "${VERCEL_PROJECT_PRODUCTION_URL:-}" ]; then
+        export APP_URL="https://$VERCEL_PROJECT_PRODUCTION_URL"
+    fi
+    : "${APP_KEY:?Missing production APP_KEY}"
+    if [ -z "${DB_URL:-}" ]; then
+        : "${DB_HOST:?Missing production DB_HOST}" "${DB_DATABASE:?Missing production DB_DATABASE}"
+        : "${DB_USERNAME:?Missing production DB_USERNAME}" "${DB_PASSWORD:?Missing production DB_PASSWORD}"
+    fi
+    export DB_SSLMODE="${DB_SSLMODE:-require}"
+    if [ "${DB_PORT:-}" = 6543 ]; then
+        export DB_EMULATE_PREPARES="${DB_EMULATE_PREPARES:-true}"
+    fi
+fi
+if [ -z "${APP_URL:-}" ] && [ -n "${VERCEL_URL:-}" ]; then
+    export APP_URL="https://$VERCEL_URL"
+fi
+
 # A preview without credentials can serve the public pages in isolation.
 # Never run migrations against a configured database, even in a preview.
 if [ "${VERCEL_ENV:-}" = preview ] && [ -z "${APP_KEY:-}${DB_URL:-}${DB_HOST:-}${DB_DATABASE:-}${DB_USERNAME:-}${DB_PASSWORD:-}" ]; then
