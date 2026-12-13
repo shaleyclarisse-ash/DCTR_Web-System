@@ -24,6 +24,7 @@ COPY app/ app/
 COPY bootstrap/app.php bootstrap/providers.php bootstrap/
 COPY config/ config/
 COPY database/migrations/ database/migrations/
+COPY database/seeders/ database/seeders/
 COPY deploy/vercel/start.sh /usr/local/bin/dctr-start
 COPY routes/ routes/
 COPY resources/ resources/
@@ -36,7 +37,7 @@ RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sess
 # Test the isolated preview with no deployment secrets or external database.
 COPY deploy/vercel/check.php /tmp/check.php
 RUN set -eu; \
-    export VERCEL_ENV=preview APP_ENV=production APP_DEBUG=false PORT=8080; \
+    export VERCEL_ENV=preview VERCEL_GIT_COMMIT_REF=preview/vercel-container APP_ENV=production APP_DEBUG=false PORT=8080; \
     sh /usr/local/bin/dctr-start & server=$!; \
     trap 'kill "$server" 2>/dev/null || true' EXIT; \
     php /tmp/check.php

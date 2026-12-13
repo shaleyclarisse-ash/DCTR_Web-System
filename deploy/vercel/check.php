@@ -18,7 +18,7 @@ for ($attempt = 0; $attempt < 50; $attempt++) {
 $checks = [
     '/up' => 'Application up',
     '/' => 'Student Login',
-    '/login' => 'Welcome Back',
+    '/login' => 'Demo only.',
     '/css/school.css' => '.school-login',
 ];
 foreach ($checks as $path => $expected) {

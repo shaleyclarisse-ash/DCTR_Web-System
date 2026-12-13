@@ -27,6 +27,8 @@
                 <h2 id="login-title">Welcome Back</h2>
                 @if(request()->boolean('expired'))
                     <p role="status">Your session expired. Please sign in again.</p>
+                @elseif(app()->environment(['localdemo', 'previewdemo']))
+                    <p role="status">Demo only. Use a sample account and enter fictional data only.</p>
                 @else
                     <p>Sign in with your DCTR account to access your portal.</p>
                 @endif

@@ -26,7 +26,13 @@ if [ "${VERCEL_ENV:-}" = preview ] && [ -z "${APP_KEY:-}${DB_URL:-}${DB_HOST:-}$
     DB_DATABASE=$(mktemp /tmp/dctr-XXXXXXXX.sqlite)
     export APP_KEY DB_DATABASE DB_CONNECTION=sqlite SESSION_DRIVER=database CACHE_STORE=database
     export MAIL_MAILER=array FILESYSTEM_DISK=local
-    php artisan migrate --database=sqlite --force --quiet
+    if [ "${VERCEL_GIT_COMMIT_REF:-}" = preview/vercel-container ]; then
+        # Only the protected demo branch with a new disposable database gets sample accounts.
+        export APP_ENV=previewdemo APP_DEBUG=false BCRYPT_ROUNDS=10
+        php artisan migrate --database=sqlite --seed --force --quiet
+    else
+        php artisan migrate --database=sqlite --force --quiet
+    fi
 fi
 
 exec frankenphp run --config /etc/frankenphp/Caddyfile

@@ -1,4 +1,4 @@
-param([switch]$TestSuite, [ValidateRange(1,65535)][int]$WebPort = 8000)
+param([switch]$TestSuite, [switch]$ResetSamplePasswords, [ValidateRange(1,65535)][int]$WebPort = 8000)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 Set-Location $root
@@ -64,7 +64,8 @@ if ($env:APP_CONFIG_CACHE -or (Test-Path bootstrap/cache/config.php)) { throw 'U
 if ($LASTEXITCODE) { throw 'Demo database preparation failed.' }
 & $php artisan migrate --force --no-interaction
 if ($LASTEXITCODE) { throw 'Demo migration failed.' }
-& $php scripts/local-demo-fixtures.php seed
+$fixtureAction = if ($ResetSamplePasswords) { 'reset-sample-passwords' } else { 'seed' }
+& $php scripts/local-demo-fixtures.php $fixtureAction
 if ($LASTEXITCODE) { throw 'Demo fixture setup failed.' }
 if ($TestSuite) {
     $env:DCTR_TEST_PG_PORT = "$pgPort"

@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Support\Options;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Demo data so every screen has something to show.
@@ -27,28 +28,53 @@ use Illuminate\Database\Seeder;
  */
 class DatabaseSeeder extends Seeder
 {
-    public function run(): void
+    public const DEMO_PASSWORD = 'password';
+
+    public const ACCOUNTS = [
+        'admin' => ['Admin', 'admin'],
+        'shs' => ['SHS Staff', 'shs_staff'],
+        'driving' => ['Driving School Staff', 'driving_staff'],
+        'teacher' => ['Maria Teacher', 'teacher'],
+        'instructor' => ['Ramon Instructor', 'instructor'],
+        'student' => ['Juan Dela Cruz', 'student'],
+        'trainee' => ['Ana Reyes', 'trainee'],
+        'school_head' => ['School Head', 'school_head'],
+        'registrar' => ['Registrar', 'registrar'],
+        'cashier' => ['Cashier', 'cashier'],
+        'auditor' => ['Audit reviewer', 'auditor'],
+    ];
+
+    public function accounts(): array
     {
-        if (app()->environment('production')) {
-            throw new \RuntimeException('The demo seeder cannot run in production.');
+        $connection = DB::connection();
+        $localDemo = app()->environment('localdemo') && $connection->getDriverName() === 'pgsql'
+            && $connection->getConfig('host') === '127.0.0.1' && $connection->getDatabaseName() === 'dctr_local_demo';
+        $preview = app()->environment('previewdemo') && $connection->getDriverName() === 'sqlite'
+            && preg_match('~^/tmp/dctr-[a-zA-Z0-9]+\.sqlite$~D', $connection->getDatabaseName());
+        if (! $localDemo && ! $preview && ! app()->environment('testing')) {
+            throw new \RuntimeException('Use the isolated demo launcher to create sample accounts.');
         }
 
-        $make = fn ($name, $email, $role) => User::updateOrCreate(
-    ['email' => $email],
-    [
-        'name' => $name,
-        'password' => 'password',
-        'role' => $role,
-    ]
-);
+        $accounts = [];
+        foreach (self::ACCOUNTS as $login => [$name, $role]) {
+            $accounts[$login] = User::firstOrCreate(['email' => $login.'@dctr.test'], [
+                'name' => $name, 'role' => $role, 'password' => self::DEMO_PASSWORD,
+            ]);
+        }
 
-        $administrator = $make('Admin', 'admin@dctr.test', 'admin');
-        $shsStaff = $make('SHS Staff', 'shs@dctr.test', 'shs_staff');
-        $drivingStaff = $make('Driving School Staff', 'driving@dctr.test', 'driving_staff');
-        $teacher    = $make('Maria Teacher', 'teacher@dctr.test', 'teacher');
-        $instrUser  = $make('Ramon Instructor', 'instructor@dctr.test', 'instructor');
-        $studentUsr = $make('Juan Dela Cruz', 'student@dctr.test', 'student');
-        $traineeUsr = $make('Ana Reyes', 'trainee@dctr.test', 'trainee');
+        return $accounts;
+    }
+
+    public function run(): void
+    {
+        $accounts = $this->accounts();
+        $administrator = $accounts['admin'];
+        $shsStaff = $accounts['shs'];
+        $drivingStaff = $accounts['driving'];
+        $teacher = $accounts['teacher'];
+        $instrUser = $accounts['instructor'];
+        $studentUsr = $accounts['student'];
+        $traineeUsr = $accounts['trainee'];
 
         // ------------------------------------------------ Senior High School
         $term = \App\Models\AcademicTerm::firstOrCreate(['school_year' => Options::schoolYear(), 'semester' => '1st']);

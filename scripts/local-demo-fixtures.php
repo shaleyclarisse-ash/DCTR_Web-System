@@ -29,13 +29,17 @@ $connection = DB::connection();
 if ($connection->getConfig('host') !== '127.0.0.1' || $connection->getDatabaseName() !== 'dctr_local_demo') {
     throw new RuntimeException('Unexpected fixture destination.');
 }
-DB::transaction(function () {
+DB::transaction(function () use ($argv) {
+    $seeder = app(DatabaseSeeder::class);
     if (! User::exists()) {
-        app(DatabaseSeeder::class)->run();
+        $seeder->run();
+        return;
     }
-    foreach (['school_head', 'registrar', 'cashier', 'auditor'] as $role) {
-        User::firstOrCreate(['email' => $role.'@dctr.test'], [
-            'name' => User::ROLES[$role], 'role' => $role, 'password' => 'password',
-        ]);
+
+    $accounts = $seeder->accounts();
+    if (($argv[1] ?? '') === 'reset-sample-passwords') {
+        foreach ($accounts as $account) {
+            $account->update(['password' => DatabaseSeeder::DEMO_PASSWORD]);
+        }
     }
 });
