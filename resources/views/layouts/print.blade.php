@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title }} | DCTR</title>
+    @include('partials.session-timeout')
     @stack('sheet-styles')
     <style>
         @page { size: A4 landscape; margin: 10mm; }

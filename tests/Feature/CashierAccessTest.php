@@ -87,7 +87,8 @@ class CashierAccessTest extends TestCase
     public function test_backdated_payment_keeps_its_original_philippine_recording_time(): void
     {
         $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-06 16:05:09', 'UTC'));
-        $this->actingAs($this->account('admin'));
+        $admin = $this->account('admin');
+        $this->actingAs($admin);
         $student = Student::create(['first_name' => 'Sample', 'last_name' => 'Payer']);
         $student->charges()->create(['description' => 'Fee', 'amount' => 100]);
         $this->post(route('payments.pay', ['student', $student->id]), [
@@ -96,8 +97,9 @@ class CashierAccessTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $payment = $student->payments()->sole();
+        $this->post(route('logout'))->assertRedirect(route('login'));
         $this->travel(2)->days();
-        $this->get(route('payments.receipt', $payment))->assertOk()
+        $this->actingAs($admin)->get(route('payments.receipt', $payment))->assertOk()
             ->assertSee('Date and time')->assertSee('Dec 7, 2026 12:05:09 AM')
             ->assertDontSee('Payment date')->assertDontSee('Recorded at (PHT)');
         $this->get(route('payments.lookup', ['date' => '2026-12-05']))->assertOk()->assertSee('Dec 7, 2026 12:05:09 AM');

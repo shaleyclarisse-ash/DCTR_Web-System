@@ -25,7 +25,11 @@
             @csrf
             <div class="login-form-heading">
                 <h2 id="login-title">Welcome Back</h2>
-                <p>Sign in with your DCTR account to access your portal.</p>
+                @if(request()->boolean('expired'))
+                    <p role="status">Your session expired. Please sign in again.</p>
+                @else
+                    <p>Sign in with your DCTR account to access your portal.</p>
+                @endif
             </div>
             <div class="login-field">
                 <label class="field-label" for="email">Email</label>
@@ -47,10 +51,7 @@
                 @error('password')<div id="password-error" class="login-error">{{ $message }}</div>@enderror
                 <button type="button" id="recovery-open" class="recovery-link" aria-haspopup="dialog" aria-controls="recovery-dialog">Forgot password?</button>
             </div>
-            <div class="remember-choice">
-                <input type="checkbox" name="remember" id="remember" value="1">
-                <label for="remember">Keep me logged in</label>
-            </div>
+            <p class="login-timeout">You’ll be signed out after {{ config('session.lifetime') }} minutes of inactivity.</p>
             <button type="submit" class="school-button login-submit">Log In <span aria-hidden="true">&rarr;</span></button>
             @if(config('services.google.client_id') && config('services.google.client_secret'))
                 <a class="google-login" href="{{ route('google.login') }}">Continue with Google</a>
