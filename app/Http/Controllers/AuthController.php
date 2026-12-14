@@ -31,6 +31,7 @@ class AuthController extends Controller
         if (Auth::attempt($credentials + ['is_active' => true])) {
             $request->session()->regenerate();
             $request->session()->put('last_activity_at', now()->timestamp);
+            $request->session()->put('show_inactivity_notice', true);
 
             return redirect()->intended(route('dashboard'));
         }

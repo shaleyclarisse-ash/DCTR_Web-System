@@ -270,6 +270,22 @@
 </main>
 
 <script src="{{ asset('js/bootstrap.bundle.min.js') }}"></script>
+@if (session()->pull('show_inactivity_notice'))
+    <div class="toast-container position-fixed bottom-0 end-0 p-3 mw-100 d-print-none" role="status" aria-live="polite" aria-atomic="true">
+        <div id="inactivity-notice" class="toast bg-white rounded-4 shadow">
+            <div class="toast-body d-flex align-items-center gap-3 p-3">
+                <i class="bi bi-clock-history fs-4 text-primary" aria-hidden="true"></i>
+                <div>You’ll be signed out after <strong>{{ config('session.lifetime') }} minutes</strong> of inactivity.</div>
+                <button type="button" class="btn-close flex-shrink-0" data-bs-dismiss="toast" aria-label="Dismiss inactivity notice"></button>
+            </div>
+        </div>
+    </div>
+    <script>
+        const inactivityNotice = document.getElementById('inactivity-notice');
+        new bootstrap.Toast(inactivityNotice, { delay: 8000 }).show();
+        window.addEventListener('pagehide', () => inactivityNotice.remove(), { once: true });
+    </script>
+@endif
 @stack('scripts')
 </body>
 </html>

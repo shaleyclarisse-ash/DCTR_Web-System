@@ -150,7 +150,7 @@
 .login-password-field input { padding-right: 4rem; }
 #password-toggle { position: absolute; inset: 2px 2px 2px auto; padding-inline: .7rem; color: var(--navy); background: transparent; border: 0; }
 .recovery-link { padding: .35rem 0; background: transparent; border: 0; color: var(--navy); text-decoration: underline; }
-.login-timeout { font-size: .9rem; margin-block: .8rem 1.35rem; }
+.login-submit { margin-top: 1rem; }
 .school-login .school-button { border: 0; }
 .login-submit, .google-login { width: 100%; }
 .google-login { display: block; text-align: center; margin-top: .75rem; padding: .55rem; border: 1px solid var(--navy); border-radius: 3px; }

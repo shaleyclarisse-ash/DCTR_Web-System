@@ -29,13 +29,15 @@ class InactivityTimeoutTest extends TestCase
         $this->freezeTime();
         $user = $this->user();
         $this->assertSame(30, config('session.lifetime'));
-        $this->get('/login')->assertDontSee('Keep me logged in');
+        $this->get('/login')->assertDontSee('Keep me logged in')->assertDontSee('minutes of inactivity');
         $this->post('/login', [
             'email' => $user->email,
             'password' => 'test-password',
             'remember' => '1',
         ])->assertRedirect(route('dashboard'))->assertCookieMissing(Auth::getRecallerName());
         $this->assertAuthenticatedAs($user);
+        $this->get('/dashboard')->assertOk()->assertSee('inactivity-notice')->assertSeeText('30 minutes');
+        $this->get('/dashboard')->assertOk()->assertDontSee('inactivity-notice');
         $token = csrf_token();
         $this->withSession(['private_data' => 'sensitive']);
 
@@ -57,6 +59,7 @@ class InactivityTimeoutTest extends TestCase
         $this->withSession(['google.intent' => ['user' => null]])
             ->get('/auth/google/callback?code=test')->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($user);
+        $this->get('/dashboard')->assertOk()->assertSee('inactivity-notice');
 
         $this->travel(30)->minutes();
         $this->post('/password', [

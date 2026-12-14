@@ -51,7 +51,6 @@
                 @error('password')<div id="password-error" class="login-error">{{ $message }}</div>@enderror
                 <button type="button" id="recovery-open" class="recovery-link" aria-haspopup="dialog" aria-controls="recovery-dialog">Forgot password?</button>
             </div>
-            <p class="login-timeout">You’ll be signed out after {{ config('session.lifetime') }} minutes of inactivity.</p>
             <button type="submit" class="school-button login-submit">Log In <span aria-hidden="true">&rarr;</span></button>
             @if(config('services.google.client_id') && config('services.google.client_secret'))
                 <a class="google-login" href="{{ route('google.login') }}">Continue with Google</a>
