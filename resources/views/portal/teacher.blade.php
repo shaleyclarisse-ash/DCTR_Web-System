@@ -1,10 +1,10 @@
 @extends('layouts.app')
 @section('title', 'My classes')
 @section('content')
-@php $todayClasses = $schedule->where('day', now()->format('l')); @endphp
+@php $todayClasses = $schedule->where('day', \App\Support\Options::today()->format('l')); @endphp
 <section class="portal-hero portal-hero-shs" aria-labelledby="portal-title">
     <div><div class="portal-kicker">Teacher workspace</div><h1 id="portal-title">Your teaching day</h1>
-        <p>{{ now()->format('l, F j, Y') }}<span class="portal-divider">·</span>{{ $schedule->count() }} {{ \Illuminate\Support\Str::plural('class', $schedule->count()) }} this week</p>
+        <p>{{ \App\Support\Options::today()->format('l, F j, Y') }}<span class="portal-divider">·</span>{{ $schedule->count() }} {{ \Illuminate\Support\Str::plural('class', $schedule->count()) }} this week</p>
     </div><div class="portal-hero-icon" aria-hidden="true"><i class="bi bi-easel2"></i></div>
 </section>
 
@@ -35,6 +35,6 @@
 
 <div class="portal-section-head"><h2>Weekly schedule</h2><span>All assigned sections</span></div>
 <div class="panel timetable-panel">
-    @include('schedules.shs-grid', ['showSections' => true, 'showTeachers' => false, 'showTerms' => true, 'selectedDay' => $todayClasses->isNotEmpty() ? now()->format('l') : null, 'emptyMessage' => 'No classes assigned to you yet.'])
+    @include('schedules.shs-grid', ['showSections' => true, 'showTeachers' => false, 'showTerms' => true, 'selectedDay' => $todayClasses->isNotEmpty() ? \App\Support\Options::today()->format('l') : null, 'emptyMessage' => 'No classes assigned to you yet.'])
 </div>
 @endsection

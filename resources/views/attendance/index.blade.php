@@ -19,7 +19,7 @@
         </div>
         <div class="col-sm col-lg-auto">
             <label class="form-label" for="attendance-month">Report month</label>
-            <input id="attendance-month" type="month" name="month" value="{{ $month->format('Y-m') }}" max="{{ today()->format('Y-m') }}" class="form-control" required>
+            <input id="attendance-month" type="month" name="month" value="{{ $month->format('Y-m') }}" max="{{ \App\Support\Options::today()->format('Y-m') }}" class="form-control" required>
         </div>
         <div class="col-sm-auto">
             <button class="btn btn-ink w-100">Load sheet</button>
@@ -35,7 +35,7 @@
     @php
         $codes = ['present' => 'P', 'absent' => 'A', 'late' => 'T', 'excused' => 'E'];
         $groups = ['Male', 'Female', 'Sex not recorded'];
-        $today = today()->toDateString();
+        $today = \App\Support\Options::today()->toDateString();
         $dailyTotals = [];
     @endphp
     <form id="attendance-sheet" method="POST" action="{{ route('attendance.store') }}" class="panel attendance-sheet">

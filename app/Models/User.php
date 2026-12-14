@@ -25,6 +25,17 @@ class User extends Authenticatable
         static::creating(function (User $user) {
             $user->role ??= 'student';
         });
+        static::updating(function (User $user) {
+            if ($user->isDirty('password')) {
+                $user->setRememberToken(\Illuminate\Support\Str::random(60));
+            }
+        });
+        static::updated(function (User $user) {
+            if ($user->wasChanged('password') && config('session.driver') === 'database') {
+                DB::connection(config('session.connection'))->table(config('session.table'))
+                    ->where('user_id', $user->id)->delete();
+            }
+        });
         static::saved(function (User $user) {
             if ($user->isDirty('role')) {
                 $primary = $user->getRawOriginal('role');

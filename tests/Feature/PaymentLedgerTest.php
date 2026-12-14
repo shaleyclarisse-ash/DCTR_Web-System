@@ -21,6 +21,27 @@ class PaymentLedgerTest extends TestCase
         return User::create(['name' => $role, 'email' => fake()->unique()->safeEmail(), 'password' => 'test-password', 'role' => $role, 'is_active' => true]);
     }
 
+    public function test_account_lists_do_not_query_per_person(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $counts = [];
+        foreach ([1, 15] as $size) {
+            while (Student::count() < $size) {
+                Student::create(['first_name' => 'Test', 'last_name' => 'Learner']);
+                $this->user('student');
+            }
+            foreach ([route('payments.index'), route('reports.show', 'financial'), route('users.index')] as $url) {
+                DB::flushQueryLog();
+                DB::enableQueryLog();
+                $this->get($url)->assertOk();
+                DB::disableQueryLog();
+                $queries = count(DB::getQueryLog());
+                $counts[$url] ??= $queries;
+                $this->assertLessThanOrEqual($counts[$url] + 1, $queries, $url);
+            }
+        }
+    }
+
     public function test_installments_unapplied_funds_refunds_void_and_account_isolation(): void
     {
         $cashier = $this->user('cashier');
@@ -47,6 +68,9 @@ class PaymentLedgerTest extends TestCase
         $data = ['request_key' => (string) Str::uuid(), 'reason' => 'Returned uniform', 'amount' => '40.75', 'refund_method' => 'cash', 'allocations' => [$b->id => '20.00']];
         $this->actingAs($this->user('teacher'))->post($refund, $data)->assertForbidden();
         $this->actingAs($cashier)->post($refund, $data)->assertSessionHas('success');
+        $this->post($refund, $data)->assertSessionHasErrors('ledger');
+        $this->assertDatabaseCount('financial_requests', 1);
+        $this->post(route('payments.reverse', $p), ['reason' => 'Correction'])->assertSessionHas('error');
         $approve = route('payments.review.approve', DB::table('financial_requests')->value('id'));
         $this->post($approve)->assertForbidden();
         $this->actingAs($admin)->post($approve)->assertSessionHas('success');
@@ -56,7 +80,9 @@ class PaymentLedgerTest extends TestCase
         $this->assertSame(0, $student->financial_summary['unapplied']);
         $this->assertSame(80.0, Payment::collectionsFor($cashier->id, Payment::businessDate())['total']);
         $this->actingAs($cashier)->post($refund, array_replace($data, ['request_key' => (string) Str::uuid(), 'amount' => 91]))->assertSessionHasErrors('ledger');
-        $this->get(route('payments.receipt', $p))->assertOk()->assertSee('Returned uniform');
+        $this->get(route('payments.receipt', $p))->assertOk()->assertSee('Returned uniform')->assertDontSee('Request reversal');
+        $this->post(route('payments.reverse', $p), ['reason' => 'Correction'])
+            ->assertSessionHas('error', 'A refunded receipt cannot be reversed.');
         $first = Payment::oldest('id')->firstOrFail();
         $this->actingAs($cashier)->post(route('payments.reverse', $first), ['reason' => 'Incorrect receipt'])->assertSessionHas('success');
         $this->actingAs($admin)->post(route('payments.approve', $first))->assertSessionHas('success');
@@ -66,6 +92,10 @@ class PaymentLedgerTest extends TestCase
             && $d['topBalances']->pluck('balance')->all() == [90, 50.75]
         );
         $this->assertSame(3075, $student->financial_summary['voided']);
+        $loaded = Student::withLedgerTotals()->findOrFail($student->id);
+        $this->assertSame($student->financial_summary, $loaded->financial_summary);
+        $this->assertSame($student->balance, $loaded->balance);
+        $this->assertSame($student->total_charges, $loaded->total_charges);
         $remainder = array_replace($data, ['amount' => '49.25', 'request_key' => (string) Str::uuid(), 'allocations' => [$a->id => '49.25']]);
         $this->actingAs($cashier)->post($refund, $remainder)->assertSessionHas('success');
         $this->actingAs($admin)->post(route('payments.review.approve', DB::table('financial_requests')->max('id')))->assertSessionHas('success');

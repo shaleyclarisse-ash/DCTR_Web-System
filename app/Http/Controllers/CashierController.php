@@ -74,12 +74,20 @@ class CashierController extends Controller
         $data = $request->validate(['reason' => 'required|string|max:500']);
         $changed = DB::transaction(function () use ($payment,$request,$data) {
             $payment = Payment::lockForUpdate()->findOrFail($payment->id);
-            if (\App\Support\PaymentLedger::refunded($payment)) return false;
+            if (\App\Support\PaymentLedger::refunded($payment)) {
+                return 'A refunded receipt cannot be reversed.';
+            }
+            if (\App\Support\PaymentLedger::pendingRefund($payment)) {
+                return 'A refund is awaiting approval for this receipt.';
+            }
             return Payment::whereKey($payment->id)->whereNull('requested_at')->update([
             'requested_by' => $request->user()->id, 'requested_at' => now(), 'reversal_reason' => $data['reason'],
         ]);
 
         },5);
+        if (is_string($changed)) {
+            return back()->with('error', $changed);
+        }
         return back()->with($changed ? 'success' : 'error', $changed ? 'Reversal submitted for approval.' : 'A request already exists for this receipt.');
     }
 

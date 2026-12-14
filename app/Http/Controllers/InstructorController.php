@@ -38,7 +38,7 @@ class InstructorController extends CrudController
         return [
             'Name' => 'name',
             'Name review' => fn ($r) => $r->user_id || ($r->first_name && $r->last_name) ? 'Recorded' : 'Verify legacy name',
-            'Accreditation' => fn ($r) => $r->eligibilityIssue(today()->toDateString()) ?? 'Valid through '.$r->accreditation_expires_on,
+            'Accreditation' => fn ($r) => $r->eligibilityIssue(Options::today()->toDateString()) ?? 'Valid through '.$r->accreditation_expires_on,
             'License no.'    => 'license_no',
             'Contact'        => 'contact_no',
             'Specialization' => 'specialization',

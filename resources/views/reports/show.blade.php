@@ -2,7 +2,7 @@
 @section('title', $title)
 @section('content')
 <div class="page-head">
-    <div><h1>{{ $title }}</h1><div class="sub">DCTR College &amp; Driving School, Inc. &middot; generated {{ now()->format('M d, Y h:i A') }}</div></div>
+    <div><h1>{{ $title }}</h1><div class="sub">DCTR College &amp; Driving School, Inc. &middot; generated {{ now('Asia/Manila')->format('M d, Y h:i A') }}</div></div>
     <div class="d-flex gap-2 no-print">
         <a href="{{ route('reports.index') }}" class="btn btn-outline-secondary">Back</a>
         <a class="btn btn-ink" href="{{ request()->fullUrlWithQuery(['export' => 'print']) }}" target="_blank" rel="noopener"><i class="bi bi-printer" aria-hidden="true"></i> Print report</a>

@@ -25,7 +25,7 @@ class VehicleController extends CrudController
             'Model'        => 'model',
             'Type'         => 'type',
             'Transmission' => 'transmission',
-            'Validity' => fn ($r) => $r->eligibilityIssue(today()->toDateString()) ?? 'Valid',
+            'Validity' => fn ($r) => $r->eligibilityIssue(Options::today()->toDateString()) ?? 'Valid',
             'Status'       => fn ($r) => $this->badge($r->status),
         ];
     }

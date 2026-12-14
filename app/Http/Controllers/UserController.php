@@ -39,12 +39,17 @@ class UserController extends CrudController
         return ['name', 'email', 'role'];
     }
 
+    protected function with(): array
+    {
+        return ['roles'];
+    }
+
     protected function columns(): array
     {
         return [
             'Name' => 'name',
             'Email' => 'email',
-            'Role' => fn ($r) => $r->roles()->pluck('roles.name')->map(fn ($key) => User::ROLES[$key])->implode(', '),
+            'Role' => fn ($r) => $r->roles->pluck('name')->map(fn ($key) => User::ROLES[$key])->implode(', '),
             'Status' => fn ($r) => $this->badge($r->is_active ? 'active' : 'inactive'),
         ];
     }

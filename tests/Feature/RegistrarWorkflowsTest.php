@@ -59,6 +59,10 @@ class RegistrarWorkflowsTest extends TestCase
         $this->get(route('documents.download', $doc))->assertRedirect('/')->assertSessionHas('error');
         $this->delete(route('documents.destroy', $doc))->assertSessionHas('error');
         $this->assertSame($doc->path, Document::sole()->path);
+        $this->actingAs($this->user('registrar'))->post(route('registrar.review-document', $doc), [
+            'status' => 'verified', 'file_version' => $doc->path,
+        ])->assertSessionHas('error');
+        $this->assertSame('submitted', $doc->fresh()->review_status);
     }
 
     public function test_requirement_can_be_submitted_replaced_and_verified(): void
@@ -72,7 +76,7 @@ class RegistrarWorkflowsTest extends TestCase
         $this->get(route('registrar.documents',['status'=>'missing']))->assertOk()->assertSee('Birth certificate');
         foreach (['replacement','verified'] as $status) {
             $this->actingAs($staff)->post(route('documents.store',['student',$s]),[
-                'requirement_id'=>$doc->id,'file'=>UploadedFile::fake()->create('proof.pdf',10,'application/pdf'),
+                'requirement_id'=>$doc->id,'file'=>UploadedFile::fake()->createWithContent('proof.pdf', '%PDF-1.4 test'),
             ])->assertSessionHas('success');
             $doc->refresh();
             $this->assertSame('submitted',$doc->review_status);

@@ -44,7 +44,7 @@ class StudentController extends LearnerController
             ['name' => 'first_name', 'label' => 'First name', 'rules' => 'required|string|max:100'],
             ['name' => 'middle_name', 'label' => 'Middle name', 'rules' => 'nullable|string|max:100'],
             ['name' => 'last_name', 'label' => 'Last name', 'rules' => 'required|string|max:100'],
-            ['name' => 'birthdate', 'label' => 'Birthdate', 'type' => 'date', 'rules' => 'nullable|date|before:today'],
+            ['name' => 'birthdate', 'label' => 'Birthdate', 'type' => 'date', 'rules' => 'nullable|date|before:'.Options::today()->toDateString()],
             ['name' => 'age_display', 'label' => 'Age (calculated from birthdate)', 'type' => 'age', 'birthdate' => 'birthdate'],
             ['name' => 'place_of_birth', 'label' => 'Place of birth', 'rules' => 'nullable|string|max:150'],
             ['name' => 'sex', 'label' => 'Gender', 'type' => 'select', 'options' => Options::make(['Male', 'Female'])],

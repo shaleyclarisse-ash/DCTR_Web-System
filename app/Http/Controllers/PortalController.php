@@ -101,7 +101,7 @@ class PortalController extends Controller
             'trainee' => $trainee,
             'enrollments' => $enrollments,
             'upcoming' => TrainingSession::with('courseEnrollment.course', 'instructor', 'vehicle')->whereIn('course_enrollment_id', $ids)
-                ->where('status', 'scheduled')->whereDate('session_date', '>=', today())->orderBy('session_date')->orderBy('start_time')->get(),
+                ->where('status', 'scheduled')->whereDate('session_date', '>=', Options::today())->orderBy('session_date')->orderBy('start_time')->get(),
             'history' => TrainingSession::with('courseEnrollment.course', 'instructor')->whereIn('course_enrollment_id', $ids)
                 ->where(fn ($sessions) => $sessions->where('status', '!=', 'scheduled')->orWhereNotNull('attendance'))
                 ->latest('session_date')->latest('id')->when($page === 'records', fn ($sessions) => $sessions->paginate(20), fn ($sessions) => $sessions->take(10)->get()),
@@ -148,7 +148,7 @@ class PortalController extends Controller
         abort_unless($instructor, 404, 'No instructor profile is linked to this account. Ask the administrator to link it.');
 
         $sessions = $instructor->sessions()->with('courseEnrollment.trainee', 'courseEnrollment.course', 'vehicle');
-        $past = (clone $sessions)->whereDate('session_date', '<', today())
+        $past = (clone $sessions)->whereDate('session_date', '<', Options::today())
             ->latest('session_date')->latest('start_time')->latest('id');
 
         return view('portal.instructor', [
@@ -157,9 +157,9 @@ class PortalController extends Controller
                 ->orWhere(fn ($missing) => $missing->where('status','completed')->whereNull('actual_minutes')->where(fn ($att) => $att->whereNull('attendance')->orWhere('attendance','present'))))->paginate(10, pageName: 'pending')->withQueryString(),
             'recent' => $past->where(fn ($query) => $query->where('status', '!=', 'scheduled')->orWhereNotNull('attendance'))
                 ->paginate(10, pageName: 'history')->withQueryString(),
-            'today' => (clone $sessions)->whereDate('session_date', today())->orderBy('start_time')->get(),
+            'today' => (clone $sessions)->whereDate('session_date', Options::today())->orderBy('start_time')->get(),
             'upcoming' => $sessions->where('status', 'scheduled')
-                ->whereDate('session_date', '>', today())->whereDate('session_date', '<=', today()->addDays(14))
+                ->whereDate('session_date', '>', Options::today())->whereDate('session_date', '<=', Options::today()->addDays(14))
                 ->orderBy('session_date')->orderBy('start_time')->get(),
             'announcements' => Announcement::visibleTo($user)->latest()->take(4)->get(),
         ]);
@@ -183,7 +183,7 @@ class PortalController extends Controller
             TrainingSession::lockBookingChanges();
             $session = TrainingSession::lockForUpdate()->findOrFail($id);
             abort_unless((int) $session->instructor_id === (int) $user->instructor->id, 403);
-            abort_if($session->session_date->gt(today()), 403, 'Attendance can be recorded on or after the session date.');
+            abort_if($session->session_date->gt(Options::today()), 403, 'Attendance can be recorded on or after the session date.');
 
             if ($session->status === 'cancelled' && $data['status'] !== 'cancelled') {
                 $errors = TrainingSession::bookingConflicts([

@@ -4,7 +4,7 @@
 <a href="{{ route('training-sessions.index',['review'=>1]) }}">Review upcoming assignment issues</a>
 @php
     $endOfWeek = $week->copy()->addDays(6);
-    $defaultDate = today()->betweenIncluded($week, $endOfWeek) ? today() : $week;
+    $defaultDate = \App\Support\Options::today()->betweenIncluded($week, $endOfWeek) ? \App\Support\Options::today() : $week;
 @endphp
 <div class="page-head">
     <h1>Training Sessions</h1>
@@ -45,10 +45,10 @@
         <h2 id="training-week-heading">{{ $week->format('M j') }} &ndash; {{ $endOfWeek->format('M j, Y') }}</h2>
         <nav class="d-flex flex-wrap gap-2" aria-label="Calendar week">
             <a class="btn btn-sm btn-outline-secondary" href="{{ $weekUrl($week->copy()->subWeek()) }}">Previous week</a>
-            <a class="btn btn-sm btn-outline-secondary" href="{{ $weekUrl(today()) }}">This week</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{{ $weekUrl(\App\Support\Options::today()) }}">This week</a>
             <a class="btn btn-sm btn-outline-secondary" href="{{ $weekUrl($week->copy()->addWeek()) }}">Next week</a>
         </nav>
     </div>
-    @include('schedules.weekly-grid', ['emptyMessage' => 'No sessions scheduled this week.', 'selectedDay' => today()->toDateString()])
+    @include('schedules.weekly-grid', ['emptyMessage' => 'No sessions scheduled this week.', 'selectedDay' => \App\Support\Options::today()->toDateString()])
 </section>
 @endsection

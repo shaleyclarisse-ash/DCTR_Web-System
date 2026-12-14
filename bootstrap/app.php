@@ -14,7 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->web(append: [EnforceInactivityTimeout::class, Workspace::class]);
+        $middleware->web(append: [EnforceInactivityTimeout::class, \Illuminate\Session\Middleware\AuthenticateSession::class, Workspace::class]);
         $middleware->prependToPriorityList(AuthenticatesRequests::class, EnforceInactivityTimeout::class);
         // Route middleware alias used in routes/web.php  ->  role:admin,teacher
         $middleware->alias([

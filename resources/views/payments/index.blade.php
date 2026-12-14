@@ -37,7 +37,7 @@
             @php $balance = $a->balance; @endphp
             <tr>
                 <td data-label="Name">{{ $a->full_name }}<div class="small text-secondary">{{ $identifier }} · {{ ($type === 'student' ? $a->lrn : $a->lto_client_id) ?: 'Unrecorded' }}</div></td>
-                <td data-label="Charges" class="text-end">₱{{ number_format($a->charges_total ?? 0, 2) }}</td>
+                <td data-label="Charges" class="text-end">₱{{ number_format($a->total_charges, 2) }}</td>
                 <td data-label="Paid" class="text-end">₱{{ number_format($a->total_paid, 2) }}</td>
                 <td data-label="Unapplied" class="text-end">₱{{ number_format($a->financial_summary['unapplied']/100,2) }}</td>
                 <td data-label="Balance" class="text-end fw-semibold">₱{{ number_format($balance, 2) }}</td>

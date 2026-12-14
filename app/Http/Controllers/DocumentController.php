@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Document;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /** Document management: scanned requirements attached to a student or trainee. */
@@ -49,20 +50,34 @@ class DocumentController extends Controller
             'uploaded_by'   => auth()->id(),
         ];
         try {
-            if ($requirement) {
-                $updated = $owner->documents()->whereKey($requirement->id)->whereIn('review_status',['missing','replacement'])
-                    ->update($attributes + ['review_status'=>'submitted','reviewed_by'=>null,'reviewed_at'=>null,'review_note'=>null]);
-                if (! $updated) {
-                    Storage::delete($path);
-                    return back()->with('error','This requirement already has a new submission.');
+            $saved = DB::transaction(function () use ($requirement, $owner, $attributes, $request) {
+                if (! $requirement) {
+                    $owner->documents()->create($attributes + ['title' => $request->title]);
+
+                    return true;
                 }
-                if ($requirement->path) Storage::delete($requirement->path);
-            } else {
-                $owner->documents()->create($attributes + ['title'=>$request->title]);
-            }
-        } catch (\Illuminate\Database\QueryException $error) {
-            Storage::delete($path);
+
+                $current = $owner->documents()->whereKey($requirement->id)
+                    ->whereIn('review_status', ['missing', 'replacement'])->lockForUpdate()->first();
+                if (! $current || $current->path !== $requirement->path) {
+                    return false;
+                }
+                $old = $current->path;
+                $current->update($attributes + ['review_status' => 'submitted', 'reviewed_by' => null, 'reviewed_at' => null, 'review_note' => null]);
+                if ($old) {
+                    DB::afterCommit(fn () => $this->removeFile($old));
+                }
+
+                return true;
+            });
+        } catch (\Throwable $error) {
+            $this->removeFile($path);
             throw $error;
+        }
+        if (! $saved) {
+            $this->removeFile($path);
+
+            return back()->with('error', 'This requirement already has a new submission.');
         }
 
         return back()->with('success', 'Document uploaded.');
@@ -73,7 +88,7 @@ class DocumentController extends Controller
         $this->authorizeType($document->documentable_type);
 
         abort_unless($document->path, 404);
-        if (! Document::storageConfigured() || ! Storage::exists($document->path)) {
+        if (! $document->readable()) {
             return back()->with('error', 'This file is unavailable. Contact the registrar to restore it.');
         }
 
@@ -84,11 +99,46 @@ class DocumentController extends Controller
     {
         $this->authorizeType($document->documentable_type);
 
-        if ($document->path && (! Document::storageConfigured() || ! Storage::exists($document->path) || ! Storage::delete($document->path))) {
-            return back()->with('error', 'The file could not be removed. Its record has been kept.');
+        if ($document->path && ! $document->readable()) {
+            return back()->with('error', 'The file is unavailable. Its record has been kept.');
         }
-        $document->delete();
+
+        $removed = true;
+        $deleted = DB::transaction(function () use ($document, &$removed) {
+            $current = Document::lockForUpdate()->findOrFail($document->id);
+            if ($current->path !== $document->path || ! $current->delete()) {
+                return false;
+            }
+            if ($document->path) {
+                DB::afterCommit(function () use ($document, &$removed) {
+                    $removed = $this->removeFile($document->path);
+                });
+            }
+
+            return true;
+        });
+
+        if (! $deleted) {
+            return back()->with('error', 'The document changed. Reload before deleting.');
+        }
+        if (! $removed) {
+            return back()->with('error', 'Record deleted. Contact the administrator to finish file cleanup.');
+        }
 
         return back()->with('success', 'Document deleted.');
+    }
+
+    private function removeFile(string $path): bool
+    {
+        try {
+            if (Storage::delete($path)) {
+                return true;
+            }
+        } catch (\Throwable $error) {
+            report($error);
+        }
+        logger()->error('Private document cleanup failed.', ['path' => $path]);
+
+        return false;
     }
 }

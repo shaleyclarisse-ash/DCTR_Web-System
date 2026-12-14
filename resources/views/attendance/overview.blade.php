@@ -83,7 +83,7 @@
             </div>
             <div class="col-sm-auto">
                 <label for="sf2-month" class="form-label">Report month</label>
-                <input id="sf2-month" type="month" name="month" value="{{ old('month', substr($filters['date'] ?? today()->toDateString(), 0, 7)) }}" max="{{ today()->format('Y-m') }}" class="form-control" required>
+                <input id="sf2-month" type="month" name="month" value="{{ old('month', substr($filters['date'] ?? \App\Support\Options::today()->toDateString(), 0, 7)) }}" max="{{ \App\Support\Options::today()->format('Y-m') }}" class="form-control" required>
             </div>
             <div class="col-sm-auto"><button class="btn btn-outline-primary">Export SF2 (Excel)</button></div>
             <div class="col-sm-auto"><button class="btn btn-outline-secondary" name="export" value="print" formtarget="_blank">Print SF2</button></div>

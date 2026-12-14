@@ -68,9 +68,11 @@ class DocumentationAlignmentTest extends TestCase
             ->assertSee('Print report')->assertSee('Download SF1 workbook');
         $this->get($preview)->assertOk()->assertSee('001234567890')->assertSee('Zulu49, Peer')
             ->assertDontSee('Aardvark')->assertSee($print)->assertSee($url)->assertDontSee('window.print()');
+        $before = \Illuminate\Support\Facades\DB::table('audit_logs')->where('action', 'export.authorized')->count();
         $printed = $this->get($print)->assertOk()->assertSee('001234567890')->assertSee('Zulu49, Peer')
             ->assertDontSee('Aardvark')->assertSee('window.print()');
         $document = new \DOMDocument;
+        $this->assertSame($before + 1, \Illuminate\Support\Facades\DB::table('audit_logs')->where('action', 'export.authorized')->count());
         $document->loadHTML($printed->getContent(), LIBXML_NOERROR);
         $xpath = new \DOMXPath($document);
         $roster = '//table[@class="roster"]';
@@ -138,6 +140,10 @@ class DocumentationAlignmentTest extends TestCase
         $url = route('reports.show', ['collections', 'export' => 'print', 'from' => '2026-09-01', 'to' => '2026-09-30']);
         $this->actingAs($this->user('admin'))->get($url)->assertOk()->assertViewIs('reports.print')
             ->assertSee('2026-09-30')->assertSee('SEPTEMBER-OR')->assertSee('TOTAL')->assertDontSee('EARLIER-OR');
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-08-31 22:30:00', 'UTC'));
+        $this->get(route('reports.show', 'collections'))->assertOk()
+            ->assertSee('SEPTEMBER-OR')->assertDontSee('EARLIER-OR');
+        $this->assertSame('2026-09-01', \App\Support\Options::today()->toDateString());
         $this->actingAs($this->user('registrar'))->get($url)->assertNotFound();
     }
 

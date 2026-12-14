@@ -33,7 +33,9 @@ class Workspace
         $request->attributes->set('workspace_grants', $grants);
         $profileWrite = ! $request->isMethodSafe() && $request->routeIs('students.*', 'trainees.*', 'registrar.*', 'profiles.*', 'course-enrollments.*');
         $response = $profileWrite ? DB::transaction(fn () => $next($request)) : $next($request);
-        if ($response->isSuccessful() && ($request->routeIs('documents.download', 'attendance.sf2') || ($request->routeIs('reports.show', 'attendance.index') && in_array($request->input('export'), ['csv', 'print'], true)))) {
+        // SF1 records its own export with the selected section and school year.
+        $sf1 = $request->routeIs('reports.show') && $request->route('type') === 'sf1';
+        if (! $sf1 && $response->isSuccessful() && ($request->routeIs('documents.download', 'attendance.sf2') || ($request->routeIs('reports.show', 'attendance.index') && in_array($request->input('export'), ['csv', 'print'], true)))) {
             Audit::record('exports', 'export.authorized', $request->route()->getName(), $request->route('document')?->id ?? $request->route('type') ?? ($request->routeIs('attendance.sf2') ? $request->integer('schedule') : null), ['format' => in_array($request->input('export'), ['csv', 'print', 'xlsx'], true) ? $request->input('export') : ($request->routeIs('attendance.sf2') ? 'xlsx' : 'download')]);
         }
 

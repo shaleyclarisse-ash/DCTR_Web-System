@@ -83,6 +83,7 @@ class AuthController extends Controller
         ]);
 
         $request->user()->update(['password' => $request->password]);   // hashed by the model cast
+        $request->session()->regenerate(true);
 
         return back()->with('success', 'Password changed.');
     }

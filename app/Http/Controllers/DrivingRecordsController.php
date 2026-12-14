@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Options;
 use App\Models\ClassSchedule;
 use App\Models\Course;
 use App\Models\CourseEnrollment;
@@ -58,7 +59,7 @@ class DrivingRecordsController extends Controller
             $this->check($enrollment->status === 'ongoing' && $enrollment->course_id == $group->course_id && ! $enrollment->isPractical(), 'course_enrollment_id', 'Select an ongoing TDC enrollment for this course.');
             $this->check(! (clone $members)->where('course_enrollment_id', $enrollment->id)->exists(), 'course_enrollment_id', 'Already in this batch.');
             $this->check($members->count() < $group->capacity, 'capacity', 'Batch is full.');
-            foreach (DB::table('tdc_lectures')->where('batch_id', $batch)->whereDate('session_date', '>=', today())->get() as $lecture) {
+            foreach (DB::table('tdc_lectures')->where('batch_id', $batch)->whereDate('session_date', '>=', Options::today())->get() as $lecture) {
                 if ($lecture->session_date.' '.$lecture->start_time <= now()->toDateTimeString()) {
                     continue;
                 }
@@ -84,7 +85,7 @@ class DrivingRecordsController extends Controller
             DB::table('tdc_batches')->where('id', $batch)->lockForUpdate()->firstOrFail();
             $count = DB::table('tdc_memberships')->where('batch_id', $batch)->count();
             $smallRoom = DB::table('tdc_lectures')->join('rooms', 'rooms.id', '=', 'tdc_lectures.room_id')
-                ->where('batch_id', $batch)->whereDate('session_date', '>=', today())->where('rooms.capacity', '<', $capacity)->exists();
+                ->where('batch_id', $batch)->whereDate('session_date', '>=', Options::today())->where('rooms.capacity', '<', $capacity)->exists();
             $this->check($capacity >= $count && ! $smallRoom, 'capacity', 'Capacity must fit current members and upcoming classrooms.');
             DB::table('tdc_batches')->where('id', $batch)->update(['capacity' => $capacity]);
         });
@@ -136,7 +137,7 @@ class DrivingRecordsController extends Controller
 
     public function assessment(Request $request)
     {
-        $data = $request->validate(['course_enrollment_id' => 'required|integer', 'exam_date' => 'required|date_format:Y-m-d|before_or_equal:today', 'maximum' => 'required|integer|min:1|max:1000000', 'score' => 'required|integer|min:0|lte:maximum', 'result' => 'required|in:passed,failed', 'corrects_id' => 'nullable|integer', 'reason' => 'nullable|required_with:corrects_id|string|max:255']);
+        $data = $request->validate(['course_enrollment_id' => 'required|integer', 'exam_date' => 'required|date_format:Y-m-d|before_or_equal:'.Options::today()->toDateString(), 'maximum' => 'required|integer|min:1|max:1000000', 'score' => 'required|integer|min:0|lte:maximum', 'result' => 'required|in:passed,failed', 'corrects_id' => 'nullable|integer', 'reason' => 'nullable|required_with:corrects_id|string|max:255']);
         DB::transaction(function () use ($request, $data) {
             $enrollment = CourseEnrollment::lockForUpdate()->findOrFail($data['course_enrollment_id']);
             $kind = $enrollment->isPractical() ? 'pdc' : 'tdc';
@@ -159,7 +160,7 @@ class DrivingRecordsController extends Controller
 
     public function issue(Request $request)
     {
-        $data = $request->validate(['course_enrollment_id' => 'required|integer', 'number' => 'required|string|max:100|unique:driving_certificates', 'issued_on' => 'required|date_format:Y-m-d|before_or_equal:today']);
+        $data = $request->validate(['course_enrollment_id' => 'required|integer', 'number' => 'required|string|max:100|unique:driving_certificates', 'issued_on' => 'required|date_format:Y-m-d|before_or_equal:'.Options::today()->toDateString()]);
         DB::transaction(function () use ($request, $data) {
             $enrollment = CourseEnrollment::lockForUpdate()->findOrFail($data['course_enrollment_id']);
             $this->check($enrollment->status === 'completed' && $enrollment->remaining_minutes === 0, 'course_enrollment_id', 'Verified hours and enrollment completion are required.');
@@ -178,7 +179,7 @@ class DrivingRecordsController extends Controller
 
     public function event(Request $request, int $certificate)
     {
-        $data = $request->validate(['action' => 'required|in:void,pending,encoded,requires_correction', 'reason' => 'required|string|max:255', 'effective_on' => 'required|date_format:Y-m-d|before_or_equal:today']);
+        $data = $request->validate(['action' => 'required|in:void,pending,encoded,requires_correction', 'reason' => 'required|string|max:255', 'effective_on' => 'required|date_format:Y-m-d|before_or_equal:'.Options::today()->toDateString()]);
         DB::transaction(function () use ($request, $certificate, $data) {
             $row = DB::table('driving_certificates')->where('id', $certificate)->lockForUpdate()->firstOrFail();
             $this->check($row->status === 'issued', 'action', 'This certificate has been voided.');

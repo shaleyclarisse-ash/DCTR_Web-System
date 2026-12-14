@@ -43,14 +43,14 @@ class AttendanceController extends Controller
 
         $selection = $request->validate([
             'schedule' => 'nullable|integer',
-            'date' => 'nullable|date_format:Y-m-d|before_or_equal:today',
-            'month' => 'nullable|date_format:Y-m|before_or_equal:'.today()->format('Y-m'),
+            'date' => 'nullable|date_format:Y-m-d|before_or_equal:'.Options::today()->toDateString(),
+            'month' => 'nullable|date_format:Y-m|before_or_equal:'.Options::today()->format('Y-m'),
         ]);
         $assigned = $this->schedules($request->user());
         $schedules = (clone $assigned)->orderBy('section_id')->orderBy('day')->orderBy('start_time')->get()
             ->mapWithKeys(fn ($s) => [$s->id => ($s->academicTerm?->label ?? 'Recurring').'  |  '.$s->section->label.'  |  '.$s->subject->code.'  |  '.$s->day.' '.$s->time_range]);
         $scheduleId = $selection['schedule'] ?? null;
-        $month = Carbon::parse(($selection['month'] ?? substr($selection['date'] ?? today()->toDateString(), 0, 7)).'-01');
+        $month = Carbon::parse(($selection['month'] ?? substr($selection['date'] ?? Options::today()->toDateString(), 0, 7)).'-01');
         $viewData = compact('schedules', 'scheduleId', 'month');
 
         if (! $scheduleId) {
@@ -69,7 +69,7 @@ class AttendanceController extends Controller
     {
         $data = $request->validate([
             'schedule' => 'required|integer',
-            'month' => 'required|date_format:Y-m|before_or_equal:'.today()->format('Y-m'),
+            'month' => 'required|date_format:Y-m|before_or_equal:'.Options::today()->format('Y-m'),
             'export' => 'nullable|in:print',
         ]);
         $teacher = $request->user()->hasRole('teacher');
@@ -132,7 +132,7 @@ class AttendanceController extends Controller
         if ($request->filled('month')) {
             $data = $request->validate([
                 'schedule' => 'required|integer',
-                'month' => 'required|date_format:Y-m|before_or_equal:'.today()->format('Y-m'),
+                'month' => 'required|date_format:Y-m|before_or_equal:'.Options::today()->format('Y-m'),
                 'changes' => 'required|string|max:500000|json',
             ]);
             $month = Carbon::parse($data['month'].'-01');
@@ -153,7 +153,7 @@ class AttendanceController extends Controller
 
         $data = $request->validate([
             'schedule' => 'required|integer',
-            'date' => 'required|date_format:Y-m-d|before_or_equal:today',
+            'date' => 'required|date_format:Y-m-d|before_or_equal:'.Options::today()->toDateString(),
             'status' => 'required|array',
             'status.*' => 'nullable|in:'.implode(',', self::STATUSES),
         ]);
@@ -172,7 +172,7 @@ class AttendanceController extends Controller
             $roster = $this->currentRoster($schedule, $month)->get()->keyBy('id');
             $activeIds = $roster->keys()->flip();
             $existing = $this->monthRecords($schedule, $month);
-            $allowedDates = collect($month->daysUntil($month->copy()->endOfMonth()->min(today()))->toArray())
+            $allowedDates = collect($month->daysUntil($month->copy()->endOfMonth()->min(Options::today()))->toArray())
                 ->map(fn (Carbon $day) => $day->toDateString())->flip();
             $records = [];
 

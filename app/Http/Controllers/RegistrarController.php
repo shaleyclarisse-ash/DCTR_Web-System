@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Options;
 use App\Models\{CourseEnrollment, Document, Enrollment, RecordCorrection, Student, Trainee};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -81,6 +82,9 @@ class RegistrarController extends Controller
     {
         $data = $request->validate(['status'=>'required|in:verified,replacement','note'=>'required_if:status,replacement|nullable|string|max:500',
             'file_version'=>'required|string']);
+        if ($data['status'] === 'verified' && ($document->path !== $data['file_version'] || ! $document->readable())) {
+            return back()->with('error', 'Cannot verify this file. Reload the document or request a replacement.');
+        }
         $changed = Document::whereKey($document->id)->where('path',$data['file_version'])->where('path','!=','')->where('review_status','submitted')
             ->update(['review_status'=>$data['status'],'review_note'=>$data['note'] ?? null,'reviewed_by'=>$request->user()->id,'reviewed_at'=>now()]);
         return back()->with($changed ? 'success' : 'error', $changed ? 'Document review saved.' : 'The document changed. Reload it before reviewing.');
@@ -96,7 +100,7 @@ class RegistrarController extends Controller
     private function valueRules(string $field, string $type, int $id): array
     {
         return match ($field) {
-            'birthdate' => ['required','date_format:Y-m-d','before:today'],
+            'birthdate' => ['required','date_format:Y-m-d','before:'.Options::today()->toDateString()],
             'lrn' => ['required','digits:12',Rule::unique('students','lrn')->ignore($id)],
             'lto_client_id' => ['required','string','max:50'],
             default => ['required','string','max:100'],

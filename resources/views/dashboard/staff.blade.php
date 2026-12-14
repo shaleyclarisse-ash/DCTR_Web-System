@@ -8,7 +8,7 @@
 
 <section class="dashboard-hero" aria-labelledby="dashboard-title">
     <div>
-        <div class="dashboard-eyebrow">{{ now()->format('l, F j, Y') }}</div>
+        <div class="dashboard-eyebrow">{{ \App\Support\Options::today()->format('l, F j, Y') }}</div>
         <h1 id="dashboard-title">Good day, {{ \Illuminate\Support\Str::before(auth()->user()->name, ' ') }}</h1>
         <p>Here’s your {{ $d['showShs'] && $d['showDriving'] ? 'school operations' : ($d['showShs'] ? 'Senior High School' : 'Driving School') }} overview.</p>
     </div>

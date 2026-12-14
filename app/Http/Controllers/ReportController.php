@@ -280,11 +280,11 @@ class ReportController extends Controller
         $rows = [];
 
         $collect = function ($class, $label) use (&$rows) {
-            $class::withSum('charges as charged', 'amount')->withSum('payments as paid', 'amount')->inNameOrder()->get()
+            $class::withLedgerTotals()->inNameOrder()->get()
                 ->each(function ($a) use (&$rows, $label) {
                     $balance = $a->balance;
                     $summary=$a->financial_summary;
-                    $rows[] = [$label, $a->full_name, $this->money($a->charged), $this->money($summary['gross']/100), $this->money($summary['allocated']/100), $this->money($summary['unapplied']/100), $this->money($summary['refunded']/100), $this->money($summary['voided']/100), $this->money($balance), $balance > 0 ? 'With balance' : 'Settled'];
+                    $rows[] = [$label, $a->full_name, $this->money($a->total_charges), $this->money($summary['gross']/100), $this->money($summary['allocated']/100), $this->money($summary['unapplied']/100), $this->money($summary['refunded']/100), $this->money($summary['voided']/100), $this->money($balance), $balance > 0 ? 'With balance' : 'Settled'];
                 });
         };
 
@@ -300,8 +300,8 @@ class ReportController extends Controller
 
     private function collections(Request $request): array
     {
-        $from = $request->query('from', now()->startOfMonth()->toDateString());
-        $to   = $request->query('to', now()->toDateString());
+        $from = $request->query('from', now('Asia/Manila')->startOfMonth()->toDateString());
+        $to   = $request->query('to', Payment::businessDate());
         $dept = $this->dept();
 
         $payments = Payment::posted()->with('payable', 'receiver')
@@ -320,7 +320,7 @@ class ReportController extends Controller
             ->when($dept==='driving',fn($q)=>$q->where('p.payable_type','trainee'))
             ->select('e.*','p.or_number','p.payable_type','u.name')->orderBy('e.id')->get();
         foreach ($refunds as $refund) {
-            $rows[]=[$refund->or_number,$refund->action_date,ucfirst($refund->payable_type),'Refund',$this->money(-$refund->centavos/100),$refund->refund_method,$refund->name,$refund->created_at];
+            $rows[]=[$refund->or_number,$refund->action_date,ucfirst($refund->payable_type),'Refund',$this->money(-$refund->centavos/100),$refund->refund_method,$refund->name,\Illuminate\Support\Carbon::parse($refund->created_at)->setTimezone('Asia/Manila')->format('M j, Y g:i:s A')];
         }
         $rows[] = ['', '', '', 'TOTAL', $this->money($payments->sum('amount')-$refunds->sum('centavos')/100), '', '', ''];
 

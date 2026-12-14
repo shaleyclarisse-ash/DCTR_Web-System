@@ -52,7 +52,7 @@ class TrainingSessionController extends CrudController
 
         if ($request->boolean('review')) {
             $affected = TrainingSession::with($this->with())->where('status','scheduled')
-                ->whereDate('session_date','>=',today())->where(function ($query) {
+                ->whereDate('session_date','>=',Options::today())->where(function ($query) {
                     $query->whereHas('instructor', fn ($i) => $i->where('status','!=','active')->orWhereNull('accreditation_no')
                         ->orWhereRaw("trim(accreditation_no) = ''")->orWhereNull('accreditation_expires_on')
                         ->orWhereColumn('accreditation_expires_on','<','training_sessions.session_date'))
@@ -68,7 +68,7 @@ class TrainingSessionController extends CrudController
             'week' => 'nullable|date_format:Y-m-d',
             'instructor_id' => 'nullable|integer|exists:instructors,id',
         ]);
-        $week = Carbon::parse($filters['week'] ?? today())->startOfWeek(Carbon::MONDAY);
+        $week = Carbon::parse($filters['week'] ?? Options::today())->startOfWeek(Carbon::MONDAY);
         $instructors = Instructor::all()->sortBy('name');
         $instructorId = $filters['instructor_id'] ?? null;
         $sessions = $this->weekSessions($week)->when($instructorId, fn ($query) => $query->where('instructor_id', $instructorId))->get();
@@ -86,7 +86,7 @@ class TrainingSessionController extends CrudController
             'start_time' => 'nullable|date_format:H:i',
             'end_time' => 'nullable|date_format:H:i|after:start_time',
         ]);
-        $defaults['session_date'] ??= today()->toDateString();
+        $defaults['session_date'] ??= Options::today()->toDateString();
 
         return parent::create()->with('defaults', $defaults);
     }
@@ -103,7 +103,7 @@ class TrainingSessionController extends CrudController
             'end_time' => 'nullable|date_format:H:i',
             'status' => 'nullable|in:scheduled,completed,cancelled,no_show',
         ]);
-        $week = Carbon::parse($data['session_date'] ?? today())->startOfWeek(Carbon::MONDAY);
+        $week = Carbon::parse($data['session_date'] ?? Options::today())->startOfWeek(Carbon::MONDAY);
         $reservesTime = ($data['status'] ?? null) !== 'cancelled';
         $sessions = empty($data['instructor_id']) ? collect() : $this->weekSessions($week)
             ->where('instructor_id', $data['instructor_id'])->where('status', '!=', 'cancelled')
@@ -142,7 +142,7 @@ class TrainingSessionController extends CrudController
             'start' => substr($session->start_time, 0, 5),
             'end' => substr($session->end_time, 0, 5),
             'title' => $session->courseEnrollment->course->code.' · '.$session->courseEnrollment->trainee->full_name,
-            'details' => array_filter([$session->instructor->name, $session->vehicle?->plate_no, str($session->status)->headline()->toString(), ...($session->status === 'scheduled' && $session->session_date->gte(today()) ? array_values($session->assignmentIssues()) : [])]),
+            'details' => array_filter([$session->instructor->name, $session->vehicle?->plate_no, str($session->status)->headline()->toString(), ...($session->status === 'scheduled' && $session->session_date->gte(Options::today()) ? array_values($session->assignmentIssues()) : [])]),
             'href' => $editable ? ($session->lecture_id ? route('driving-records.index') : route('training-sessions.edit', $session)) : null,
             'muted' => $session->status === 'cancelled',
         ]);
@@ -173,7 +173,7 @@ class TrainingSessionController extends CrudController
             'Instructor' => fn ($r) => $r->instructor->name,
             'Vehicle' => fn ($r) => $r->vehicle->plate_no ?? '-',
             'Status' => fn ($r) => $this->badge($r->status),
-            'Assignment review' => fn ($s) => $s->status === 'scheduled' && $s->session_date->gte(today()) ? (implode(' ', $s->assignmentIssues()) ?: 'Eligible') : '—',
+            'Assignment review' => fn ($s) => $s->status === 'scheduled' && $s->session_date->gte(Options::today()) ? (implode(' ', $s->assignmentIssues()) ?: 'Eligible') : '—',
             'Attendance' => fn ($r) => $r->attendance ? $this->badge($r->attendance) : '-',
             'Scheduled minutes' => 'scheduled_minutes',
             'Actual minutes' => fn ($r) => $r->actual_minutes ?? ($r->status === 'completed' ? 'Needs review' : '—'),

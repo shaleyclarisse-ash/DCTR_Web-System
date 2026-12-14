@@ -30,6 +30,12 @@ class PaymentLedger
         return (int) DB::table('payment_events')->where('payment_id', $payment->id)->where('kind', 'refund')->sum('centavos');
     }
 
+    public static function pendingRefund(Payment $payment): bool
+    {
+        return DB::table('financial_requests')->where('kind', 'refund')
+            ->whereNull('approved_by')->where('details->payment_id', $payment->id)->exists();
+    }
+
     public static function accountApplied($owner): int
     {
         return (int) DB::table('payment_allocations as a')->join('charges as c', 'c.id', '=', 'a.charge_id')->where('c.payable_type', $owner->getMorphClass())->where('c.payable_id', $owner->id)->sum('centavos');
@@ -50,6 +56,9 @@ class PaymentLedger
             };
             if ($payment->reversed_at || ($kind !== 'void' && $payment->requested_at)) {
                 $reject('This receipt is void or awaiting reversal.');
+            }
+            if (($validateOnly || $kind === 'allocate') && self::pendingRefund($payment)) {
+                $reject('A refund is awaiting approval for this receipt.');
             }
             if ($key && DB::table('payment_events')->where('request_key', $key)->exists()) {
                 $reject('This action was already recorded.');

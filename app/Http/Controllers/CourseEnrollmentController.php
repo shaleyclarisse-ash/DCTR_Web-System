@@ -64,7 +64,7 @@ class CourseEnrollmentController extends CrudController
             ['name' => 'first_name', 'label' => 'First name', 'rules' => 'nullable|string|max:100', 'virtual' => true, 'default' => $trainee?->first_name],
             ['name' => 'middle_name', 'label' => 'Middle name', 'rules' => 'nullable|string|max:100', 'virtual' => true, 'default' => $trainee?->middle_name],
             ['name' => 'middle_initial', 'label' => 'Middle initial', 'rules' => 'nullable|string|max:10', 'virtual' => true, 'default' => $trainee?->middle_initial],
-            ['name' => 'birthdate', 'label' => 'Birthdate', 'type' => 'date', 'rules' => 'nullable|date|before:today', 'virtual' => true, 'default' => $trainee?->birthdate?->format('Y-m-d')],
+            ['name' => 'birthdate', 'label' => 'Birthdate', 'type' => 'date', 'rules' => 'nullable|date|before:'.Options::today()->toDateString(), 'virtual' => true, 'default' => $trainee?->birthdate?->format('Y-m-d')],
             ['name' => 'applicant_age', 'label' => 'Age (calculated from birthdate)', 'type' => 'age', 'birthdate' => 'birthdate'],
             ['name' => 'place_of_birth', 'label' => 'Place of birth', 'rules' => 'nullable|string|max:150', 'virtual' => true, 'default' => $trainee?->place_of_birth],
             ['name' => 'sex', 'label' => 'Gender', 'type' => 'select', 'rules' => 'nullable|string|max:10', 'virtual' => true,
@@ -121,7 +121,7 @@ class CourseEnrollmentController extends CrudController
             ['name' => 'preferred_time', 'label' => 'Preferred training time', 'type' => 'time', 'rules' => 'nullable|date_format:H:i'],
 
             ['name' => 'enrollment_details', 'label' => 'Enrollment details', 'type' => 'section'],
-            ['name' => 'enrolled_at', 'label' => 'Date of application / enrollment', 'type' => 'date', 'rules' => 'required|date', 'default' => now()->toDateString()],
+            ['name' => 'enrolled_at', 'label' => 'Date of application / enrollment', 'type' => 'date', 'rules' => 'required|date', 'default' => Options::today()->toDateString()],
             ['name' => 'status', 'label' => 'Status', 'type' => 'select', 'rules' => 'required', 'default' => 'ongoing',
                 'options' => Options::make(['ongoing', 'completed', 'dropped'])],
             ...(! $record ? $this->loginFields('trainee') : []),

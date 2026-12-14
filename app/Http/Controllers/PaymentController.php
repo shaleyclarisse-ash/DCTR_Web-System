@@ -30,8 +30,7 @@ class PaymentController extends Controller
         $term = trim((string) $request->query('q', ''));
         $filter = $request->query('filter');
 
-        $query->withSum('charges as charges_total', 'amount')
-            ->withSum('payments as payments_total', 'amount');
+        $query->withLedgerTotals();
 
         foreach (preg_split('/[\s,]+/', $term, -1, PREG_SPLIT_NO_EMPTY) as $namePart) {
             $query->matchingProfile($namePart, [$type === 'student' ? 'lrn' : 'lto_client_id']);
@@ -203,8 +202,11 @@ class PaymentController extends Controller
         $data = $request->validate(['request_key' => 'required|uuid', 'reason' => 'required|string|max:500', 'amount' => 'nullable|numeric|decimal:0,2|min:0.01|max:9999999', 'allocations' => 'sometimes|array', 'allocations.*' => 'nullable|numeric|decimal:0,2|min:0|max:9999999']);
         if ($kind === 'refund') {
             $data += $request->validate(['amount' => 'required|numeric|decimal:0,2|min:0.01|max:9999999', 'refund_method' => 'required|in:cash,gcash,bank,other']);
-            PaymentLedger::post($payment, 'refund', $data['allocations'] ?? [], PaymentLedger::cents($data['amount']), $request->user()->id, $data['reason'], $data['request_key'], validateOnly: true);
-            $this->submitRequest('refund', $payment->payable_type, $payment->payable_id, $data + ['payment_id' => $payment->id], $request->user()->id);
+            // Keep the ledger's receipt lock until the pending request is visible.
+            DB::transaction(function () use ($payment, $data, $request) {
+                PaymentLedger::post($payment, 'refund', $data['allocations'] ?? [], PaymentLedger::cents($data['amount']), $request->user()->id, $data['reason'], $data['request_key'], validateOnly: true);
+                $this->submitRequest('refund', $payment->payable_type, $payment->payable_id, $data + ['payment_id' => $payment->id], $request->user()->id);
+            }, 5);
 
             return back()->with('success', 'Refund submitted for independent approval.');
         }

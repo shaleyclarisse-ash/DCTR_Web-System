@@ -127,7 +127,7 @@ class DashboardController extends Controller
             $d['instructors'] = Instructor::where('status', 'active')->count();
             $d['vehicles'] = Vehicle::where('status', 'available')->count();
             $d['vehicleTotal'] = Vehicle::count();
-            $d['vehiclesToday'] = TrainingSession::whereDate('session_date', today())->where('status', '!=', 'cancelled')
+            $d['vehiclesToday'] = TrainingSession::whereDate('session_date', Options::today())->where('status', '!=', 'cancelled')
                 ->whereNotNull('vehicle_id')->distinct()->count('vehicle_id');
 
             $d['byCourse'] = (clone $courses)->join('courses', 'courses.id', '=', 'course_enrollments.course_id')
@@ -137,7 +137,7 @@ class DashboardController extends Controller
                 ->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
             $d['upcoming'] = TrainingSession::with('courseEnrollment.trainee', 'courseEnrollment.course', 'instructor', 'vehicle')
-                ->where('status', 'scheduled')->whereBetween('session_date', [today(), today()->addDays(7)])
+                ->where('status', 'scheduled')->whereBetween('session_date', [Options::today(), Options::today()->addDays(7)])
                 ->orderBy('session_date')->orderBy('start_time')->take(8)->get();
 
             $d['progress'] = $courses->with('trainee', 'course')
@@ -155,7 +155,7 @@ class DashboardController extends Controller
             ->get(['action_date','centavos']);
         $d['collected'] -= $refunds->sum('centavos')/100;
         $refundMonths=$refunds->groupBy(fn($r)=>substr($r->action_date,0,7));
-        $firstMonth = $financeDates ? Carbon::parse($financeDates[0]) : now()->startOfMonth()->subMonths(5);
+        $firstMonth = $financeDates ? Carbon::parse($financeDates[0]) : Options::today()->startOfMonth()->subMonths(5);
         $months = collect(range(0, $financeDates ? 11 : 5))->map(fn ($i) => $firstMonth->copy()->addMonths($i));
         $byMonth = $payments->where('paid_at', '>=', $firstMonth->toDateString())
             ->get(['amount', 'paid_at'])->groupBy(fn ($p) => $p->paid_at->format('Y-m'));
@@ -231,7 +231,7 @@ class DashboardController extends Controller
 
     private function attendanceToday(?AcademicTerm $active): array
     {
-        $date = today()->toDateString();
+        $date = Options::today()->toDateString();
         $records = StudentAttendance::whereDate('student_attendances.date', $date);
         $studentsByStatus = (clone $records)->join('enrollments', 'enrollments.id', '=', 'student_attendances.enrollment_id')
             ->selectRaw('student_attendances.status, count(distinct enrollments.student_id) as total')
@@ -243,7 +243,7 @@ class DashboardController extends Controller
         $schedules = ClassSchedule::with(['subject', 'section.enrollments' => fn ($query) => $query
             ->where('status', 'enrolled')->when($active, fn ($q) => $q->where('academic_term_id', $active->id), fn ($q) => $q->forSchoolYear(Options::schoolYear()))])
             ->when($active, fn ($q) => $q->forTerm($active))
-            ->where('day', today()->format('l'))->get();
+            ->where('day', Options::today()->format('l'))->get();
         $pending = $schedules->filter(function ($schedule) use ($recorded) {
             $expected = $schedule->section->enrollments->where('semester', $schedule->subject->semester)
                 ->when($schedule->academic_term_id, fn ($rows, $id) => $rows->where('academic_term_id', $id))->pluck('id');

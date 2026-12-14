@@ -40,7 +40,10 @@
 </div>
 <section class="no-print mt-3">
     <a href="{{ route('payments.lookup') }}">Back to receipt lookup</a>
-    @if($owner && !$payment->requested_at && !$payment->reversed_at)
+    @php($pendingRefund = \App\Support\PaymentLedger::pendingRefund($payment))
+    @if ($pendingRefund)
+        <p class="alert alert-info">A refund is awaiting approval for this receipt.</p>
+    @elseif($owner && !$payment->requested_at && !$payment->reversed_at)
     @foreach(['allocate'=>'Apply funds','refund'=>'Request refund'] as $kind=>$label)
     <details class="mt-3"><summary>{{ $label }}</summary><form method="post" action="{{ route('payments.ledger',[$payment,$kind]) }}">@csrf
     <input type="hidden" name="request_key" value="{{ Str::uuid() }}">
@@ -51,7 +54,9 @@
     @endforeach
     @endif
     @if($errors->any())<p class="text-danger">{{ $errors->first() }}</p>@endif
-    @if (! $payment->requested_at)
+    @if ($refunded)
+        <p class="text-muted">A refunded receipt cannot be reversed.</p>
+    @elseif (! $payment->requested_at && ! $pendingRefund)
         <form method="POST" action="{{ route('payments.reverse', $payment) }}" class="panel panel-pad mt-3">
             @csrf
             <label for="reason">Reason for reversing this payment</label>
@@ -59,7 +64,7 @@
             @error('reason')<p class="text-danger">{{ $message }}</p>@enderror
             <button class="btn btn-outline-danger">Request reversal</button>
         </form>
-    @elseif (! $payment->reversed_at && auth()->user()->hasRole('admin') && $payment->requested_by != auth()->id())
+    @elseif ($payment->requested_at && ! $payment->reversed_at && auth()->user()->hasRole('admin') && $payment->requested_by != auth()->id())
         <form method="POST" action="{{ route('payments.approve', $payment) }}" class="mt-3">@csrf
             <button class="btn btn-danger">Approve reversal of ₱{{ number_format($payment->amount, 2) }}</button>
         </form>

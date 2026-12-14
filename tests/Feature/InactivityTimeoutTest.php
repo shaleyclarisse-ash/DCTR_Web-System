@@ -24,6 +24,26 @@ class InactivityTimeoutTest extends TestCase
         ]);
     }
 
+    public function test_password_change_revokes_other_sessions_and_keeps_current_login(): void
+    {
+        $user = $this->user();
+        $this->actingAs($user)->get(route('password.edit'))->assertOk();
+        $oldId = session()->getId();
+        config(['session.driver' => 'database']);
+        \Illuminate\Support\Facades\DB::table('sessions')->insert([
+            'id' => 'another-device', 'user_id' => $user->id, 'payload' => '', 'last_activity' => time(),
+        ]);
+        $this->post(route('password.update'), [
+            'current_password' => 'test-password',
+            'password' => 'changed-private-secret',
+            'password_confirmation' => 'changed-private-secret',
+        ])->assertSessionHas('success');
+        $this->assertDatabaseMissing('sessions', ['id' => 'another-device']);
+        $this->assertNotSame($oldId, session()->getId());
+        $this->get(route('password.edit'))->assertOk();
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_login_starts_the_timeout_and_expiry_clears_the_session(): void
     {
         $this->freezeTime();

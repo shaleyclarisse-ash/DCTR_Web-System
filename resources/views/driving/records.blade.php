@@ -6,7 +6,7 @@
     $tab = request()->query('view');
     $tab = is_string($tab) && isset($tabs[$tab]) ? $tab : 'batches';
     $labels = $enrollments->mapWithKeys(fn ($e) => [$e->id => $e->trainee->full_name.' · '.$e->course->code.' #'.$e->id]);
-    $today = today()->toDateString();
+    $today = \App\Support\Options::today()->toDateString();
 @endphp
 <div class="driving-records">
 <header class="page-head">
