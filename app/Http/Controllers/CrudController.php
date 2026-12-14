@@ -177,7 +177,18 @@ abstract class CrudController extends Controller
         $record = $class::create($attrs);
         $extra = $this->saved($record, $data, true, $request);
 
-        return redirect()->route($this->route().'.index')
+        $destination = $this->route().'.index';
+        $parameters = [];
+        if ($request->user()->hasRole('registrar')) {
+            [$destination, $parameters] = match ($this->route()) {
+                'students' => ['enrollments.create', ['student_id' => $record->id]],
+                'enrollments' => ['registrar.learner', ['student', $record->student_id]],
+                'course-enrollments' => ['registrar.learner', ['trainee', $record->trainee_id]],
+                default => [$destination, []],
+            };
+        }
+
+        return redirect()->route($destination, $parameters)
             ->with('success', trim(Str::singular($this->title()).' added successfully. '.$extra));
     }
 

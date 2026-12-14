@@ -17,6 +17,74 @@ class RegistrarWorkflowsTest extends TestCase
         return User::create(['name'=>ucfirst($role),'email'=>$role.'@example.test','password'=>'example-password','role'=>$role,'is_active'=>true]);
     }
 
+    public function test_registrar_registers_and_enrolls_shs_students_without_department_edit_access(): void
+    {
+        $this->actingAs($this->user('registrar'));
+        $this->get(route('registrar.learners'))->assertOk()->assertSee('Enroll student')->assertSee('Register student');
+        $this->get(route('students.create'))->assertOk()->assertDontSee('create_account');
+        $response = $this->post(route('students.store'), [
+            'first_name' => 'Robin', 'last_name' => 'Lake', 'grade_level' => '11', 'status' => 'active',
+        ])->assertSessionHasNoErrors();
+        $student = Student::sole();
+        $url = route('enrollments.create', ['student_id' => $student->id]);
+        $response->assertRedirect($url);
+        $this->get($url)->assertOk()->assertSee('Lake, Robin');
+        $section = Section::create(['name' => 'North', 'grade_level' => '11']);
+        $data = ['student_id' => $student->id, 'section_id' => $section->id, 'academic_term_id' => $this->term('2026-2027')->id,
+            'fee' => '250.50', 'status' => 'enrolled'];
+        $profile = route('registrar.learner', ['student', $student]);
+        $this->post(route('enrollments.store'), $data)->assertRedirect($profile);
+        $this->get($profile)->assertOk()->assertSee($url)->assertSee('North');
+        $this->post(route('enrollments.store'), $data)->assertSessionHasErrors('student_id');
+        $this->assertSame(250.5, $student->total_charges);
+        $this->get(route('students.edit', $student))->assertForbidden();
+        $this->delete(route('enrollments.destroy', $student->enrollments()->sole()))->assertForbidden();
+        $this->actingAs($this->user('driving_staff'))->get($url)->assertForbidden();
+    }
+
+    public function test_registrar_enrolls_new_and_existing_trainees_without_changing_profiles_or_taking_payments(): void
+    {
+        $this->actingAs($this->user('registrar'));
+        $course = \App\Models\Course::create(['code' => 'TDC', 'name' => 'Theory', 'fee' => 300]);
+        $data = ['course_id' => $course->id, 'program_type' => 'TDC', 'enrolled_at' => '2026-12-14', 'status' => 'ongoing'];
+        $this->get(route('registrar.learners', ['type' => 'trainee']))->assertSee('Enroll trainee');
+        $this->get(route('course-enrollments.create', ['new_applicant' => 1]))->assertOk()
+            ->assertSee('name="new_applicant"', false)->assertSee('Surname')->assertDontSee('create_account');
+        $this->post(route('course-enrollments.store'), $data + [
+            'new_applicant' => 1, 'first_name' => 'Taylor', 'last_name' => 'Lake', 'birthdate' => '2000-01-01',
+            'email' => 'taylor@example.test', 'sex' => 'Female', 'marital_status' => 'Single', 'contact_no' => '5550105',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('registrar.learner', ['trainee', Trainee::sole()]));
+        $trainee = Trainee::create(['first_name' => 'Jamie', 'last_name' => 'Example']);
+        $url = route('course-enrollments.create', ['trainee_id' => $trainee->id]);
+        $this->get($url)->assertOk()->assertSee('Example, Jamie')->assertDontSee('Surname')->assertDontSee('TDC batches');
+        $data += ['trainee_id' => $trainee->id, 'first_name' => 'Change', 'amount_paid' => 100, 'create_account' => 1];
+        $this->post(route('course-enrollments.store'), $data)->assertRedirect(route('registrar.learner', ['trainee', $trainee]));
+        $this->post(route('course-enrollments.store'), $data)->assertSessionHasErrors('course_id');
+        $this->assertSame('Jamie', $trainee->fresh()->first_name);
+        $this->assertNull($trainee->fresh()->user_id);
+        $this->assertSame(300.0, $trainee->total_charges);
+        $this->assertDatabaseCount('payments', 0);
+        $this->get(route('trainees.edit', $trainee))->assertForbidden();
+        $this->actingAs($this->user('shs_staff'))->get($url)->assertForbidden();
+    }
+
+    public function test_directory_filters_and_return_link_keep_the_selected_department(): void
+    {
+        $this->actingAs($this->user('registrar'));
+        $learner = Student::create(['first_name' => 'Jules', 'last_name' => 'River']);
+        Student::create(['first_name' => 'Robin', 'last_name' => 'River']);
+        $section = Section::create(['name' => 'East', 'grade_level' => '11']);
+        $learner->enrollments()->create(['section_id' => $section->id, 'academic_term_id' => $this->term('2026-2027')->id]);
+        $filters = ['q' => 'River', 'missing' => 1, 'enrolled' => 1, 'student_page' => 1];
+        $list = route('registrar.learners', ['type' => 'student'] + $filters);
+        $detail = route('registrar.learner', ['student', $learner] + $filters);
+        $this->get($list)->assertOk()->assertSee('River, Jules')->assertDontSee('River, Robin')
+            ->assertSee($detail)->assertViewHas('rows', fn ($rows) => $rows->first()->enrollment_count == 1);
+        $this->get($detail)->assertOk()->assertSee($list)->assertSee('Add requirement')->assertSee('Submit correction');
+        $this->get(route('registrar.learners', ['type' => 'trainee', 'q' => 'River']))
+            ->assertOk()->assertSee('No matching learners.')->assertSee('Missing LTO Client ID');
+    }
+
     public function test_registrar_reviews_enrollment_and_corrects_identifier_with_history(): void
     {
         $registrar = $this->user('registrar');

@@ -50,16 +50,18 @@ class CourseEnrollmentController extends CrudController
 
     protected function fields(?Model $record = null): array
     {
+        $registrar = auth()->user()->hasRole('registrar');
+        $newApplicant = $registrar && request()->boolean('new_applicant');
         $trainee = $record?->trainee;
         $traineeOptions = fn () => ($record
             ? Trainee::whereKey($record->trainee_id)->get()
             : Trainee::where('status', 'active')->inNameOrder()->get())
             ->mapWithKeys(fn ($t) => [$t->id => $t->full_name])->all();
 
-        return [
+        $fields = [
             ['name' => 'applicant_section', 'label' => 'Applicant information', 'type' => 'section'],
-            ['name' => 'trainee_id', 'label' => 'Existing trainee (leave blank to register a new applicant)', 'type' => 'select',
-                'rules' => 'nullable|integer|exists:trainees,id', 'options' => $traineeOptions],
+            ['name' => 'trainee_id', 'label' => $registrar ? 'Trainee' : 'Existing trainee (leave blank to register a new applicant)', 'type' => 'select',
+                'rules' => $registrar ? 'required|integer' : 'nullable|integer|exists:trainees,id', 'options' => $traineeOptions, 'default' => request()->integer('trainee_id')],
             ['name' => 'last_name', 'label' => 'Surname', 'rules' => 'nullable|string|max:100', 'virtual' => true, 'default' => $trainee?->last_name],
             ['name' => 'first_name', 'label' => 'First name', 'rules' => 'nullable|string|max:100', 'virtual' => true, 'default' => $trainee?->first_name],
             ['name' => 'middle_name', 'label' => 'Middle name', 'rules' => 'nullable|string|max:100', 'virtual' => true, 'default' => $trainee?->middle_name],
@@ -123,9 +125,19 @@ class CourseEnrollmentController extends CrudController
             ['name' => 'enrollment_details', 'label' => 'Enrollment details', 'type' => 'section'],
             ['name' => 'enrolled_at', 'label' => 'Date of application / enrollment', 'type' => 'date', 'rules' => 'required|date', 'default' => Options::today()->toDateString()],
             ['name' => 'status', 'label' => 'Status', 'type' => 'select', 'rules' => 'required', 'default' => 'ongoing',
-                'options' => Options::make(['ongoing', 'completed', 'dropped'])],
-            ...(! $record ? $this->loginFields('trainee') : []),
+                'options' => Options::make($registrar ? ['ongoing'] : ['ongoing', 'completed', 'dropped'])],
+            ...(! $record && ! $registrar ? $this->loginFields('trainee') : []),
         ];
+
+        if (! $registrar) {
+            return $fields;
+        }
+
+        // These fields also define the server-side validation allowlist.
+        return array_values(array_filter($fields, static fn ($field) => $newApplicant
+            ? $field['name'] !== 'trainee_id'
+            : empty($field['virtual']) && $field['name'] !== 'applicant_age'
+        ));
     }
 
     protected function validateExtra(array $data, ?Model $record): void
@@ -206,6 +218,9 @@ class CourseEnrollmentController extends CrudController
             'contact_person', 'contact_person_no', 'lto_client_id', 'license_no', 'student_permit_no',
         ];
         $profile = Arr::only($data, $profileFields);
+        if ($trainee && auth()->user()->hasRole('registrar')) {
+            return $data;
+        }
         if ($trainee) {
             $updates = array_filter($profile, fn ($value) => $value !== null && $value !== '');
             $trainee->fill($updates)->save();

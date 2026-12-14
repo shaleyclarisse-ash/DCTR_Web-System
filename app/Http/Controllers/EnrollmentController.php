@@ -47,7 +47,7 @@ class EnrollmentController extends CrudController
     protected function fields(?Model $record = null): array
     {
         return [
-            ['name' => 'student_id', 'label' => 'Student', 'type' => 'select', 'rules' => 'required',
+            ['name' => 'student_id', 'label' => 'Student', 'type' => 'select', 'rules' => 'required', 'default' => request()->integer('student_id'),
                 'options' => fn () => Student::where('status', 'active')->orWhere('id', $record?->student_id)->inNameOrder()->get()
                     ->mapWithKeys(fn ($s) => [$s->id => $s->full_name.($s->lrn ? " ({$s->lrn})" : '')])->all()],
             ['name' => 'section_id', 'label' => 'Section', 'type' => 'select', 'rules' => 'required',
@@ -57,7 +57,7 @@ class EnrollmentController extends CrudController
                 'default' => AcademicTerm::active()?->id],
             ['name' => 'fee', 'label' => 'Tuition / fees (₱) - added to the account on enrollment', 'type' => 'number', 'step' => '0.01', 'rules' => 'required|numeric|decimal:0,2|min:0|max:9999999', 'virtual'=>true, 'default' => 0],
             ['name' => 'status', 'label' => 'Status', 'type' => 'select', 'rules' => 'required', 'default' => 'enrolled',
-                'options' => Options::make(['enrolled', 'dropped', 'completed'])],
+                'options' => Options::make(auth()->user()->hasRole('registrar') ? ['enrolled'] : ['enrolled', 'dropped', 'completed'])],
         ];
     }
 

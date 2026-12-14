@@ -25,7 +25,11 @@ class RegistrarController extends Controller
             $query->matchingProfile($term, [$identifier]);
         }
         if ($request->boolean('missing')) $query->where(fn ($q) => $q->whereNull($identifier)->orWhere($identifier, ''));
-        if ($request->boolean('enrolled')) $query->whereHas($type === 'student' ? 'enrollments' : 'courseEnrollments');
+        $relation = $type === 'student' ? 'enrollments' : 'courseEnrollments';
+        if ($request->boolean('enrolled')) {
+            $query->whereHas($relation);
+        }
+        $query->withCount($relation.' as enrollment_count');
         $rows = $query->inNameOrder()->paginate(15, ['*'], $type.'_page')->withQueryString();
         return view('registrar.learners', compact('type', 'rows'));
     }

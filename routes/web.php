@@ -99,13 +99,17 @@ Route::middleware('auth')->group(function () {
     });
 
     // ---- Senior High School module
+    Route::middleware('role:shs_staff,registrar')->group(function () {
+        Route::resource('students', StudentController::class)->only(['create', 'store']);
+        Route::resource('enrollments', EnrollmentController::class)->only(['create', 'store']);
+    });
     Route::middleware('role:shs_staff')->group(function () {
-        Route::resource('students', StudentController::class);
+        Route::resource('students', StudentController::class)->except(['create', 'store']);
         Route::resource('sections', SectionController::class)->except('show');
         Route::resource('subjects', SubjectController::class)->except('show');
         Route::get('/class-schedules/availability', [ScheduleController::class, 'availability'])->name('class-schedules.availability');
         Route::resource('class-schedules', ScheduleController::class)->except('show');
-        Route::resource('enrollments', EnrollmentController::class)->except('show');
+        Route::resource('enrollments', EnrollmentController::class)->except(['show', 'create', 'store']);
     });
 
     // ---- Grades and attendance (staff + teachers)
@@ -125,6 +129,8 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:registrar')->name('attendance.verify');
 
     // ---- Driving School module
+    Route::resource('course-enrollments', CourseEnrollmentController::class)
+        ->only(['create', 'store'])->middleware('role:driving_staff,registrar');
     Route::middleware('role:driving_staff')->group(function () {
         Route::resource('trainees', TraineeController::class);
         Route::resource('courses', CourseController::class)->except('show');
@@ -137,7 +143,7 @@ Route::middleware('auth')->group(function () {
         Route::post('driving-records/assessments', [$records,'assessment'])->name('driving-records.assessment');
         Route::post('driving-records/certificates', [$records,'issue'])->name('driving-records.issue');
         Route::post('driving-records/certificates/{certificate}/events', [$records,'event'])->name('driving-records.event');
-        Route::resource('course-enrollments', CourseEnrollmentController::class)->except('show');
+        Route::resource('course-enrollments', CourseEnrollmentController::class)->except(['show', 'create', 'store']);
         Route::resource('instructors', InstructorController::class)->except('show');
         Route::resource('vehicles', VehicleController::class)->except('show');
         Route::get('/training-sessions/availability', [TrainingSessionController::class, 'availability'])->name('training-sessions.availability');

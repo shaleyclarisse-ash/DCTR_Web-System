@@ -1,24 +1,39 @@
 @extends('layouts.app')
 @section('title', ($record->exists ? 'Edit ' : 'Add ').strtolower($cfg['singular']))
 @section('content')
+@php
+    $registrar = auth()->user()->hasRole('registrar') && in_array($cfg['route'], ['students', 'enrollments', 'course-enrollments'], true);
+    $department = $cfg['route'] === 'course-enrollments' ? 'trainee' : 'student';
+    $backUrl = $registrar ? route('registrar.learners', ['type' => $department]) : route($cfg['route'].'.index');
+    $newApplicant = $registrar && $department === 'trainee' && request()->boolean('new_applicant');
+@endphp
 <div class="page-head">
     <h1>{{ $record->exists ? 'Edit' : 'Add' }} {{ strtolower($cfg['singular']) }}</h1>
-    <a href="{{ route($cfg['route'].'.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Back</a>
+    <a href="{{ $backUrl }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Back</a>
 </div>
-@if($cfg['route'] === 'course-enrollments')
+@if ($registrar && $department === 'trainee')
+    <p>{{ $newApplicant ? 'Register a new applicant and enroll them in a course.' : 'Select a registered trainee and a course.' }}
+        <a href="{{ route('course-enrollments.create', $newApplicant ? [] : ['new_applicant' => 1]) }}">{{ $newApplicant ? 'Choose an existing trainee' : 'Register a new trainee' }}</a>
+    </p>
+@elseif ($registrar && $cfg['route'] === 'students')
+    <p>Save the student profile first, then select a section and academic term.</p>
+@elseif ($registrar)
+    <p>Choose an existing student or <a href="{{ route('students.create') }}">register a new student</a>.</p>
+@elseif ($cfg['route'] === 'course-enrollments')
 <p>After registering a TDC enrollment, assign it to a lecture group in <a href="{{ route('driving-records.index') }}">TDC batches</a>.</p>
 @endif
 
 <form method="POST" class="panel panel-pad crud-form"
       action="{{ $record->exists ? route($cfg['route'].'.update', $record->id) : route($cfg['route'].'.store') }}">
     @csrf
+    @if ($newApplicant)<input type="hidden" name="new_applicant" value="1">@endif
     @if ($record->exists) @method('PUT') @endif
 
     @if (! $record->exists && in_array($cfg['route'], ['students', 'trainees', 'course-enrollments'], true))
         <p>If the learner already has a profile in the other department, an administrator can verify their identity and add this department to their existing record.</p>
         @if ($errors->has('distinct_person') || old('distinct_person'))
             @error('distinct_person')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
-            <p><a href="{{ route(($cfg['route'] === 'students' ? 'students' : 'trainees').'.index', ['q' => old('last_name')]) }}" target="_blank" rel="noopener">Review department records</a>
+            <p><a href="{{ $registrar ? route('registrar.learners', ['type' => $department, 'q' => old('last_name')]) : route(($cfg['route'] === 'students' ? 'students' : 'trainees').'.index', ['q' => old('last_name')]) }}" target="_blank" rel="noopener">Review department records</a>
                 @if (auth()->user()->hasRole('admin'))
                     · <a href="{{ route(($cfg['route'] === 'students' ? 'trainees' : 'students').'.index', ['q' => old('last_name')]) }}" target="_blank" rel="noopener">Review the other department</a>
                 @endif
@@ -103,8 +118,8 @@
     @endif
 
     <div class="mt-4 d-flex gap-2">
-        <button type="submit" class="btn btn-accent px-4">Save</button>
-        <a href="{{ route($cfg['route'].'.index') }}" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-accent px-4">{{ $registrar ? ($cfg['route'] === 'students' ? 'Save and continue' : 'Enroll') : 'Save' }}</button>
+        <a href="{{ $backUrl }}" class="btn btn-outline-secondary">Cancel</a>
     </div>
 </form>
 @push('scripts')

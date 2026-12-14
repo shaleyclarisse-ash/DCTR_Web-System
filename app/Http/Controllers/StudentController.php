@@ -103,10 +103,10 @@ class StudentController extends LearnerController
                 ]],
 
             ['name' => 'account_section', 'label' => 'Account status', 'type' => 'section'],
-            ['name' => 'status', 'label' => 'Status', 'type' => 'select', 'rules' => 'required', 'options' => Options::make(['active', 'inactive', 'graduated'])],
+            ['name' => 'status', 'label' => 'Status', 'type' => 'select', 'rules' => 'required', 'options' => Options::make(auth()->user()->hasRole('registrar') ? ['active'] : ['active', 'inactive', 'graduated']), 'default' => 'active'],
         ];
 
-        if (! $record?->user_id) {
+        if (! $record?->user_id && ! auth()->user()->hasRole('registrar')) {
             array_push($fields, ...$this->loginFields('student'));
         }
 
