@@ -21,6 +21,31 @@ class DrivingRecordsTest extends TestCase
         return User::create(['role' => $role, 'name' => $role, 'email' => fake()->unique()->safeEmail(), 'password' => 'test-password', 'is_active' => true]);
     }
 
+    public function test_batch_register_shows_the_selected_roster_and_classroom_capacity(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $page = route('driving-records.index');
+        $this->get($page)->assertOk()->assertSee('No TDC batches have been created');
+        $course = Course::create(['code' => 'TDC', 'name' => 'Theoretical Driving Course']);
+        $instructor = Instructor::create(['name' => 'Morgan Santos']);
+        $data = ['course_id' => $course->id, 'capacity' => 10, 'instructor_id' => $instructor->id];
+        $this->post(route('driving-records.batch'), $data + ['code' => 'TDC-001'])->assertSessionHasNoErrors();
+        $batch = DB::table('tdc_batches')->sole()->id;
+        $this->get($page)->assertSee('Add a member to schedule the first lecture.')->assertDontSee('Schedule lecture');
+        $this->post(route('driving-records.batch'), $data + ['code' => 'TDC-002'])->assertSessionHasNoErrors();
+        $trainee = Trainee::create(['first_name' => 'Alex', 'last_name' => 'Rivera']);
+        $enrollment = $trainee->courseEnrollments()->create(['course_id' => $course->id, 'enrolled_at' => today()]);
+        $this->post(route('driving-records.member', $batch), ['course_enrollment_id' => $enrollment->id])
+            ->assertSessionHas('active_batch', $batch);
+        Room::create(['code' => 'A', 'name' => 'Small room', 'capacity' => 5, 'status' => 'available']);
+        $this->get($page)->assertOk()->assertSee('1 of 10 seats filled')->assertSee('Instructor · Morgan Santos')
+            ->assertSee('Rivera, Alex')->assertSee('No available classroom fits')->assertDontSee('Schedule lecture');
+        Room::create(['code' => 'B', 'name' => 'Lecture hall', 'capacity' => 10, 'status' => 'available']);
+        $this->get($page)->assertOk()->assertSee('Lecture hall (10 seats)')->assertSee('Schedule lecture');
+        $this->get($page.'?view=assessments')->assertOk()->assertSee('Record assessment');
+        $this->get($page.'?view=certificates')->assertOk()->assertSee('Certificate register');
+    }
+
     public function test_group_lecture_uses_individual_verified_attendance_and_blocks_overlaps(): void
     {
         $staff = $this->user('driving_staff');
@@ -49,7 +74,8 @@ class DrivingRecordsTest extends TestCase
             $this->actingAs($registrar)->post(route('attendance.verify', ['driving', $session->id]))->assertSessionHasNoErrors();
         }
         $this->assertSame(45, $enrollment->completed_minutes);
-        $this->actingAs($staff)->get(route('driving-records.index'))->assertOk()->assertSee('Group A');
+        $this->actingAs($staff)->get(route('driving-records.index'))->assertOk()->assertSee('Group A')
+            ->assertSee('All seats are filled.')->assertSee('A · Lecture room')->assertSee('08:00–09:00');
     }
 
     public function test_assessment_retakes_eligibility_and_manual_encoding_history(): void

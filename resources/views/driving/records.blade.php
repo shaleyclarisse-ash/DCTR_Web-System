@@ -1,5 +1,8 @@
 @extends('layouts.app')
 @section('title', 'Batches & certificates')
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/driving-records.css') }}">
+@endpush
 @section('content')
 @php
     $tabs = ['batches' => 'TDC batches', 'assessments' => 'Assessments', 'certificates' => 'Certificates'];
@@ -11,72 +14,21 @@
 <div class="driving-records">
 <header class="page-head">
     <h1>Batches &amp; certificates</h1>
-    <a class="btn btn-outline-primary" href="{{ route('attendance.index', ['department' => 'driving']) }}">Review attendance</a>
+    <a class="btn btn-outline-primary" href="{{ route('attendance.index', ['department' => 'driving']) }}"><i class="bi bi-clipboard-check me-1" aria-hidden="true"></i> Review attendance</a>
 </header>
-<nav class="nav nav-pills mb-3 gap-1" aria-label="Driving course records">
+<nav class="records-tabs" aria-label="Driving course records">
     @foreach($tabs as $key => $label)
-        <a @class(['nav-link', 'active' => $tab === $key]) @if($tab === $key) aria-current="page" @endif
-           href="{{ route('driving-records.index', ['view' => $key]) }}">{{ $label }}</a>
+        <a @if($tab === $key) aria-current="page" @endif href="{{ route('driving-records.index', ['view' => $key]) }}">
+            <i class="bi bi-{{ ['batches' => 'people', 'assessments' => 'journal-check', 'certificates' => 'award'][$key] }}" aria-hidden="true"></i>
+            {{ $label }}
+        </a>
     @endforeach
 </nav>
 @if($errors->any())
     <div class="alert alert-danger" role="alert"><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
 @endif
 @if($tab === 'batches')
-<section class="panel panel-pad mb-3">
-    <h2>Create a TDC batch</h2>
-    <form method="post" action="{{ route('driving-records.batch') }}">@csrf
-        <label>Batch code<input class="form-control" name="code" maxlength="100" value="{{ old('code') }}" required></label>
-        <label>Course<select class="form-select" name="course_id" required>@foreach($courses as $c)<option value="{{ $c->id }}">{{ $c->name }}</option>@endforeach</select></label>
-        <label>Instructor<select class="form-select" name="instructor_id" required><option value="">Select instructor</option>@foreach($instructors as $i)<option value="{{ $i->id }}" @selected(old('instructor_id') == $i->id)>{{ $i->name }}</option>@endforeach</select></label>
-        <label>Seat capacity<input class="form-control" type="number" name="capacity" min="1" max="65535" required></label>
-        <div class="record-actions"><button class="btn btn-accent">Create batch</button></div>
-    </form>
-</section>
-<section class="panel panel-pad">
-    <h2>Batch register</h2>
-    @forelse($batches as $b)
-        @php
-            $roster = $members->get($b->id, collect());
-            $eligible = $enrollments->where('course_id', $b->course_id)->where('status', 'ongoing')->whereNotIn('id', $roster->pluck('course_enrollment_id'))->reject(fn ($e) => $e->isPractical());
-        @endphp
-        <details class="record-entry" @if(old('_batch') == $b->id) open @endif>
-            <summary>{{ $b->code }} <span>{{ $roster->count() }} of {{ $b->capacity }} seats filled</span></summary>
-            <h3>Members</h3>
-            <ul>@forelse($roster as $m)<li>{{ $labels[$m->course_enrollment_id] }}</li>@empty<li>No members yet.</li>@endforelse</ul>
-            <form method="post" action="{{ route('driving-records.capacity', $b->id) }}">@csrf
-                <input type="hidden" name="_batch" value="{{ $b->id }}">
-                <label>Seat capacity<input class="form-control" name="capacity" type="number" min="{{ max(1, $roster->count()) }}" max="65535" value="{{ $b->capacity }}" required></label>
-                <button class="btn btn-outline-primary">Update capacity</button>
-            </form>
-            @if($roster->count() < $b->capacity && $eligible->isNotEmpty())
-                <form method="post" action="{{ route('driving-records.member', $b->id) }}">@csrf
-                    <input type="hidden" name="_batch" value="{{ $b->id }}">
-                    <label>Ongoing enrollment<select class="form-select" name="course_enrollment_id" required><option value="">Select trainee</option>@foreach($eligible as $e)<option value="{{ $e->id }}">{{ $labels[$e->id] }}</option>@endforeach</select></label>
-                    <button class="btn btn-outline-primary">Add member</button>
-                </form>
-            @else
-                <p class="text-secondary">{{ $roster->count() >= $b->capacity ? 'All seats are filled.' : 'No additional ongoing TDC enrollments are available.' }}</p>
-            @endif
-            <h3>Lectures</h3>
-            <ul>@forelse($lectures->get($b->id, []) as $l)<li>{{ $l->session_date }} · {{ substr($l->start_time, 0, 5) }}–{{ substr($l->end_time, 0, 5) }}</li>@empty<li>No lectures scheduled.</li>@endforelse</ul>
-            @if($roster->isNotEmpty())
-                <form method="post" action="{{ route('driving-records.lecture', $b->id) }}">@csrf
-                    <input type="hidden" name="_batch" value="{{ $b->id }}">
-                    <label>Classroom<select class="form-select" name="room_id" required><option value="">Select classroom</option>@foreach($rooms as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach</select></label>
-                    <label>Lecture date<input class="form-control" type="date" name="session_date" required></label>
-                    <label>Start time<input class="form-control" type="time" name="start_time" required></label>
-                    <label>End time<input class="form-control" type="time" name="end_time" required></label>
-                    <div class="record-actions"><button class="btn btn-outline-primary">Schedule lecture</button></div>
-                </form>
-            @else
-                <p class="text-secondary">Add a member to schedule the first lecture.</p>
-            @endif
-        </details>
-    @empty
-        <p class="text-secondary mb-0">No TDC batches have been created.</p>
-    @endforelse
-</section>
+    @include('driving.batches')
 @elseif($tab === 'assessments')
 <section class="panel panel-pad mb-3">
     <h2>Record a final examination or practical assessment</h2>

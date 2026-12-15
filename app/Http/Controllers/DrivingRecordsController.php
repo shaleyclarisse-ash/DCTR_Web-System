@@ -26,8 +26,8 @@ class DrivingRecordsController extends Controller
     {
         return view('driving.records', [
             'courses' => Course::where('code', 'TDC')->get(),
-            'instructors' => Instructor::orderBy('id')->get(),
-            'rooms' => Room::choices(),
+            'instructors' => Instructor::orderBy('id')->get()->keyBy('id'),
+            'rooms' => Room::orderBy('code')->get(['id', 'code', 'name', 'capacity', 'status'])->keyBy('id'),
             'enrollments' => CourseEnrollment::with('course', 'trainee')->orderByDesc('id')->get(),
             'batches' => DB::table('tdc_batches')->orderByDesc('id')->get(),
             'members' => DB::table('tdc_memberships')->get()->groupBy('batch_id'),
@@ -75,7 +75,7 @@ class DrivingRecordsController extends Controller
             $members->insert(['batch_id' => $batch] + $data);
         }, 3);
 
-        return back()->with('success', 'Enrollment added to batch.');
+        return back()->with('success', 'Enrollment added to batch.')->with('active_batch', $batch);
     }
 
     public function capacity(Request $request, int $batch)
@@ -90,7 +90,7 @@ class DrivingRecordsController extends Controller
             DB::table('tdc_batches')->where('id', $batch)->update(['capacity' => $capacity]);
         });
 
-        return back()->with('success', 'Batch capacity updated.');
+        return back()->with('success', 'Batch capacity updated.')->with('active_batch', $batch);
     }
 
     private function slot(array $lecture, object $batch): array
@@ -132,7 +132,7 @@ class DrivingRecordsController extends Controller
             }
         }, 3);
 
-        return back()->with('success', 'Lecture scheduled for all batch members.');
+        return back()->with('success', 'Lecture scheduled for all batch members.')->with('active_batch', $batch);
     }
 
     public function assessment(Request $request)

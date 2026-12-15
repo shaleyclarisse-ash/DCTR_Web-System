@@ -1,0 +1,156 @@
+.driving-records {
+    container: records / inline-size;
+    --record-pad: clamp(1rem, 1.6vw, 1.5rem);
+    --record-tint: #eef0ff;
+    overflow-wrap: anywhere;
+}
+.driving-records .panel { border-radius: 16px; }
+.driving-records .btn { min-height: 44px; font-size: .9rem; padding-inline: 1rem; }
+.driving-records .btn-outline-primary {
+    --bs-btn-color: var(--accent);
+    --bs-btn-border-color: #b5bee1;
+    --bs-btn-hover-bg: var(--record-tint);
+    --bs-btn-hover-color: var(--accent-dark);
+    --bs-btn-hover-border-color: var(--accent);
+    --bs-btn-active-bg: var(--accent);
+    --bs-btn-active-border-color: var(--accent);
+    --bs-btn-bg: white;
+}
+.records-tabs {
+    display: flex;
+    gap: clamp(1rem, 3cqi, 2.5rem);
+    border-bottom: 1px solid #ccd8e8;
+    margin-bottom: 1.25rem;
+}
+.records-tabs a {
+    padding: .65rem .1rem .85rem;
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    color: var(--muted);
+    font-weight: 650;
+    font-size: .94rem;
+    text-decoration: none;
+    border-bottom: 3px solid transparent;
+}
+.records-tabs a:hover, .records-tabs [aria-current] { color: var(--accent); border-bottom-color: currentColor; }
+.records-tabs i { font-size: 1.1rem; }
+.driving-records h2, .batch h3 { display: flex; align-items: center; gap: .6rem; margin: 0 0 1rem; }
+.driving-records h2 i, .batch h3 i { color: var(--accent); font-size: 1.1rem; }
+.batch-create summary {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding: 1rem var(--record-pad);
+    color: var(--accent);
+    border-radius: inherit;
+}
+.batch-create summary:hover { background: #f8f9ff; }
+.driving-records .batch-create form {
+    grid-template-columns: 1fr 1.5fr 1.2fr 7.5rem auto;
+    padding: 0 var(--record-pad) var(--record-pad);
+}
+.driving-records form > button { justify-self: stretch; }
+.batch-register { margin-top: 1.6rem; }
+.batch-register h2 { font-size: 1.1rem; font-weight: 700; }
+.record-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.6rem;
+    padding: .2rem .5rem;
+    line-height: 1.2rem;
+    font-size: .8rem;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--record-tint);
+    border-radius: 1rem;
+}
+.batch + .batch { margin-top: 1rem; }
+.batch summary { list-style: none; cursor: pointer; }
+.driving-records summary::-webkit-details-marker { display: none; }
+.batch-heading {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem var(--record-pad);
+    border-radius: inherit;
+}
+.batch-heading:hover { background: #f8f9ff; }
+.batch[open] .batch-heading { border-bottom: 1px solid var(--line); border-radius: 16px 16px 0 0; background: #f6f7ff; }
+.batch-icon {
+    display: grid;
+    place-items: center;
+    width: 2.65rem;
+    height: 2.65rem;
+    border-radius: .8rem;
+    background: #e6e9ff;
+    color: var(--accent);
+    font-size: 1.2rem;
+}
+.batch-name strong { color: var(--accent-dark); font-size: 1.05rem; }
+.batch small { display: block; margin-top: .15rem; color: var(--muted); font-weight: 450; font-size: .84rem; }
+.batch-seats { min-width: 11rem; font-size: .84rem; font-variant-numeric: tabular-nums; }
+.batch-seats progress {
+    display: block;
+    margin-top: .4rem;
+    width: 100%;
+    height: .4rem;
+    border: 0;
+    border-radius: 1rem;
+    overflow: hidden;
+    background: #dfe4f3;
+    accent-color: var(--accent);
+}
+.batch-seats progress::-webkit-progress-bar { background: #dfe4f3; }
+.batch-seats progress::-webkit-progress-value { background: var(--accent); border-radius: 1rem; }
+.batch-toggle { color: var(--accent); }
+.driving-records details[open] > summary .batch-toggle { transform: rotate(180deg); }
+.batch-content { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.batch-content > section { min-width: 0; padding: var(--record-pad); }
+.batch-content > section + section { border-left: 1px solid var(--line); }
+.batch h3 { font-weight: 700; font-size: 1rem; }
+.batch-list { list-style: none; margin: 0 0 1rem; padding: 0; max-height: 16rem; overflow: auto; }
+.batch-list li {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding: .8rem .9rem;
+    background: #f7f9fc;
+    border-radius: .7rem;
+    font-size: .9rem;
+    font-weight: 550;
+}
+.batch-list li + li { margin-top: .4rem; }
+.batch-list i { color: var(--accent); font-size: 1.05rem; }
+.batch-hint, .batch-list .batch-hint { color: var(--muted); font-size: .88rem; font-weight: 400; }
+.batch p { margin: 0; }
+.driving-records .batch-inline { grid-template-columns: minmax(0, 1fr) auto; gap: .65rem; }
+.batch .btn i { margin-right: .3rem; }
+.capacity-editor { border-top: 1px solid var(--line); margin-top: 1.15rem; padding-top: .9rem; }
+.capacity-editor summary { color: var(--accent); font-size: .86rem; padding-block: .35rem; }
+.capacity-editor summary i { margin-right: .4rem; }
+.capacity-editor form { margin-top: .55rem; max-width: 21rem; }
+.driving-records .batch-lecture { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.batch-lecture button { grid-column: 1 / -1; }
+@container records (max-width: 60rem) {
+    .driving-records .batch-create form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .batch-create button { grid-column: 1 / -1; }
+}
+@container records (max-width: 51rem) {
+    .batch-content { grid-template-columns: minmax(0, 1fr); }
+    .batch-content > section + section { border-left: 0; border-top: 1px solid var(--line); }
+}
+@container records (max-width: 36rem) {
+    .records-tabs { justify-content: space-between; gap: .25rem; }
+    .records-tabs a { font-size: clamp(.72rem, 3.8cqi, .88rem); }
+    .records-tabs i { display: none; }
+    .driving-records .batch-create form { grid-template-columns: minmax(0, 1fr); }
+    .batch-heading { grid-template-columns: auto 1fr auto; gap: .75rem; }
+    .batch-toggle { grid-column: 3; grid-row: 1; }
+    .batch-seats { grid-column: 1 / -1; }
+}
+@container records (max-width: 25rem) {
+    .driving-records .batch-inline, .driving-records .batch-lecture { grid-template-columns: minmax(0, 1fr); }
+    .driving-records .page-head .btn { margin-left: 0; }
+}
