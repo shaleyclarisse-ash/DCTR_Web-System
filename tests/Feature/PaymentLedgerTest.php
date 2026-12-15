@@ -117,6 +117,7 @@ class PaymentLedgerTest extends TestCase
         $owner = Student::create(['first_name' => 'Test', 'last_name' => 'Learner']);
         $fee = $owner->charges()->create(['description' => 'Tuition', 'amount' => 8000]);
         $receipt = $owner->payments()->create(['or_number' => 'OLD-12', 'amount' => 3000, 'paid_at' => Payment::businessDate(), 'balance_after' => 8000]);
+        PaymentLedger::post($receipt, 'post', [], 0, auth()->id(), 'Receipt issued');
         $this->post(route('payments.ledger', [$receipt, 'allocate']), [
             'allocations' => [$fee->id => 3000], 'reason' => 'Apply earlier tuition payment', 'request_key' => (string) Str::uuid(),
         ])->assertSessionHasNoErrors();
@@ -124,6 +125,18 @@ class PaymentLedgerTest extends TestCase
         $this->assertEquals(8000, $receipt->fresh()->balance_after);
         $this->get(route('payments.receipt', $receipt))->assertOk()
             ->assertSeeTextInOrder(['Remaining balance', '₱5,000.00'])->assertDontSee('Apply funds');
+
+        $this->post(route('payments.pay', ['student', $owner->id]), [
+            'method' => 'cash', 'paid_at' => Payment::businessDate(), 'amount' => '1000',
+            'automatic_charge_id' => $fee->id,
+        ])->assertSessionHasNoErrors();
+        $this->assertEquals(4000, $owner->fresh()->balance);
+        $this->get(route('payments.receipt', $receipt))->assertOk()
+            ->assertSeeTextInOrder(['Remaining balance', '₱5,000.00']);
+
+        $legacy = $owner->payments()->create(['or_number' => 'OLD-11', 'amount' => 50, 'paid_at' => Payment::businessDate()]);
+        $this->get(route('payments.receipt', $legacy))->assertOk()
+            ->assertSeeTextInOrder(['Remaining balance', 'Unavailable']);
     }
 
     public function test_installments_unapplied_funds_refunds_void_and_account_isolation(): void

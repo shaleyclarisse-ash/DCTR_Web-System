@@ -130,6 +130,7 @@ class CashierAccessTest extends TestCase
         $this->travel(2)->days();
         $this->actingAs($admin)->get(route('payments.receipt', $payment))->assertOk()
             ->assertSee('Date and time')->assertSee('Dec 7, 2026 12:05:09 AM')
+            ->assertSee('Post · Dec 7, 2026 12:05:09 AM PHT')
             ->assertDontSee('Payment date')->assertDontSee('Recorded at (PHT)');
         $this->get(route('payments.lookup', ['date' => '2026-12-05']))->assertOk()->assertSee('Dec 7, 2026 12:05:09 AM');
         $csv = $this->get(route('reports.show', ['collections', 'export' => 'csv', 'from' => '2026-12-05', 'to' => '2026-12-05']))
@@ -137,6 +138,19 @@ class CashierAccessTest extends TestCase
         $this->assertStringContainsString('Dec 7, 2026 12:05:09 AM', $csv);
         $payment->update(['created_at' => null]);
         $this->get(route('payments.receipt', $payment))->assertOk()->assertSee('Unavailable');
+    }
+
+    public function test_collections_reject_reversed_dates_including_exports(): void
+    {
+        $this->actingAs($this->account('admin'));
+        $url = route('reports.show', 'collections');
+        foreach (['', '&export=print', '&export=csv'] as $suffix) {
+            $this->get($url.'?from=2026-12-17&to=2026-12-16'.$suffix)
+                ->assertUnprocessable()->assertSee('Choose an end date on or after the start date.')
+                ->assertSee('value="2026-12-17"', false)->assertDontSee('TOTAL')->assertDontSee('Export CSV');
+        }
+        $this->getJson($url.'?from=2026-02-30')->assertUnprocessable()->assertJsonValidationErrors('from');
+        $this->get($url.'?from=2026-12-16&to=2026-12-16')->assertOk();
     }
 
     public function test_receipt_lookup_ignores_capitalization_in_or_numbers_and_payer_names(): void

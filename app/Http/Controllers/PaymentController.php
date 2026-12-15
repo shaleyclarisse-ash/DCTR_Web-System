@@ -258,10 +258,12 @@ class PaymentController extends Controller
             ->join('users', 'users.id', '=', 'payment_events.user_id')
             ->where('payment_id', $payment->id)
             ->select('payment_events.*', 'users.name')->orderBy('payment_events.id')->get();
-        // A later allocation was not reflected in the original receipt snapshot.
+        // Pre-ledger snapshots already deducted the whole payment. For ledger
+        // receipts, only later allocations on this receipt adjust the snapshot.
         $remainingBalance = $payment->balance_after;
-        if ($owner && ($remainingBalance === null || $events->contains('kind', 'allocate'))) {
-            $remainingBalance = $owner->balance;
+        if ($remainingBalance !== null && $events->contains('kind', 'post')) {
+            $later = $events->where('kind', 'allocate')->sum('centavos');
+            $remainingBalance = max(0, PaymentLedger::cents($remainingBalance) - $later) / 100;
         }
 
         return view('payments.receipt', [

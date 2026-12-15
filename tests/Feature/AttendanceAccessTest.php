@@ -91,11 +91,13 @@ class AttendanceAccessTest extends TestCase
 
     public function test_admin_monitors_filtered_student_attendance_and_dashboard_totals(): void
     {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-16 20:20:00', 'UTC'));
         $teacher = $this->user('teacher');
         [$schedule, $enrollment] = $this->schoolClass($teacher, 'Mathematics');
         [$otherSchedule, $otherEnrollment] = $this->schoolClass($teacher, 'English');
         $this->schoolClass($teacher, 'Science');
-        $date = today()->toDateString();
+        $date = Options::today()->toDateString();
+        $this->assertSame('2026-12-17', $date);
         StudentAttendance::create(['enrollment_id' => $enrollment->id, 'class_schedule_id' => $schedule->id, 'date' => $date, 'status' => 'present']);
         StudentAttendance::create(['enrollment_id' => $otherEnrollment->id, 'class_schedule_id' => $otherSchedule->id, 'date' => $date, 'status' => 'absent']);
 
@@ -281,6 +283,16 @@ class AttendanceAccessTest extends TestCase
         $this->actingAs($this->user('shs_staff'))->get($url)->assertForbidden();
     }
 
+    public function test_attendance_header_matches_the_selected_department(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $this->get(route('attendance.index', ['department' => 'driving']))->assertOk()
+            ->assertSee('workspace-context department-driving')->assertDontSee('workspace-context department-shs');
+        $this->get(route('attendance.index'))->assertOk()->assertSee('workspace-context department-shs');
+        $this->actingAs($this->user('driving_staff'))->get(route('attendance.index'))
+            ->assertOk()->assertSee('workspace-context department-driving');
+    }
+
     public function test_reports_page_links_staff_to_their_attendance_overview(): void
     {
         $sf2 = route('attendance.index', ['department' => 'shs']).'#monthly-sf2';
@@ -427,7 +439,7 @@ class AttendanceAccessTest extends TestCase
         $subject = Subject::create(['code' => fake()->unique()->bothify('SHS-####'), 'name' => $subjectName, 'grade_level' => '11']);
         $schedule = ClassSchedule::create([
             'teacher_id' => $teacher->id, 'subject_id' => $subject->id, 'section_id' => $section->id,
-            'day' => today()->format('l'), 'start_time' => '08:00', 'end_time' => '09:00',
+            'day' => Options::today()->format('l'), 'start_time' => '08:00', 'end_time' => '09:00',
         ]);
         $student = Student::create(['user_id' => $this->user('student')->id, 'first_name' => 'Sample', 'last_name' => 'Learner']);
         $enrollment = $student->enrollments()->create(['section_id' => $section->id, 'academic_term_id' => $this->term($schoolYear ?? Options::schoolYear(), '1st')->id]);

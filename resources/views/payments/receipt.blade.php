@@ -11,20 +11,18 @@
     </div>
     <table class="table table-sm">
         <tr><th>OR number</th><td>{{ $payment->or_number }}</td></tr>
-        <tr><th>Date and time</th><td>{{ $payment->recorded_at_label }}</td></tr>
+        <tr><th>Date and time (PHT)</th><td>{{ $payment->recorded_at_label }}</td></tr>
         <tr><th>Received from</th><td>{{ $owner?->full_name ?? 'Former account #'.$payment->payable_id }} ({{ ucfirst($payment->payable_type) }})</td></tr>
         <tr><th>Amount</th><td class="fw-bold">₱{{ number_format($payment->amount, 2) }}</td></tr>
         <tr><th>Method</th><td>{{ $payment->method_label }}</td></tr>
-        @if ($remainingBalance !== null)
-            <tr><th>Remaining balance</th><td class="fw-bold">₱{{ number_format($remainingBalance, 2) }}</td></tr>
-        @endif
+        <tr><th>Remaining balance</th><td class="fw-bold">{{ $remainingBalance === null ? 'Unavailable' : '₱'.number_format($remainingBalance, 2) }}</td></tr>
         <tr><th>Received by</th><td>{{ $payment->receiver->name ?? '-' }}</td></tr>
         @if ($payment->remarks)<tr><th>Remarks</th><td>{{ $payment->remarks }}</td></tr>@endif
         @if ($payment->requested_at)
             <tr><th>Status</th><td>{{ $payment->reversed_at ? 'Reversed' : 'Pending reversal approval' }}</td></tr>
             <tr><th>Reason</th><td>{{ $payment->reversal_reason }}</td></tr>
-            <tr><th>Requested by</th><td>{{ $payment->requester->name }} · {{ $payment->requested_at }}</td></tr>
-            @if ($payment->reversed_at)<tr><th>Approved by</th><td>{{ $payment->approver->name }} · {{ $payment->reversed_at }}</td></tr>@endif
+            <tr><th>Requested by</th><td>{{ $payment->requester->name }} · {{ $payment::businessTimeLabel($payment->requested_at) }} PHT</td></tr>
+            @if ($payment->reversed_at)<tr><th>Approved by</th><td>{{ $payment->approver->name }} · {{ $payment::businessTimeLabel($payment->reversed_at) }} PHT</td></tr>@endif
         @endif
         @php($allocated=\App\Support\PaymentLedger::applied($payment))
         @php($refunded=\App\Support\PaymentLedger::refunded($payment))
@@ -33,7 +31,7 @@
         <tr><th>Unapplied</th><td>₱{{ number_format($payment->reversed_at ? 0 : $payment->amount-($allocated+$refunded)/100,2) }}</td></tr>
     </table>
     @foreach($events as $event)
-    <p>{{ ucfirst($event->kind) }} · {{ $event->created_at }} · {{ $event->name }} · {{ $event->reason }}</p>
+    <p>{{ ucfirst($event->kind) }} · {{ $payment::businessTimeLabel($event->created_at) }} PHT · {{ $event->name }} · {{ $event->reason }}</p>
     @foreach(DB::table('payment_allocations')->join('charges','charges.id','=','payment_allocations.charge_id')->where('event_id',$event->id)->get() as $line)
     <p>{{ $line->description }} #{{ $line->charge_id }} · ₱{{ number_format($line->centavos/100,2) }}</p>
     @endforeach

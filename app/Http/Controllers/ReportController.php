@@ -93,6 +93,10 @@ class ReportController extends Controller
                 'value' => $termId, 'options' => AcademicTerm::choices()];
         }
 
+        if (isset($report['dateError'])) {
+            return response()->view('reports.show', $report + ['type' => $type, 'title' => self::REPORTS[$type][0]], 422);
+        }
+
         if ($request->query('export') === 'csv') {
             return response()->streamDownload(function () use ($report) {
                 $out = fopen('php://output', 'w');
@@ -300,8 +304,26 @@ class ReportController extends Controller
 
     private function collections(Request $request): array
     {
-        $from = $request->query('from', now('Asia/Manila')->startOfMonth()->toDateString());
-        $to   = $request->query('to', Payment::businessDate());
+        $dates = [
+            'from' => $request->query('from') ?? now('Asia/Manila')->startOfMonth()->toDateString(),
+            'to' => $request->query('to') ?? Payment::businessDate(),
+        ];
+        $filters = [
+            ['name' => 'from', 'label' => 'From', 'type' => 'date', 'value' => is_string($dates['from']) ? $dates['from'] : ''],
+            ['name' => 'to', 'label' => 'To', 'type' => 'date', 'value' => is_string($dates['to']) ? $dates['to'] : ''],
+        ];
+        $validator = validator($dates, [
+            'from' => 'required|date_format:Y-m-d',
+            'to' => 'required|date_format:Y-m-d|after_or_equal:from',
+        ], [
+            'to.after_or_equal' => 'Choose an end date on or after the start date.',
+        ]);
+        if (! $request->expectsJson() && $validator->fails()) {
+            return ['dateError' => $validator->errors()->first(), 'filters' => $filters];
+        }
+        $validator->validate();
+        $from = $dates['from'];
+        $to = $dates['to'];
         $dept = $this->dept();
 
         $payments = Payment::posted()->with('payable', 'receiver')
@@ -327,10 +349,7 @@ class ReportController extends Controller
         return [
             'headers' => ['OR no.', 'Payment date', 'Type', 'Payer', 'Amount (₱)', 'Method', 'Received by', 'Recorded at (PHT)'],
             'rows'    => $rows,
-            'filters' => [
-                ['name' => 'from', 'label' => 'From', 'type' => 'date', 'value' => $from],
-                ['name' => 'to', 'label' => 'To', 'type' => 'date', 'value' => $to],
-            ],
+            'filters' => $filters,
         ];
     }
 }

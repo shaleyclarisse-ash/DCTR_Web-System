@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class Payment extends Model
 {
@@ -42,7 +43,13 @@ class Payment extends Model
 
     public function getRecordedAtLabelAttribute(): string
     {
-        return $this->created_at?->copy()->setTimezone(self::BUSINESS_TIMEZONE)->format('M j, Y g:i:s A') ?? 'Unavailable';
+        return self::businessTimeLabel($this->created_at);
+    }
+
+    public static function businessTimeLabel(\DateTimeInterface|string|null $timestamp): string
+    {
+        return $timestamp === null ? 'Unavailable' : Carbon::parse($timestamp, 'UTC')
+            ->setTimezone(self::BUSINESS_TIMEZONE)->format('M j, Y g:i:s A');
     }
 
     public static function collectionsFor(int $cashierId, string $date): array

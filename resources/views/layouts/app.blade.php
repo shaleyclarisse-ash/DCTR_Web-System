@@ -20,6 +20,7 @@
     $teacherForm = request()->routeIs('users.create', 'users.edit') && request()->query('from') === 'teachers';
     $workspace = match (true) {
         str_starts_with($routeName, 'registrar.') || ($role === 'registrar' && in_array($routeName, ['attendance.index','reports.index','reports.show'])) => ['Registrar', 'department-shared'],
+        $routeName === 'attendance.index' && ($department ?? null) === 'driving' => ['Driving School', 'department-driving'],
         str_starts_with($routeName, 'students.')
             || $teacherForm || $routeName === 'teachers.index'
             || str_starts_with($routeName, 'enrollments.')

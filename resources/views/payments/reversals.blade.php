@@ -12,8 +12,8 @@
     <tbody>
     @forelse ($requests as $payment)
         <tr><td>{{ $payment->or_number }}</td><td>{{ $payment->payable?->full_name }}</td><td>₱{{ number_format($payment->amount, 2) }}</td><td>{{ $payment->reversal_reason }}</td>
-            <td>{{ $payment->requester?->name }}<div class="small">{{ $payment->requested_at }}</div></td>
-            @if ($status === 'approved')<td>{{ $payment->approver?->name }}<div class="small">{{ $payment->reversed_at }}</div></td>@endif
+            <td>{{ $payment->requester?->name }}<div class="small">{{ $payment::businessTimeLabel($payment->requested_at) }} PHT</div></td>
+            @if ($status === 'approved')<td>{{ $payment->approver?->name }}<div class="small">{{ $payment::businessTimeLabel($payment->reversed_at) }} PHT</div></td>@endif
             <td><a href="{{ route('payments.receipt', $payment) }}">{{ $status === 'pending' && auth()->user()->hasRole('admin') ? 'Review request' : 'View receipt' }}</a></td></tr>
     @empty
         <tr><td colspan="{{ $status === 'approved' ? 7 : 6 }}" class="empty">{{ $status === 'approved' ? 'No approved reversals.' : 'No requests awaiting approval.' }}</td></tr>
