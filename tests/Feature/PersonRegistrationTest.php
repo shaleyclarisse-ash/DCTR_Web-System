@@ -23,6 +23,23 @@ class PersonRegistrationTest extends TestCase
             'password' => 'fictional-password', 'role' => $role, 'is_active' => true]);
     }
 
+    public function test_new_student_can_be_found_by_full_name_in_either_order_before_enrollment(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $this->post(route('students.store'), [
+            'first_name' => 'Miguel', 'middle_name' => 'Luis', 'last_name' => 'De Leon',
+            'lrn' => '000000000123', 'grade_level' => '11', 'status' => 'active',
+        ])->assertSessionHasNoErrors()->assertSessionHas('success');
+        Student::create(['first_name' => 'Ana', 'last_name' => 'De Leon']);
+        Student::create(['first_name' => 'Miguel', 'last_name' => 'Reyes']);
+
+        foreach (['Miguel De Leon', 'de leon,  MIGUEL luis', '000000000123'] as $search) {
+            $this->get(route('students.index', ['q' => $search]))->assertOk()
+                ->assertSeeText('De Leon, Miguel Luis')->assertDontSeeText('De Leon, Ana')
+                ->assertDontSeeText('Reyes, Miguel');
+        }
+    }
+
     public function test_verified_student_can_enroll_in_tdc_without_registering_personal_details_again(): void
     {
         $login = $this->user('student');

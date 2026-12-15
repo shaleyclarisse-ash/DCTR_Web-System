@@ -11,7 +11,9 @@ abstract class LearnerController extends CrudController
 {
     protected function applySearch(Builder $query, string $term): void
     {
-        $query->matchingProfile($term, $this->search(), ['email', 'contact_no']);
+        foreach (preg_split('/[\s,]+/', $term, -1, PREG_SPLIT_NO_EMPTY) as $part) {
+            $query->matchingProfile($part, $this->search(), ['email', 'contact_no']);
+        }
     }
 
     public function store(Request $request)

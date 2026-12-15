@@ -60,12 +60,12 @@ trait HasPerson
             $profile->whereHas('person', function ($person) use ($term, $additionalPersonal) {
                 $person->where(function ($names) use ($term, $additionalPersonal) {
                     foreach (['first_name', 'middle_name', 'last_name', ...$additionalPersonal] as $column) {
-                        $names->orWhere($column, 'like', "%{$term}%");
+                        $names->orWhereLike($column, "%{$term}%");
                     }
                 });
             });
             foreach ($local as $column) {
-                $profile->orWhere($column, 'like', "%{$term}%");
+                $profile->orWhereLike($column, "%{$term}%");
             }
         });
     }
