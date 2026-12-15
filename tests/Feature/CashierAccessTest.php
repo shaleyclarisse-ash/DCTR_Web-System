@@ -139,6 +139,25 @@ class CashierAccessTest extends TestCase
         $this->get(route('payments.receipt', $payment))->assertOk()->assertSee('Unavailable');
     }
 
+    public function test_receipt_lookup_ignores_capitalization_in_or_numbers_and_payer_names(): void
+    {
+        $admin = $this->account('admin');
+        $this->actingAs($admin);
+        $student = Student::create(['first_name' => 'Sam', 'last_name' => 'Rivera']);
+        $trainee = Trainee::create(['first_name' => 'Casey', 'last_name' => 'Santos']);
+        $payment = ['amount' => 100, 'method' => 'cash', 'paid_at' => '2026-12-16', 'received_by' => $admin->id];
+        $student->payments()->create(['or_number' => 'OR-2026-00013'] + $payment);
+        $trainee->payments()->create(['or_number' => 'OR-2026-00014'] + $payment);
+
+        foreach (['or-2026-00013', 'Or-2026-00013', '00013', 'rIvErA, SAM'] as $search) {
+            $this->get(route('payments.lookup', ['q' => $search]))->assertOk()
+                ->assertViewHas('receipts', fn ($rows) => $rows->pluck('or_number')->all() === ['OR-2026-00013']);
+        }
+
+        $this->get(route('payments.lookup', ['q' => 'oR-2026 SANTOS']))->assertOk()
+            ->assertViewHas('receipts', fn ($rows) => $rows->pluck('or_number')->all() === ['OR-2026-00014']);
+    }
+
     public function test_drawer_count_and_reversal_preserve_the_receipt_and_saved_count(): void
     {
         $cashier = $this->account('cashier');
