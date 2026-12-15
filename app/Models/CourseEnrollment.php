@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
 class CourseEnrollment extends Model
@@ -29,6 +30,47 @@ class CourseEnrollment extends Model
     public function completedSessions()
     {
         return $this->hasMany(TrainingSession::class)->where('status', 'completed');
+    }
+
+    public function creditedSessions()
+    {
+        return $this->sessions()->credited()->orderBy('session_date')->orderBy('end_time');
+    }
+
+    /** An old attempt cannot become eligible through training verified after it was recorded. */
+    public function earliestAssessmentDate(?string $recordedAt = null): ?string
+    {
+        $remaining = (int) $this->course->required_minutes;
+        if ($remaining <= 0 || $this->status === 'dropped'
+            || (! $this->isPractical() && strtoupper($this->course->code) !== 'TDC')) {
+            return null;
+        }
+
+        $cutoff = $recordedAt ? Carbon::parse($recordedAt, 'UTC') : now();
+        foreach ($this->creditedSessions as $session) {
+            $date = $session->session_date->toDateString();
+            if ($session->session_date->lt($this->enrolled_at)
+                || Carbon::parse($session->attendance_verified_at, 'UTC')->gt($cutoff)) {
+                continue;
+            }
+            if (Carbon::parse($date.' '.$session->end_time, 'Asia/Manila')->gt($cutoff)) {
+                break;
+            }
+
+            $remaining -= $session->actual_minutes;
+            if ($remaining <= 0) {
+                return $date;
+            }
+        }
+
+        return null;
+    }
+
+    public function hadRequiredHoursFor(object $attempt): bool
+    {
+        $earliest = $this->earliestAssessmentDate($attempt->created_at);
+
+        return $earliest !== null && $attempt->exam_date >= $earliest;
     }
 
     public function syncCompletion(): bool

@@ -22,13 +22,17 @@ class DrivingRecordsController extends Controller
         }
     }
 
-    public function index()
+    public function index(Request $request)
     {
+        $enrollments = CourseEnrollment::with('course', 'trainee')
+            ->when($request->query('view') === 'assessments', fn ($query) => $query->with('creditedSessions'))
+            ->orderByDesc('id')->get()->keyBy('id');
+
         return view('driving.records', [
             'courses' => Course::where('code', 'TDC')->get(),
             'instructors' => Instructor::orderBy('id')->get()->keyBy('id'),
             'rooms' => Room::orderBy('code')->get(['id', 'code', 'name', 'capacity', 'status'])->keyBy('id'),
-            'enrollments' => CourseEnrollment::with('course', 'trainee')->orderByDesc('id')->get(),
+            'enrollments' => $enrollments,
             'batches' => DB::table('tdc_batches')->orderByDesc('id')->get(),
             'members' => DB::table('tdc_memberships')->get()->groupBy('batch_id'),
             'lectures' => DB::table('tdc_lectures')->orderByDesc('session_date')->get()->groupBy('batch_id'),
@@ -142,6 +146,9 @@ class DrivingRecordsController extends Controller
             $enrollment = CourseEnrollment::lockForUpdate()->findOrFail($data['course_enrollment_id']);
             $kind = $enrollment->isPractical() ? 'pdc' : 'tdc';
             $this->check($kind === 'pdc' || strtoupper($enrollment->course->code) === 'TDC', 'course_enrollment_id', 'Choose a TDC or PDC enrollment.');
+            $earliest = $enrollment->earliestAssessmentDate();
+            $this->check($earliest !== null, 'course_enrollment_id', 'Complete the required training hours and verify attendance before recording an assessment.');
+            $this->check($data['exam_date'] >= $earliest, 'exam_date', 'The assessment date must be on or after '.$earliest.', when the required training hours were completed.');
             if ($original = $data['corrects_id'] ?? null) {
                 $prior = DB::table('driving_assessments')->where('course_enrollment_id', $enrollment->id)->find($original);
                 $this->check($prior && ! DB::table('driving_assessments')->where('corrects_id', $original)->exists(), 'corrects_id', 'Select the latest revision for this enrollment.');
@@ -168,8 +175,7 @@ class DrivingRecordsController extends Controller
                 ->whereNotExists(fn ($q) => $q->from('driving_assessments as revisions')->whereColumn('revisions.corrects_id', 'a.id'))
                 ->orderByDesc('exam_date')->orderByDesc('id')->first();
             $this->check($attempt && $attempt->result === 'passed' && $attempt->exam_date <= $data['issued_on'], 'issued_on', 'A passing final assessment dated on or before issuance is required.');
-            $minutesAtIssue = $enrollment->sessions()->credited()->whereDate('session_date', '<=', $data['issued_on'])->sum('actual_minutes');
-            $this->check($minutesAtIssue >= $enrollment->course->required_minutes, 'issued_on', 'The required hours had not been completed by the issue date.');
+            $this->check($enrollment->hadRequiredHoursFor($attempt), 'course_enrollment_id', 'This assessment predates completion or verification of the required training hours. A new passing assessment is required.');
             $this->check(! DB::table('driving_certificates')->where('course_enrollment_id', $enrollment->id)->where('status', 'issued')->exists(), 'number', 'Void the existing certificate before reissuing.');
             DB::table('driving_certificates')->insert($data + ['assessment_id' => $attempt->id, 'issued_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
         }, 3);
