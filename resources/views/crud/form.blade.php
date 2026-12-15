@@ -116,6 +116,9 @@
                             <option value="{{ $k }}" @selected((string) $val === (string) $k)>{{ $label }}</option>
                         @endforeach
                     </select>
+                    @if ($cfg['route'] === 'sections' && $name === 'adviser_id')
+                        <div class="form-text">A teacher can advise one section. Teachers assigned to other sections are hidden.</div>
+                    @endif
                 @elseif ($type === 'textarea')
                     <textarea id="{{ $name }}" name="{{ $name }}" rows="3" class="form-control @error($name) is-invalid @enderror" @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror>{{ $val }}</textarea>
                 @else

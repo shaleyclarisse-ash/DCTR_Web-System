@@ -18,14 +18,19 @@ class Teacher extends Model
         return $this->hasMany(ClassSchedule::class, 'teacher_id', 'user_id');
     }
 
-    public function advisedSections()
+    public function advisorySection()
     {
-        return $this->hasMany(Section::class, 'adviser_id', 'user_id');
+        return $this->hasOne(Section::class, 'adviser_id', 'user_id');
     }
 
-    public static function choices(?int $existing = null): array
+    public static function choices(?int $existing = null, bool $forAdvisory = false): array
     {
-        return User::whereIn('id', static::select('user_id'))->where(fn ($q) => $q
+        $profiles = static::select('user_id');
+        if ($forAdvisory) {
+            $profiles->where(fn ($query) => $query->doesntHave('advisorySection')->orWhere('user_id', $existing));
+        }
+
+        return User::whereIn('id', $profiles)->where(fn ($q) => $q
             ->where(fn ($active) => $active->assignedRole('teacher')->where('is_active',true))
             ->orWhere('id',$existing))->orderBy('name')->get()
             ->mapWithKeys(fn ($u) => [$u->id => "$u->name ($u->email)"])->all();

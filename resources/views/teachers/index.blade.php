@@ -94,8 +94,8 @@
                     <dd>{{ $sections->implode(' · ') ?: 'No sections assigned' }}</dd>
                 </div>
                 <div>
-                    <dt><i class="bi bi-person-badge" aria-hidden="true"></i> Advisory sections</dt>
-                    <dd>{{ $teacher->advisedSections->pluck('label')->implode(' · ') ?: 'No advisory section' }}</dd>
+                    <dt><i class="bi bi-person-badge" aria-hidden="true"></i> Advisory section</dt>
+                    <dd>{{ $teacher->advisorySection?->label ?? 'No advisory section' }}</dd>
                 </div>
             </dl>
             @if ($classes->isNotEmpty())

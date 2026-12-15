@@ -28,7 +28,7 @@ class TeacherController extends Controller
             ->select('teachers.user_id', 'users.name', 'users.email', 'users.is_active')
             ->whereIn('teachers.user_id', User::assignedRole('teacher')->select('users.id'))
             ->with([
-                'advisedSections' => fn ($query) => $query->orderBy('name'),
+                'advisorySection',
                 'schedules' => fn ($query) => $query->with(['subject', 'section', 'classroom'])
                     ->when($term, fn ($query) => $query->forTerm($term))
                     ->orderBy('start_time')->orderBy('id'),

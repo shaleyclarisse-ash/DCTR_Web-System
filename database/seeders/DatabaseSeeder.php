@@ -55,7 +55,7 @@ class DatabaseSeeder extends Seeder
         $room101 = \App\Models\Room::firstOrCreate(['code'=>'101'], ['name'=>'Room 101','capacity'=>40]);
         $room102 = \App\Models\Room::firstOrCreate(['code'=>'102'], ['name'=>'Room 102','capacity'=>40]);
         $section = Section::create(['name' => 'Integrity', 'grade_level' => '11', 'strand' => 'STEM', 'adviser_id' => $teacher->id, 'room_id' => $room101->id, 'capacity' => 40]);
-        $section2 = Section::create(['name' => 'Diligence', 'grade_level' => '11', 'strand' => 'ABM', 'adviser_id' => $teacher->id, 'room_id' => $room102->id, 'capacity' => 40]);
+        Section::create(['name' => 'Diligence', 'grade_level' => '11', 'strand' => 'ABM', 'room_id' => $room102->id, 'capacity' => 40]);
 
         $subjects = collect([
             ['GENMATH', 'General Mathematics'], ['ORALCOM', 'Oral Communication'], ['EARTHSCI', 'Earth and Life Science'], ['PE1', 'Physical Education 1'],

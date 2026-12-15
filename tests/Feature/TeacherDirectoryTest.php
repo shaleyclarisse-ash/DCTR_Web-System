@@ -8,6 +8,7 @@ use App\Models\Section;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -21,6 +22,56 @@ class TeacherDirectoryTest extends TestCase
     {
         return User::create(['role' => $role, 'name' => ucfirst($role), 'email' => $role.'@example.test',
             'password' => 'test-password', 'is_active' => true]);
+    }
+
+    public function test_teacher_can_advise_only_one_section_but_remains_available_for_teaching(): void
+    {
+        $this->actingAs($this->account('admin'));
+        $teacher = $this->account('teacher');
+        $second = User::create(['role' => 'teacher', 'name' => 'Other teacher', 'email' => 'other@example.test',
+            'password' => 'test-password', 'is_active' => true]);
+        $data = ['grade_level' => '11', 'strand' => 'STEM', 'capacity' => 40, 'adviser_id' => $teacher->id];
+        $this->post('/sections', ['name' => 'Integrity'] + $data)->assertSessionHasNoErrors();
+        $first = Section::sole();
+        $this->get('/sections/create')->assertOk()->assertDontSee($teacher->email)->assertSee($second->email);
+        $this->get("/sections/{$first->id}/edit")->assertOk()->assertSee($teacher->email);
+        $this->put("/sections/{$first->id}", ['name' => 'Integrity'] + $data)->assertSessionHasNoErrors();
+        $this->get('/class-schedules/create')->assertOk()->assertSee($teacher->email);
+        $this->get('/teachers')->assertOk()->assertSee('Gr 11 STEM - Integrity');
+
+        $other = ['name' => 'Diligence'] + $data;
+        $this->post('/sections', $other)->assertSessionHasErrors('adviser_id');
+        $this->assertDatabaseCount('sections', 1);
+        $section = Section::create(['name' => 'Diligence', 'grade_level' => '11']);
+        $this->actingAs($this->account('shs_staff'))->put("/sections/{$section->id}", $other)
+            ->assertSessionHasErrors('adviser_id');
+        $this->assertNull($section->fresh()->adviser_id);
+        $this->put("/sections/{$section->id}", ['adviser_id' => $second->id] + $other)->assertSessionHasNoErrors();
+        $this->assertSame($second->id, $section->fresh()->adviser_id);
+        $this->assertSame($teacher->id, $first->fresh()->adviser_id);
+    }
+
+    public function test_releasing_an_adviser_clears_the_legacy_name_and_allows_reassignment(): void
+    {
+        $this->actingAs($this->account('admin'));
+        $teacher = $this->account('teacher');
+        $data = ['name' => 'Integrity', 'grade_level' => '11', 'strand' => 'STEM', 'capacity' => 40];
+        $section = Section::create($data + ['adviser_id' => $teacher->id, 'adviser' => $teacher->name]);
+        $this->put("/sections/{$section->id}", $data + ['adviser_id' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($section->fresh()->adviser);
+        $this->get('/sections/create')->assertSee($teacher->email);
+        $this->post('/sections', ['name' => 'Diligence', 'adviser_id' => $teacher->id] + $data)->assertSessionHasNoErrors();
+        $this->assertSame('Diligence', Teacher::sole()->advisorySection->name);
+    }
+
+    public function test_database_allows_multiple_unassigned_sections_and_rejects_duplicate_advisers(): void
+    {
+        $teacher = $this->account('teacher');
+        $first = Section::create(['name' => 'One', 'grade_level' => '11']);
+        $second = Section::create(['name' => 'Two', 'grade_level' => '11']);
+        $first->update(['adviser_id' => $teacher->id]);
+        $this->expectException(UniqueConstraintViolationException::class);
+        DB::transaction(fn () => $second->update(['adviser_id' => $teacher->id]));
     }
 
     public function test_admin_can_create_edit_and_deactivate_a_linked_teacher_login(): void
