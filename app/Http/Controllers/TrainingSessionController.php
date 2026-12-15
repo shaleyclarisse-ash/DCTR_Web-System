@@ -158,8 +158,8 @@ class TrainingSessionController extends CrudController
         $q->where(function ($w) use ($term) {
             $w->whereHas('courseEnrollment.trainee', fn ($s) => $s->matchingProfile($term))
                 ->orWhereHas('instructor', fn ($s) => $s->matchingName($term))
-                ->orWhereHas('vehicle', fn ($s) => $s->where('plate_no', 'like', "%{$term}%"))
-                ->orWhere('status', 'like', "%{$term}%");
+                ->orWhereHas('vehicle', fn ($s) => $s->whereLike('plate_no', "%{$term}%"))
+                ->orWhereLike('status', "%{$term}%");
         });
     }
 

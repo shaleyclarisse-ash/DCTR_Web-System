@@ -20,9 +20,9 @@ class Instructor extends Model
     {
         return $query->where(function ($q) use ($term) {
             foreach (['name','first_name','middle_name','last_name'] as $field) {
-                $q->orWhere($field,'like',"%{$term}%");
+                $q->orWhereLike($field, "%{$term}%");
             }
-            $q->orWhereHas('user', fn ($account) => $account->where('name','like',"%{$term}%"));
+            $q->orWhereHas('user', fn ($account) => $account->whereLike('name', "%{$term}%"));
         });
     }
 

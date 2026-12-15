@@ -15,8 +15,8 @@ class UserController extends CrudController
 {
     protected function applySearch(Builder $query, string $term): void
     {
-        $query->where(fn ($q) => $q->where('name', 'like', "%$term%")->orWhere('email', 'like', "%$term%")
-            ->orWhereHas('roles', fn ($r) => $r->where('roles.name', 'like', "%$term%")));
+        $query->where(fn ($q) => $q->whereLike('name', "%$term%")->orWhereLike('email', "%$term%")
+            ->orWhereHas('roles', fn ($r) => $r->whereLike('roles.name', "%$term%")));
     }
 
     protected function model(): string

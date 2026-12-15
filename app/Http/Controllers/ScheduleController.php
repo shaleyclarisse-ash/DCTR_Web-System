@@ -125,10 +125,10 @@ class ScheduleController extends CrudController
     protected function applySearch(Builder $q, string $term): void
     {
         $q->where(function ($w) use ($term) {
-            $w->where('room', 'like', "%{$term}%")->orWhereHas('classroom', fn ($room) => $room->where('code','like', "%{$term}%")->orWhere('name','like', "%{$term}%"))->orWhere('day', 'like', "%{$term}%")
-                ->orWhereHas('subject', fn ($s) => $s->where('name', 'like', "%{$term}%")->orWhere('code', 'like', "%{$term}%"))
-                ->orWhereHas('section', fn ($s) => $s->where('name', 'like', "%{$term}%"))
-                ->orWhereHas('teacher', fn ($s) => $s->where('name', 'like', "%{$term}%"));
+            $w->whereLike('room', "%{$term}%")->orWhereHas('classroom', fn ($room) => $room->whereLike('code', "%{$term}%")->orWhereLike('name', "%{$term}%"))->orWhereLike('day', "%{$term}%")
+                ->orWhereHas('subject', fn ($s) => $s->whereLike('name', "%{$term}%")->orWhereLike('code', "%{$term}%"))
+                ->orWhereHas('section', fn ($s) => $s->whereLike('name', "%{$term}%"))
+                ->orWhereHas('teacher', fn ($s) => $s->whereLike('name', "%{$term}%"));
         });
     }
 

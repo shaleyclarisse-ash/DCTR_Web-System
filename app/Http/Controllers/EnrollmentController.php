@@ -26,9 +26,9 @@ class EnrollmentController extends CrudController
     protected function applySearch(Builder $q, string $term): void
     {
         $q->where(function ($w) use ($term) {
-            $w->whereHas('academicTerm', fn ($p) => $p->where('school_year', 'like', "%{$term}%")->orWhere('semester','like', "%{$term}%"))
+            $w->whereHas('academicTerm', fn ($p) => $p->whereLike('school_year', "%{$term}%")->orWhereLike('semester', "%{$term}%"))
               ->orWhereHas('student', fn ($s) => $s->matchingProfile($term, ['lrn']))
-              ->orWhereHas('section', fn ($s) => $s->where('name', 'like', "%{$term}%")->orWhere('strand', 'like', "%{$term}%"));
+              ->orWhereHas('section', fn ($s) => $s->whereLike('name', "%{$term}%")->orWhereLike('strand', "%{$term}%"));
         });
     }
 

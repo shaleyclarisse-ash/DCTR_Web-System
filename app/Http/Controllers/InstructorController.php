@@ -16,8 +16,8 @@ class InstructorController extends CrudController
 
     protected function applySearch(\Illuminate\Database\Eloquent\Builder $query, string $term): void
     {
-        $query->where(fn ($q) => $q->matchingName($term)->orWhere('accreditation_no','like',"%{$term}%")
-            ->orWhere('license_no','like',"%{$term}%")->orWhere('contact_no','like',"%{$term}%")->orWhere('specialization','like',"%{$term}%"));
+        $query->where(fn ($q) => $q->matchingName($term)->orWhereLike('accreditation_no', "%{$term}%")
+            ->orWhereLike('license_no', "%{$term}%")->orWhereLike('contact_no', "%{$term}%")->orWhereLike('specialization', "%{$term}%"));
     }
 
     protected function saving(array $data, ?Model $record): array

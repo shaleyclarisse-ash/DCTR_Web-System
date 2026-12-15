@@ -20,6 +20,52 @@ class SchedulingCalendarTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_shs_search_ignores_case_in_sections_enrollments_and_schedules(): void
+    {
+        $this->actingAs($this->user(['role' => 'admin']));
+        $teacher = $this->user(['role' => 'teacher', 'name' => 'Morgan Rivera']);
+        $section = Section::create(['name' => 'Jasmine', 'grade_level' => '11', 'adviser_id' => $teacher->id]);
+        Section::create(['name' => 'Rose', 'grade_level' => '11']);
+        $student = Student::create(['first_name' => 'Jamie', 'last_name' => 'Santos']);
+        $enrollment = $student->enrollments()->create(['section_id' => $section->id, 'academic_term_id' => $this->term('2026-2027')->id]);
+        $booking = $this->classBooking($section, $teacher, 'General Mathematics', '1st');
+
+        $this->assertSearchResult('sections', 'jAsMiNe', $section->id);
+        $this->assertSearchResult('sections', 'RIVERA', $section->id);
+        $this->assertSearchResult('enrollments', 'JASMINE', $enrollment->id);
+        $this->assertSearchResult('class-schedules', 'mathematics', $booking->id);
+        $this->assertSearchResult('class-schedules', 'mONDAY', $booking->id);
+    }
+
+    public function test_driving_search_ignores_case_in_courses_instructors_and_training_sessions(): void
+    {
+        $this->actingAs($this->user(['role' => 'admin']));
+        $instructor = Instructor::create(['first_name' => 'Ana', 'last_name' => 'Cruz', 'accreditation_no' => 'ACC-321']);
+        $vehicle = Vehicle::create(['plate_no' => 'LAB-123', 'model' => 'Car']);
+        $course = Course::create(['code' => 'PDC', 'name' => 'Practical Driving']);
+        Course::create(['code' => 'TDC', 'name' => 'Theoretical Driving']);
+        $trainee = Trainee::create(['first_name' => 'Chris', 'last_name' => 'Lee']);
+        $enrollment = $trainee->courseEnrollments()->create(['course_id' => $course->id, 'enrolled_at' => '2026-11-23']);
+        $session = TrainingSession::create([
+            'course_enrollment_id' => $enrollment->id, 'instructor_id' => $instructor->id, 'vehicle_id' => $vehicle->id,
+            'session_date' => '2026-11-24', 'start_time' => '08:00', 'end_time' => '09:00', 'status' => 'scheduled',
+        ]);
+
+        $this->assertSearchResult('courses', 'pdc', $course->id);
+        $this->assertSearchResult('course-enrollments', 'prACTical', $enrollment->id);
+        $this->assertSearchResult('instructors', 'acc-321', $instructor->id);
+        $this->assertSearchResult('vehicles', 'lab', $vehicle->id);
+        $this->assertSearchResult('training-sessions', 'crUZ', $session->id);
+        $this->assertSearchResult('training-sessions', 'Lab-123', $session->id);
+        $this->assertSearchResult('training-sessions', 'SCHEDULED', $session->id);
+    }
+
+    private function assertSearchResult(string $resource, string $query, int $id): void
+    {
+        $this->get(route($resource.'.index', ['q' => $query]))->assertOk()
+            ->assertViewHas('rows', fn ($rows) => $rows->pluck('id')->all() === [$id]);
+    }
+
     public function test_shs_timetable_shows_the_selected_section_and_term(): void
     {
         $staff = $this->user(['role' => 'shs_staff']);

@@ -33,7 +33,7 @@ class CourseEnrollmentController extends CrudController
     {
         $q->where(function ($w) use ($term) {
             $w->whereHas('trainee', fn ($s) => $s->matchingProfile($term))
-              ->orWhereHas('course', fn ($s) => $s->where('code', 'like', "%{$term}%")->orWhere('name', 'like', "%{$term}%"));
+              ->orWhereHas('course', fn ($s) => $s->whereLike('code', "%{$term}%")->orWhereLike('name', "%{$term}%"));
         });
     }
 

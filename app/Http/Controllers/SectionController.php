@@ -16,8 +16,8 @@ class SectionController extends CrudController
     {
         $query->where(function ($q) use ($term) {
             parent::applySearch($q, $term);
-            $q->orWhereHas('adviserAccount', fn ($teacher) => $teacher->where('name','like',"%{$term}%"))
-                ->orWhereHas('classroom', fn ($room) => $room->where('code','like',"%{$term}%")->orWhere('name','like',"%{$term}%"));
+            $q->orWhereHas('adviserAccount', fn ($teacher) => $teacher->whereLike('name', "%{$term}%"))
+                ->orWhereHas('classroom', fn ($room) => $room->whereLike('code', "%{$term}%")->orWhereLike('name', "%{$term}%"));
         });
     }
 

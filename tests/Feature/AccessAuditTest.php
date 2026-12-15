@@ -41,6 +41,28 @@ class AccessAuditTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['user_id' => $admin->id, 'action' => 'permissions.updated']);
     }
 
+    public function test_user_search_ignores_capitalization_in_names_emails_and_roles(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $user = $this->user('cashier');
+        $user->update(['name' => 'Jamie Rivera', 'email' => 'jr@example.test']);
+
+        foreach (['rIVera', 'JR@EXAMPLE.TEST', 'CASHIER'] as $term) {
+            $this->get(route('users.index', ['q' => $term]))->assertOk()
+                ->assertViewHas('rows', fn ($rows) => $rows->pluck('id')->all() === [$user->id]);
+        }
+    }
+
+    public function test_audit_filters_match_exact_values_without_regard_to_case(): void
+    {
+        $this->actingAs($this->user('auditor'));
+        $this->get(route('audit.export'))->assertDownload('dctr-audit.csv');
+        $this->get(route('audit.index', ['module' => 'EXPORTS', 'action' => 'Audit.Export']))->assertOk()
+            ->assertViewHas('rows', fn ($rows) => $rows->pluck('action')->all() === ['audit.export']);
+        $this->get(route('audit.index', ['action' => 'audit.%']))->assertOk()
+            ->assertViewHas('rows', fn ($rows) => $rows->isEmpty());
+    }
+
     public function test_separate_audit_role_and_append_only_history(): void
     {
         $admin = $this->user('admin');

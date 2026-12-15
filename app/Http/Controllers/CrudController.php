@@ -44,7 +44,7 @@ abstract class CrudController extends Controller
     {
         $q->where(function ($w) use ($term) {
             foreach ($this->search() as $column) {
-                $w->orWhere($column, 'like', "%{$term}%");
+                $w->orWhereLike($column, "%{$term}%");
             }
         });
     }

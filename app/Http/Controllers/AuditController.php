@@ -12,9 +12,12 @@ class AuditController extends Controller
     {
         $filters = $request->validate(['user_id' => 'nullable|integer', 'action' => 'nullable|string|max:80', 'module' => 'nullable|string|max:40', 'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d']);
         $query = DB::table('audit_logs')->orderByDesc('id');
-        foreach (['module', 'action', 'user_id'] as $field) {
+        if (isset($filters['user_id'])) {
+            $query->where('user_id', $filters['user_id']);
+        }
+        foreach (['module', 'action'] as $field) {
             if (isset($filters[$field])) {
-                $query->where($field, $filters[$field]);
+                $query->whereRaw("LOWER({$field}) = LOWER(?)", [$filters[$field]]);
             }
         }
         if (isset($filters['from'])) {
