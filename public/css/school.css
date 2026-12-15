@@ -23,7 +23,7 @@
 .school-site h3 { font-size: clamp(1.45rem, 2.2cqw, 1.9rem); letter-spacing: -.035em; }
 .school-site a { color: inherit; }
 .school-site :focus-visible { outline: 3px solid var(--dctr-blue); outline-offset: 4px; }
-.school-header :focus-visible, .school-hero :focus-visible, .school-footer :focus-visible { outline-color: white; }
+.school-header :focus-visible, .school-hero :focus-visible, .school-footer :focus-visible, .login-intro :focus-visible { outline-color: white; }
 .school-skip { position: absolute; left: 1rem; top: -6rem; z-index: 2; background: white; padding: .6rem 1rem; }
 .school-skip:focus { top: .5rem; }
 .school-site .school-button {

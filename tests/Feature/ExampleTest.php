@@ -37,7 +37,9 @@ class ExampleTest extends TestCase
             ->assertSee('href="'.route('login').'"', false)
             ->assertSeeText('Elnora T. Dela Calzada');
 
-        $this->get(route('login'))->assertOk()->assertSeeText('Welcome Back');
+        $this->get(route('login'))->assertOk()
+            ->assertSeeText('Welcome Back')
+            ->assertSee('href="'.route('school.home').'"', false);
     }
 
     #[TestWith(['student', 'portal.student'])]

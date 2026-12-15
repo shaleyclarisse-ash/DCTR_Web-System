@@ -10,10 +10,10 @@
 <body class="school-site school-home school-login">
 <main class="login-layout">
     <section class="login-intro" aria-labelledby="portal-title">
-        <div class="school-brand">
+        <a class="school-brand" href="{{ route('school.home') }}" aria-label="DCTR College &amp; Driving School home">
             <img src="{{ asset('images/dctr-logo.jpg') }}" alt="" width="56" height="56">
             <span><strong>DCTR</strong><small>College &amp; Driving School</small></span>
-        </div>
+        </a>
         <div class="hero-copy">
             <h1 id="portal-title">School &amp; Driving<br><em>Training Portal</em></h1>
             <p>Access your DCTR account for Senior High School or Driving School.</p>
