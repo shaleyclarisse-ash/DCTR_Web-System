@@ -7,7 +7,9 @@ use App\Models\Payment;
 use App\Support\PaymentLedger;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /** Charges, payments and outstanding balances of students and trainees. */
 class PaymentController extends Controller
@@ -60,14 +62,38 @@ class PaymentController extends Controller
     public function account(string $type, int $id)
     {
         $owner = $this->owner($type, $id);
+        $charges = $owner->charges()->latest()->get();
 
         return view('payments.account', [
             'type' => $type,
             'owner' => $owner,
             'nextOr' => Payment::formatReceiptNumber(DB::table('receipt_counter')->where('id', 1)->value('last_number') + 1),
-            'charges' => $owner->charges()->latest()->get(),
+            'charges' => $charges,
+            'outstanding' => $this->outstanding($charges),
             'payments' => Payment::where('payable_type', $type)->where('payable_id', $id)->with('receiver')->latest('paid_at')->latest('id')->get(),
         ]);
+    }
+
+    private function outstanding(Collection $charges): Collection
+    {
+        return $charges->mapWithKeys(fn (Charge $charge) => [$charge->id => PaymentLedger::open($charge)])
+            ->filter(fn (int $cents) => $cents > 0);
+    }
+
+    private function automaticAllocation($owner, array $data): array
+    {
+        $open = $this->outstanding($owner->charges()->get());
+        $id = $open->keys()->first();
+        if (isset($data['automatic_charge_id']) && ($open->count() !== 1 || $id !== (int) $data['automatic_charge_id'])) {
+            throw ValidationException::withMessages(['ledger' => 'Outstanding charges changed. Review the account before recording this payment.']);
+        }
+        if ($open->count() !== 1) {
+            return [];
+        }
+
+        $cents = min(PaymentLedger::cents($data['amount']), $open->first());
+
+        return [$id => number_format($cents / 100, 2, '.', '')];
     }
 
     public function storeCharge(Request $request, string $type, int $id)
@@ -146,6 +172,7 @@ class PaymentController extends Controller
             'allocations' => 'sometimes|array',
             'allocations.*' => 'nullable|numeric|decimal:0,2|min:0|max:9999999',
             'manual_allocations' => 'sometimes|boolean',
+            'automatic_charge_id' => 'sometimes|integer|min:1|prohibits:manual_allocations,allocations',
             'request_key' => 'sometimes|uuid',
             'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999'],
             'method' => 'required|in:cash,gcash,bank,other',
@@ -154,6 +181,11 @@ class PaymentController extends Controller
         ]);
 
         unset($data['or_number']);
+        if (isset($data['automatic_charge_id'])) {
+            // Keep the displayed charge and amount on closed-day approval requests.
+            $data['allocations'] = $this->automaticAllocation($owner, $data);
+            unset($data['automatic_charge_id']);
+        }
         $cashier = $request->user()->id;
         DB::table('users')->where('id', $cashier)->lockForUpdate()->first();
         if (DB::table('cash_reconciliations')->where('cashier_id', $cashier)->where('business_date', $data['paid_at'])->exists()) {
@@ -177,11 +209,7 @@ class PaymentController extends Controller
 
         $lines = $data['allocations'] ?? [];
         if (! isset($data['manual_allocations']) && ! isset($data['allocations'])) {
-            $open = $owner->charges()->get()->filter(fn ($charge) => PaymentLedger::open($charge) > 0);
-            if ($open->count() === 1) {
-                $charge = $open->first();
-                $lines[$charge->id] = number_format(min(PaymentLedger::cents($data['amount']), PaymentLedger::open($charge)) / 100, 2, '.', '');
-            }
+            $lines = $this->automaticAllocation($owner, $data);
         }
         $key = $data['request_key'] ?? null;
         unset($data['allocations'],$data['manual_allocations'],$data['request_key']);

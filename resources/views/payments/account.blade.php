@@ -61,14 +61,32 @@
                 @csrf
                 <div class="col-12 fw-semibold small">Record payment</div>
                 <input type="hidden" name="request_key" value="{{ Str::uuid() }}">
-                <input type="hidden" name="manual_allocations" value="1">
-                @include('payments.charge-inputs',['refund'=>false])
-                <small>Any amount left unassigned stays on this account as unapplied funds.</small>
-                <div class="col-md-4">
-                    <input aria-label="OR number" class="form-control" value="{{ $nextOr }}" readonly>
-                </div>
-                <div class="col-md-4"><input name="amount" type="number" step="0.01" min="0.01" max="9999999" class="form-control" required value="{{ old('amount') }}"></div>
-                <div class="col-md-4"><input name="paid_at" type="date" class="form-control" max="{{ \App\Models\Payment::businessDate() }}" aria-label="Payment date" required value="{{ old('paid_at', \App\Models\Payment::businessDate()) }}"></div>
+                @if($outstanding->count() === 1)
+                    @php($target = $charges->find($outstanding->keys()->first()))
+                    <input type="hidden" name="automatic_charge_id" value="{{ $target->id }}">
+                    <small class="col-12">
+                        This payment will apply automatically to <strong>{{ $target->description }} #{{ $target->id }}</strong>
+                        (₱{{ number_format($outstanding->first() / 100, 2) }} outstanding).
+                        Any excess stays on this account as unapplied funds.
+                    </small>
+                @else
+                    <input type="hidden" name="manual_allocations" value="1">
+                    @if($outstanding->isEmpty())
+                        <small class="col-12">There are no outstanding charges. This payment will stay on the account as unapplied funds.</small>
+                    @else
+                        <small class="col-12">Enter how much to apply to each charge. Any unassigned amount stays on this account as unapplied funds.</small>
+                        @include('payments.charge-inputs', ['refund' => false])
+                    @endif
+                @endif
+                <label class="col-md-4">OR number
+                    <input class="form-control" value="{{ $nextOr }}" readonly>
+                </label>
+                <label class="col-md-4">Payment amount (₱)
+                    <input name="amount" type="number" step="0.01" min="0.01" max="9999999" class="form-control" required value="{{ old('amount') }}">
+                </label>
+                <label class="col-md-4">Payment date
+                    <input name="paid_at" type="date" class="form-control" max="{{ \App\Models\Payment::businessDate() }}" required value="{{ old('paid_at', \App\Models\Payment::businessDate()) }}">
+                </label>
                 <div class="col-md-4">
                     <select name="method" class="form-select">
                         @foreach (['cash' => 'Cash', 'gcash' => 'GCash', 'bank' => 'Bank transfer', 'other' => 'Other'] as $k => $v)

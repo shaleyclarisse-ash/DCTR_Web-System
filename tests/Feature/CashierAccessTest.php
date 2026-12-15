@@ -32,7 +32,13 @@ class CashierAccessTest extends TestCase
             $this->post(route('payments.charge', [$type, $owner->id]), ['description' => 'Fee', 'amount' => 100])->assertSessionHasNoErrors();
             $this->assertEquals(0, $owner->balance);
             $this->actingAs($admin)->post(route('payments.review.approve', \Illuminate\Support\Facades\DB::table('financial_requests')->max('id')))->assertSessionHas('success');
-            $this->actingAs($cashier)->post(route('payments.pay', [$type, $owner->id]), [
+            $charge = $owner->charges()->sole();
+            $this->actingAs($cashier)->get(route('payments.account', [$type, $owner->id]))
+                ->assertOk()->assertSee('apply automatically')
+                ->assertSee('name="automatic_charge_id" value="'.$charge->id.'"', false)
+                ->assertDontSee('manual_allocations')->assertDontSee('name="allocations[', false);
+            $this->post(route('payments.pay', [$type, $owner->id]), [
+                'automatic_charge_id' => (string) $charge->id,
                 'amount' => 40, 'method' => 'cash', 'paid_at' => Payment::businessDate(),
             ])->assertRedirect(route('payments.account', [$type, $owner->id]));
             $payment = $owner->payments()->sole();
@@ -60,10 +66,10 @@ class CashierAccessTest extends TestCase
         $admin = $this->account('admin');
         $cashier = $this->account('cashier');
         $student = Student::create(['first_name' => 'Sample', 'last_name' => 'Payer']);
-        $student->charges()->create(['amount' => 100, 'description' => 'Fee']);
+        $charge = $student->charges()->create(['amount' => 100, 'description' => 'Fee']);
         $url = route('payments.pay', ['student', $student->id]);
         $date = Payment::businessDate();
-        $payment = ['paid_at' => $date, 'amount' => 10, 'method' => 'cash'];
+        $payment = ['paid_at' => $date, 'amount' => 10, 'method' => 'cash', 'automatic_charge_id' => $charge->id];
         $this->actingAs($cashier)->post($url, ['or_number' => 'custom'] + $payment)->assertSessionHasErrors('or_number');
         $this->post($url, ['paid_at' => '2099-01-01'] + $payment)->assertSessionHasErrors('paid_at');
         $this->post(route('payments.reconcile'), ['date' => $date, 'counted_cash' => 1])->assertSessionHasErrors('note');
@@ -73,8 +79,10 @@ class CashierAccessTest extends TestCase
         $this->assertDatabaseCount('payments', 0);
         $approval = route('payments.review.approve', \Illuminate\Support\Facades\DB::table('financial_requests')->sole()->id);
         $this->post($approval)->assertForbidden();
-        $this->actingAs($admin)->get(route('payments.reviews'))->assertOk()->assertSee('Late bank confirmation');
+        $this->actingAs($admin)->get(route('payments.reviews'))->assertOk()->assertSee('Late bank confirmation')
+            ->assertSee('Charge #'.$charge->id.' · ₱10.00');
         $this->post($approval)->assertSessionHas('success');
+        $this->assertEquals(90, $student->balance);
         $this->post($approval)->assertSessionHas('error');
         $receipt = Payment::sole();
         $this->post(route('payments.reverse', $receipt), ['reason' => 'Incorrect amount'])->assertSessionHas('success');

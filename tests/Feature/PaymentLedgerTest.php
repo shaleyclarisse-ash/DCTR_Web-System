@@ -42,6 +42,56 @@ class PaymentLedgerTest extends TestCase
         }
     }
 
+    public function test_automatic_payments_cover_only_the_remaining_charge_and_preserve_excess(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $student = Student::create(['first_name' => 'Test', 'last_name' => 'Learner']);
+        $tuition = $student->charges()->create(['description' => 'Tuition', 'amount' => 8000]);
+        $account = route('payments.account', ['student', $student->id]);
+        $pay = route('payments.pay', ['student', $student->id]);
+        $base = ['method' => 'cash', 'paid_at' => Payment::businessDate(), 'automatic_charge_id' => $tuition->id];
+        $first = $base + ['amount' => '3000', 'request_key' => (string) Str::uuid()];
+        $this->post($pay, $first)->assertSessionHasNoErrors()->assertRedirect($account);
+        $this->assertEquals(5000, Payment::sole()->balance_after);
+        $this->assertSame(0, $student->financial_summary['unapplied']);
+        $this->post($pay, $first)->assertSessionHasErrors('ledger');
+        $this->assertDatabaseCount('payments', 1);
+        $this->get($account)->assertOk()->assertSee('₱5,000.00 outstanding');
+
+        $this->post($pay, $base + ['amount' => '5050.25'])->assertSessionHasNoErrors();
+        $this->assertSame(0, PaymentLedger::open($tuition));
+        $this->assertSame(5025, $student->financial_summary['unapplied']);
+        $this->get($account)->assertOk()->assertDontSee('automatic_charge_id')
+            ->assertSee('no outstanding charges')->assertSee('₱50.25 in unapplied funds');
+
+        $fee = $student->charges()->create(['description' => 'Books', 'amount' => 120]);
+        $this->get($account)->assertOk()->assertSee('name="automatic_charge_id" value="'.$fee->id.'"', false)
+            ->assertSee('Apply funds');
+        $this->post($pay, $base + ['amount' => 10])->assertSessionHasErrors('ledger');
+        $this->assertDatabaseCount('payments', 2);
+        $this->assertSame(12000, PaymentLedger::open($fee));
+    }
+
+    public function test_multiple_open_charges_require_a_choice_and_reject_stale_automatic_forms(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $owner = Trainee::create(['first_name' => 'Test', 'last_name' => 'Learner']);
+        $a = $owner->charges()->create(['description' => 'Course', 'amount' => 100]);
+        $b = $owner->charges()->create(['description' => 'Materials', 'amount' => 20]);
+        $this->get(route('payments.account', ['trainee', $owner->id]))->assertOk()
+            ->assertDontSee('automatic_charge_id')->assertSee('manual_allocations')
+            ->assertSee('allocations['.$a->id.']')->assertSee('allocations['.$b->id.']');
+        $url = route('payments.pay', ['trainee', $owner->id]);
+        $base = ['method' => 'cash', 'paid_at' => Payment::businessDate(), 'amount' => 15];
+        $this->post($url, $base + ['automatic_charge_id' => $a->id])->assertSessionHasErrors('ledger');
+        $this->assertDatabaseCount('payments', 0);
+        $this->post($url, $base + ['manual_allocations' => 1, 'allocations' => [$a->id => '', $b->id => 10]])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(10000, PaymentLedger::open($a));
+        $this->assertSame(1000, PaymentLedger::open($b));
+        $this->assertSame(500, $owner->financial_summary['unapplied']);
+    }
+
     public function test_installments_unapplied_funds_refunds_void_and_account_isolation(): void
     {
         $cashier = $this->user('cashier');
