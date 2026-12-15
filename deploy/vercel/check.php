@@ -17,7 +17,7 @@ for ($attempt = 0; $attempt < 50; $attempt++) {
 
 $checks = [
     '/up' => 'Application up',
-    '/' => 'Student Login',
+    '/' => 'id="school-name"',
     '/login' => 'Welcome Back',
     '/css/school.css' => '.school-login',
 ];
