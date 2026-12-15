@@ -53,6 +53,9 @@ class PaymentLedgerTest extends TestCase
         $first = $base + ['amount' => '3000', 'request_key' => (string) Str::uuid()];
         $this->post($pay, $first)->assertSessionHasNoErrors()->assertRedirect($account);
         $this->assertEquals(5000, Payment::sole()->balance_after);
+        $this->get(route('payments.receipt', Payment::sole()))->assertOk()
+            ->assertSeeTextInOrder(['Remaining balance', '₱5,000.00'])
+            ->assertDontSee('Balance at payment')->assertDontSee('Apply funds');
         $this->assertSame(0, $student->financial_summary['unapplied']);
         $this->post($pay, $first)->assertSessionHasErrors('ledger');
         $this->assertDatabaseCount('payments', 1);
@@ -72,24 +75,55 @@ class PaymentLedgerTest extends TestCase
         $this->assertSame(12000, PaymentLedger::open($fee));
     }
 
-    public function test_multiple_open_charges_require_a_choice_and_reject_stale_automatic_forms(): void
+    public function test_multiple_open_charges_are_paid_oldest_first_and_stale_forms_are_rejected(): void
     {
         $this->actingAs($this->user('admin'));
         $owner = Trainee::create(['first_name' => 'Test', 'last_name' => 'Learner']);
         $a = $owner->charges()->create(['description' => 'Course', 'amount' => 100]);
         $b = $owner->charges()->create(['description' => 'Materials', 'amount' => 20]);
+        $state = json_encode([$a->id => 10000, $b->id => 2000]);
         $this->get(route('payments.account', ['trainee', $owner->id]))->assertOk()
-            ->assertDontSee('automatic_charge_id')->assertSee('manual_allocations')
-            ->assertSee('allocations['.$a->id.']')->assertSee('allocations['.$b->id.']');
+            ->assertSee('oldest unpaid charge')->assertSee($state)
+            ->assertDontSee('manual_allocations')->assertDontSee('name="allocations[', false);
         $url = route('payments.pay', ['trainee', $owner->id]);
-        $base = ['method' => 'cash', 'paid_at' => Payment::businessDate(), 'amount' => 15];
+        $base = ['method' => 'cash', 'paid_at' => Payment::businessDate(), 'amount' => '115.25'];
         $this->post($url, $base + ['automatic_charge_id' => $a->id])->assertSessionHasErrors('ledger');
         $this->assertDatabaseCount('payments', 0);
-        $this->post($url, $base + ['manual_allocations' => 1, 'allocations' => [$a->id => '', $b->id => 10]])
-            ->assertSessionHasNoErrors();
-        $this->assertSame(10000, PaymentLedger::open($a));
-        $this->assertSame(1000, PaymentLedger::open($b));
-        $this->assertSame(500, $owner->financial_summary['unapplied']);
+        $this->post($url, $base + ['charge_state' => $state])->assertSessionHasNoErrors();
+        $this->assertSame(0, PaymentLedger::open($a));
+        $this->assertSame(475, PaymentLedger::open($b));
+        $this->assertSame(0, $owner->financial_summary['unapplied']);
+        $this->assertEquals(4.75, Payment::sole()->balance_after);
+        $this->post($url, $base + ['charge_state' => $state])->assertSessionHasErrors('ledger');
+        $this->assertDatabaseCount('payments', 1);
+    }
+
+    public function test_blank_legacy_allocations_deduct_without_opening_the_receipt(): void
+    {
+        $this->actingAs($this->user('cashier'));
+        $owner = Student::create(['first_name' => 'Test', 'last_name' => 'Learner']);
+        $fee = $owner->charges()->create(['description' => 'Tuition', 'amount' => 8000]);
+        $this->post(route('payments.pay', ['student', $owner->id]), [
+            'method' => 'cash', 'paid_at' => Payment::businessDate(), 'amount' => '3000',
+            'manual_allocations' => 1, 'allocations' => [$fee->id => ''],
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(5000.0, $owner->balance);
+        $this->assertSame(0, $owner->financial_summary['unapplied']);
+    }
+
+    public function test_later_allocation_updates_the_display_without_issuing_another_receipt(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $owner = Student::create(['first_name' => 'Test', 'last_name' => 'Learner']);
+        $fee = $owner->charges()->create(['description' => 'Tuition', 'amount' => 8000]);
+        $receipt = $owner->payments()->create(['or_number' => 'OLD-12', 'amount' => 3000, 'paid_at' => Payment::businessDate(), 'balance_after' => 8000]);
+        $this->post(route('payments.ledger', [$receipt, 'allocate']), [
+            'allocations' => [$fee->id => 3000], 'reason' => 'Apply earlier tuition payment', 'request_key' => (string) Str::uuid(),
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertEquals(8000, $receipt->fresh()->balance_after);
+        $this->get(route('payments.receipt', $receipt))->assertOk()
+            ->assertSeeTextInOrder(['Remaining balance', '₱5,000.00'])->assertDontSee('Apply funds');
     }
 
     public function test_installments_unapplied_funds_refunds_void_and_account_isolation(): void
@@ -151,7 +185,7 @@ class PaymentLedgerTest extends TestCase
         $this->actingAs($admin)->post(route('payments.review.approve', DB::table('financial_requests')->max('id')))->assertSessionHas('success');
         $this->assertSame(100.0, $student->balance);
         $this->assertSame(9000, PaymentLedger::refunded($p));
-        $this->get(route('payments.receipt', $p))->assertOk()->assertSee('Apply funds');
+        $this->get(route('payments.receipt', $p))->assertOk()->assertDontSee('Apply funds');
         $this->get(route('payments.account', ['student', $student->id]))
             ->assertOk()->assertSeeTextInOrder(['Refunded', '₱90.00']);
         $this->post($url, $base + ['amount' => '1.01', 'allocations' => [$a->id => '1.02']])->assertSessionHasErrors('ledger');

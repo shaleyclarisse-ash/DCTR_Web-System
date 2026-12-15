@@ -15,8 +15,9 @@
         <tr><th>Received from</th><td>{{ $owner?->full_name ?? 'Former account #'.$payment->payable_id }} ({{ ucfirst($payment->payable_type) }})</td></tr>
         <tr><th>Amount</th><td class="fw-bold">₱{{ number_format($payment->amount, 2) }}</td></tr>
         <tr><th>Method</th><td>{{ $payment->method_label }}</td></tr>
-        @if ($payment->balance_after !== null)<tr><th>Balance at payment</th><td>₱{{ number_format($payment->balance_after, 2) }}</td></tr>@endif
-        @if ($payment->balance_after === null && $owner)<tr><th>Current account balance</th><td>₱{{ number_format($owner->balance, 2) }}</td></tr>@endif
+        @if ($remainingBalance !== null)
+            <tr><th>Remaining balance</th><td class="fw-bold">₱{{ number_format($remainingBalance, 2) }}</td></tr>
+        @endif
         <tr><th>Received by</th><td>{{ $payment->receiver->name ?? '-' }}</td></tr>
         @if ($payment->remarks)<tr><th>Remarks</th><td>{{ $payment->remarks }}</td></tr>@endif
         @if ($payment->requested_at)
@@ -31,7 +32,7 @@
         <tr><th>Refunded</th><td>₱{{ number_format($refunded/100,2) }}</td></tr>
         <tr><th>Unapplied</th><td>₱{{ number_format($payment->reversed_at ? 0 : $payment->amount-($allocated+$refunded)/100,2) }}</td></tr>
     </table>
-    @foreach(DB::table('payment_events')->join('users','users.id','=','payment_events.user_id')->where('payment_id',$payment->id)->select('payment_events.*','users.name')->orderBy('payment_events.id')->get() as $event)
+    @foreach($events as $event)
     <p>{{ ucfirst($event->kind) }} · {{ $event->created_at }} · {{ $event->name }} · {{ $event->reason }}</p>
     @foreach(DB::table('payment_allocations')->join('charges','charges.id','=','payment_allocations.charge_id')->where('event_id',$event->id)->get() as $line)
     <p>{{ $line->description }} #{{ $line->charge_id }} · ₱{{ number_format($line->centavos/100,2) }}</p>
@@ -45,6 +46,7 @@
         <p class="alert alert-info">A refund is awaiting approval for this receipt.</p>
     @elseif($owner && !$payment->requested_at && !$payment->reversed_at)
     @foreach(['allocate'=>'Apply funds','refund'=>'Request refund'] as $kind=>$label)
+    @continue($kind === 'allocate' && $allocated + $refunded >= \App\Support\PaymentLedger::cents($payment->amount))
     <details class="mt-3"><summary>{{ $label }}</summary><form method="post" action="{{ route('payments.ledger',[$payment,$kind]) }}">@csrf
     <input type="hidden" name="request_key" value="{{ Str::uuid() }}">
     @if($kind==='refund')<label>Refund method <select name="refund_method">@foreach(['cash','gcash','bank','other'] as $method)<option value="{{ $method }}">{{ ucfirst($method) }}</option>@endforeach</select></label><label>Refund amount <input name="amount" type="number" step="0.01" min="0.01" required></label><p>Enter the portion to reverse against each charge. The remainder comes from unapplied funds.</p>@endif

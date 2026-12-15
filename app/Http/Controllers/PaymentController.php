@@ -62,7 +62,7 @@ class PaymentController extends Controller
     public function account(string $type, int $id)
     {
         $owner = $this->owner($type, $id);
-        $charges = $owner->charges()->latest()->get();
+        $charges = $owner->charges()->orderBy('id')->get();
 
         return view('payments.account', [
             'type' => $type,
@@ -82,18 +82,24 @@ class PaymentController extends Controller
 
     private function automaticAllocation($owner, array $data): array
     {
-        $open = $this->outstanding($owner->charges()->get());
-        $id = $open->keys()->first();
-        if (isset($data['automatic_charge_id']) && ($open->count() !== 1 || $id !== (int) $data['automatic_charge_id'])) {
+        $open = $this->outstanding($owner->charges()->orderBy('id')->get());
+        if ((isset($data['automatic_charge_id']) && $open->keys()->all() !== [(int) $data['automatic_charge_id']])
+            || (isset($data['charge_state']) && $data['charge_state'] !== $open->toJson())) {
             throw ValidationException::withMessages(['ledger' => 'Outstanding charges changed. Review the account before recording this payment.']);
         }
-        if ($open->count() !== 1) {
-            return [];
+
+        $remaining = PaymentLedger::cents($data['amount']);
+        $lines = [];
+        foreach ($open as $id => $due) {
+            $cents = min($remaining, $due);
+            $lines[$id] = number_format($cents / 100, 2, '.', '');
+            $remaining -= $cents;
+            if ($remaining === 0) {
+                break;
+            }
         }
 
-        $cents = min(PaymentLedger::cents($data['amount']), $open->first());
-
-        return [$id => number_format($cents / 100, 2, '.', '')];
+        return $lines;
     }
 
     public function storeCharge(Request $request, string $type, int $id)
@@ -173,6 +179,7 @@ class PaymentController extends Controller
             'allocations.*' => 'nullable|numeric|decimal:0,2|min:0|max:9999999',
             'manual_allocations' => 'sometimes|boolean',
             'automatic_charge_id' => 'sometimes|integer|min:1|prohibits:manual_allocations,allocations',
+            'charge_state' => 'sometimes|string|prohibits:manual_allocations,allocations',
             'request_key' => 'sometimes|uuid',
             'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999'],
             'method' => 'required|in:cash,gcash,bank,other',
@@ -181,11 +188,12 @@ class PaymentController extends Controller
         ]);
 
         unset($data['or_number']);
-        if (isset($data['automatic_charge_id'])) {
-            // Keep the displayed charge and amount on closed-day approval requests.
+        // Older forms sent blank allocation fields. Only honor an explicit split.
+        if (! array_filter($data['allocations'] ?? [], fn ($value) => $value > 0)) {
             $data['allocations'] = $this->automaticAllocation($owner, $data);
-            unset($data['automatic_charge_id']);
         }
+        // Closed-day approvals must post the same breakdown the reviewer sees.
+        unset($data['automatic_charge_id'], $data['charge_state'], $data['manual_allocations']);
         $cashier = $request->user()->id;
         DB::table('users')->where('id', $cashier)->lockForUpdate()->first();
         if (DB::table('cash_reconciliations')->where('cashier_id', $cashier)->where('business_date', $data['paid_at'])->exists()) {
@@ -246,7 +254,19 @@ class PaymentController extends Controller
     public function receipt(Payment $payment)
     {
         $owner = $payment->payable;
+        $events = DB::table('payment_events')
+            ->join('users', 'users.id', '=', 'payment_events.user_id')
+            ->where('payment_id', $payment->id)
+            ->select('payment_events.*', 'users.name')->orderBy('payment_events.id')->get();
+        // A later allocation was not reflected in the original receipt snapshot.
+        $remainingBalance = $payment->balance_after;
+        if ($owner && ($remainingBalance === null || $events->contains('kind', 'allocate'))) {
+            $remainingBalance = $owner->balance;
+        }
 
-        return view('payments.receipt', ['payment' => $payment->load('receiver'), 'owner' => $owner]);
+        return view('payments.receipt', [
+            'payment' => $payment->load('receiver'), 'owner' => $owner,
+            'events' => $events, 'remainingBalance' => $remainingBalance,
+        ]);
     }
 }

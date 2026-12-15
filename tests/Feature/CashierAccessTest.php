@@ -48,6 +48,27 @@ class CashierAccessTest extends TestCase
         }
     }
 
+    public function test_account_keeps_failed_charge_and_payment_amounts_in_their_own_forms(): void
+    {
+        $this->actingAs($this->account('admin'));
+        $student = Student::create(['first_name' => 'Sample', 'last_name' => 'Learner']);
+        $account = route('payments.account', ['student', $student->id]);
+
+        $this->from($account)->post(route('payments.charge', ['student', $student->id]), [
+            'description' => 'Tuition', 'amount' => '8000', 'due_date' => 'invalid',
+        ])->assertSessionHasErrors('due_date');
+        $page = $this->get($account)->assertOk()
+            ->assertSeeInOrder(['Request charge', 'value="8000"', 'id="record-payment"'], false);
+        $this->assertSame(1, substr_count($page->getContent(), 'value="8000"'));
+
+        $this->from($account)->post(route('payments.pay', ['student', $student->id]), [
+            'amount' => '3000', 'method' => 'cash', 'paid_at' => 'invalid',
+        ])->assertSessionHasErrors('paid_at');
+        $page = $this->get($account)->assertOk()
+            ->assertSeeInOrder(['id="record-payment"', 'value="3000"'], false);
+        $this->assertSame(1, substr_count($page->getContent(), 'value="3000"'));
+    }
+
     public function test_only_admin_and_cashier_have_payment_management_access(): void
     {
         foreach (array_keys(User::ROLES) as $role) {
