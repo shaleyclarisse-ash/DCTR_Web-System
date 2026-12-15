@@ -11,9 +11,11 @@
         <p class="sub mb-0">Room capacity and availability for Senior High School and Driving School.</p>
     </div>
     <div class="classroom-actions">
-        <a href="{{ route('users.index', ['q' => 'teacher']) }}" class="btn teacher-link">
+        @if(auth()->user()->permits('teachers.index'))
+        <a href="{{ route('teachers.index') }}" class="btn teacher-link">
             <i class="bi bi-people" aria-hidden="true"></i> Teacher accounts
         </a>
+        @endif
         <a href="{{ route('rooms.create') }}" class="btn btn-accent">
             <i class="bi bi-plus-lg" aria-hidden="true"></i> Add classroom
         </a>

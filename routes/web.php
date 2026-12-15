@@ -21,6 +21,7 @@ use App\Http\Controllers\ScheduleController;
 use App\Http\Controllers\SectionController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\SubjectController;
+use App\Http\Controllers\TeacherController;
 use App\Http\Controllers\TraineeController;
 use App\Http\Controllers\TrainingSessionController;
 use App\Http\Controllers\UserController;
@@ -104,6 +105,7 @@ Route::middleware('auth')->group(function () {
         Route::resource('enrollments', EnrollmentController::class)->only(['create', 'store']);
     });
     Route::middleware('role:shs_staff')->group(function () {
+        Route::get('/teachers', [TeacherController::class, 'index'])->name('teachers.index');
         Route::resource('students', StudentController::class)->except(['create', 'store']);
         Route::resource('sections', SectionController::class)->except('show');
         Route::resource('subjects', SubjectController::class)->except('show');

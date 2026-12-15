@@ -13,6 +13,16 @@ class Teacher extends Model
 
     public function user() { return $this->belongsTo(User::class); }
 
+    public function schedules()
+    {
+        return $this->hasMany(ClassSchedule::class, 'teacher_id', 'user_id');
+    }
+
+    public function advisedSections()
+    {
+        return $this->hasMany(Section::class, 'adviser_id', 'user_id');
+    }
+
     public static function choices(?int $existing = null): array
     {
         return User::whereIn('id', static::select('user_id'))->where(fn ($q) => $q

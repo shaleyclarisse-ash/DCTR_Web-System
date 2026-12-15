@@ -5,6 +5,11 @@
     $registrar = auth()->user()->hasRole('registrar') && in_array($cfg['route'], ['students', 'enrollments', 'course-enrollments'], true);
     $department = $cfg['route'] === 'course-enrollments' ? 'trainee' : 'student';
     $backUrl = $registrar ? route('registrar.learners', ['type' => $department]) : route($cfg['route'].'.index');
+    $teacherAccount = $cfg['route'] === 'users' && $cfg['title'] === 'Teachers';
+    $params = $teacherAccount ? ['from' => 'teachers'] : [];
+    if ($teacherAccount) {
+        $backUrl = route('teachers.index');
+    }
     $newApplicant = $registrar && $department === 'trainee' && request()->boolean('new_applicant');
 @endphp
 <div class="page-head">
@@ -24,8 +29,20 @@
 @endif
 
 <form method="POST" class="panel panel-pad crud-form"
-      action="{{ $record->exists ? route($cfg['route'].'.update', $record->id) : route($cfg['route'].'.store') }}">
+      action="{{ $record->exists ? route($cfg['route'].'.update', [$record->id] + $params) : route($cfg['route'].'.store', $params) }}">
     @csrf
+    @if ($teacherAccount)
+        <div class="d-flex gap-3 align-items-center pb-3 mb-3 border-bottom">
+            <i class="bi bi-person-video3 fs-3 text-primary" aria-hidden="true"></i>
+            <div>
+                <h2 class="mb-1">Teacher account</h2>
+                <p class="small text-secondary mb-0">{{ $record->exists
+                    ? 'Changes apply to this login across all assigned workspaces. Existing classes and roles are preserved.'
+                    : 'Saving creates a Teacher login. Active teachers can be assigned to sections and class schedules.' }}</p>
+                <p class="small text-secondary mb-0">Use at least 8 characters for a new password.</p>
+            </div>
+        </div>
+    @endif
     @if ($newApplicant)<input type="hidden" name="new_applicant" value="1">@endif
     @if ($record->exists) @method('PUT') @endif
 
@@ -55,6 +72,7 @@
     @endif
     <div class="row g-3">
     @foreach ($fields as $f)
+        @continue($teacherAccount && $f['name'] === 'role')
         @php
             $name = $f['name'];
             $type = $f['type'] ?? 'text';

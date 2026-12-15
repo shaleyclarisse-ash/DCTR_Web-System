@@ -17,9 +17,11 @@
     $role = $me->role;
     $portalRoles = ['student', 'trainee', 'teacher', 'instructor'];
     $routeName = request()->route()?->getName() ?? '';
+    $teacherForm = request()->routeIs('users.create', 'users.edit') && request()->query('from') === 'teachers';
     $workspace = match (true) {
         str_starts_with($routeName, 'registrar.') || ($role === 'registrar' && in_array($routeName, ['attendance.index','reports.index','reports.show'])) => ['Registrar', 'department-shared'],
         str_starts_with($routeName, 'students.')
+            || $teacherForm || $routeName === 'teachers.index'
             || str_starts_with($routeName, 'enrollments.')
             || str_starts_with($routeName, 'sections.')
             || str_starts_with($routeName, 'subjects.')
@@ -65,6 +67,7 @@
         'Senior High School' => [
             ['Students', 'bi-people', 'students.index', 'students.*', ['shs_staff']],
             ['Enrollments', 'bi-journal-check', 'enrollments.index', 'enrollments.*', ['shs_staff']],
+            ['Teachers', 'bi-person-video3', 'teachers.index', 'teachers.index', ['shs_staff']],
             ['Sections', 'bi-diagram-3', 'sections.index', 'sections.*', ['shs_staff']],
             ['Subjects', 'bi-book', 'subjects.index', 'subjects.*', ['shs_staff']],
             ['Class Schedules', 'bi-calendar-week', 'class-schedules.index', 'class-schedules.*', ['shs_staff']],
@@ -211,7 +214,7 @@
             @endif
             @foreach ($visible as $item)
                 @php [$label, $icon, $routeName, $pattern, $itemRoles, $subLink] = array_pad($item, 6, null); @endphp
-                @php $active = request()->routeIs(...(array) $pattern); @endphp
+                @php $active = $teacherForm ? $routeName === 'teachers.index' : request()->routeIs(...(array) $pattern); @endphp
                 <a class="nav-link {{ $subLink ? 'nav-sub-link' : '' }} {{ $active ? 'active' : '' }}" href="{{ route($routeName) }}" @if ($active) aria-current="page" @endif>
                     <i class="bi {{ $icon }}"></i> {{ $label }}
                 </a>

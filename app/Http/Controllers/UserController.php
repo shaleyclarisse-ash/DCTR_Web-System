@@ -26,7 +26,28 @@ class UserController extends CrudController
 
     protected function title(): string
     {
-        return 'Users';
+        return $this->fromTeachers() ? 'Teachers' : 'Users';
+    }
+
+    private function fromTeachers(): bool
+    {
+        if (! request()->routeIs('users.create', 'users.store', 'users.edit', 'users.update')
+            || request()->query('from') !== 'teachers') {
+            return false;
+        }
+
+        abort_unless(request()->user()->permits('teachers.index'), 403);
+
+        return true;
+    }
+
+    public function edit($id)
+    {
+        if ($this->fromTeachers()) {
+            User::assignedRole('teacher')->findOrFail($id);
+        }
+
+        return parent::edit($id);
     }
 
     protected function route(): string
@@ -87,15 +108,24 @@ class UserController extends CrudController
 
     public function store(Request $request)
     {
+        if ($this->fromTeachers()) {
+            $request->merge(['role' => 'teacher']);
+        }
         $request->validate(['role' => ['required', Rule::in(array_keys(User::ROLES))]]);
 
-        return $this->serialized(fn () => parent::store($request));
+        $response = $this->serialized(fn () => parent::store($request));
+
+        return $this->fromTeachers() ? $response->setTargetUrl(route('teachers.index')) : $response;
     }
 
     public function update(Request $request, $id)
     {
         return $this->serialized(function () use ($request, $id) {
             $target = User::lockForUpdate()->findOrFail($id);
+            if ($this->fromTeachers()) {
+                abort_unless($target->roles()->where('roles.name', 'teacher')->exists(), 404);
+                $request->merge(['role' => $target->getRawOriginal('role')]);
+            }
             $request->validate(['role' => ['required', Rule::in(array_keys(User::ROLES))]]);
             if ($target->id === auth()->id()) {
                 abort_if($request->role !== $target->getRawOriginal('role') || ! $request->boolean('is_active'), 403);
@@ -104,7 +134,9 @@ class UserController extends CrudController
                 abort_unless(User::assignedRole('admin')->where('is_active', true)->whereKeyNot($id)->exists(), 422, 'Keep an active administrator.');
             }
 
-            return parent::update($request, $id);
+            $response = parent::update($request, $id);
+
+            return $this->fromTeachers() ? $response->setTargetUrl(route('teachers.index')) : $response;
         });
     }
 

@@ -1,0 +1,61 @@
+.teacher-filters {
+    display: grid;
+    grid-template-columns: minmax(12rem, 2fr) minmax(9rem, 1fr) minmax(14rem, 1.4fr) auto;
+    align-items: end;
+    gap: 1rem;
+}
+.teacher-filters button { min-height: 44px; }
+.teacher-directory article { overflow: hidden; }
+.teacher-identity {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .85rem;
+    align-items: center;
+    overflow-wrap: anywhere;
+}
+.teacher-initial {
+    display: grid;
+    place-items: center;
+    width: 2.8rem;
+    height: 2.8rem;
+    border-radius: 14px;
+    background: #eef0ff;
+    color: var(--dctr-blue);
+    font-size: 1.25rem;
+    font-weight: 800;
+}
+.teacher-load { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1rem; overflow-wrap: anywhere; }
+.teacher-load dt { font-size: .85rem; color: var(--dctr-blue); }
+.teacher-load dt i { margin-right: .35rem; }
+.teacher-load dd { margin: .3rem 0 0; font-size: .92rem; }
+.teacher-empty, .teacher-directory summary {
+    padding: .85rem 1.25rem;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: .88rem;
+}
+.teacher-directory summary {
+    display: flex;
+    gap: .6rem;
+    align-items: center;
+    font-weight: 700;
+    color: var(--dctr-blue);
+    cursor: pointer;
+}
+.teacher-directory summary::-webkit-details-marker { display: none; }
+.teacher-directory summary:hover, .teacher-directory details[open] summary { background: #f5f7ff; }
+.teacher-directory summary .badge { background: #e6eaff; color: inherit; }
+.teacher-directory details[open] .bi-chevron-down { transform: rotate(180deg); }
+.teacher-directory .table { font-size: .88rem; }
+@media (max-width: 1199px) {
+    .teacher-filters { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 767px) {
+    .teacher-filters, .teacher-load { grid-template-columns: minmax(0, 1fr); }
+    .teacher-directory .table-responsive > .table, .teacher-directory tbody { display: block; min-width: 0; width: 100%; }
+    .teacher-directory .table thead { position: absolute; height: 1px; width: 1px; overflow: hidden; clip-path: inset(50%); }
+    .teacher-directory tbody tr { display: grid; grid-template-columns: 1fr auto; padding: .8rem 1.2rem; border-top: 1px solid var(--line); }
+    .teacher-directory tbody :is(td, th) { padding: .12rem 0; border: 0; overflow-wrap: anywhere; }
+    .teacher-directory tbody td:nth-child(n+3) { grid-column: 1 / -1; }
+    .teacher-directory tbody td:nth-child(n+4) { color: var(--muted); }
+}
