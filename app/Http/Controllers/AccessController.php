@@ -23,11 +23,27 @@ class AccessController extends Controller
     public function index(Request $request)
     {
         $roles = Role::orderBy('name')->get();
-        $role = Role::findOrFail($request->query('role_id', $roles->first()->id));
-        $permissions = DB::table('permission_role')->join('permissions', 'permissions.id', '=', 'permission_role.permission_id')
-            ->where('role_id', $role->id)->where('permissions.name', '!=', 'payments.migration-summary')->orderBy('name')->get();
+        if ($request->has('role_id')) {
+            $role = $roles->firstWhere('id', $request->integer('role_id'));
+            abort_unless($role, 404);
 
-        return view('access.index', ['roles' => $roles, 'role' => $role, 'permissions' => $permissions, 'users' => User::with('roles')->orderBy('id')->paginate(20)->withQueryString()]);
+            $permissions = DB::table('permission_role')->join('permissions', 'permissions.id', '=', 'permission_role.permission_id')
+                ->where('role_id', $role->id)->where('permissions.name', '!=', 'payments.migration-summary')
+                ->orderBy('permissions.name')->get()
+                ->groupBy(fn ($permission) => explode('.', $permission->name)[0]);
+
+            return view('access.index', compact('roles', 'role', 'permissions'));
+        }
+
+        $search = $request->string('q')->trim()->toString();
+        $workspace = $request->string('workspace')->toString();
+        $users = User::with('roles')
+            ->when($workspace !== '', fn ($query) => $query->assignedRole($workspace))
+            ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match
+                ->whereLike('name', "%{$search}%")->orWhereLike('email', "%{$search}%")))
+            ->orderBy('id')->paginate(20)->withQueryString();
+
+        return view('access.index', compact('roles', 'users', 'search', 'workspace'));
     }
 
     private function lockAdministrator(Request $request): void

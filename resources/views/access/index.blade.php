@@ -1,20 +1,37 @@
 @extends('layouts.app')
-@section('title','Access management')
+@section('title', 'Access management')
+@push('styles')
+    <link rel="stylesheet" href="{{ asset('css/access.css') }}">
+@endpush
 @section('content')
-<h1>Access management</h1>
-@if($errors->any())<p class="alert alert-danger">{{ $errors->first() }}</p>@endif
-<h2>User roles</h2>
-@foreach($users as $user)
-<form class="panel p-3 mb-2" method="post" action="{{ route('access.assign',$user) }}">@csrf @method('PUT')
-<fieldset @disabled($user->id===auth()->id())><legend>{{ $user->name }} · {{ $user->email }}</legend>
-@foreach($roles as $item)<label class="me-3"><input type="checkbox" name="roles[]" value="{{ $item->id }}" @checked($user->roles->contains($item))> {{ \App\Models\User::ROLES[$item->name] }}</label>@endforeach
-<button class="btn btn-primary">Save roles</button></fieldset></form>
-@endforeach
-{{ $users->links() }}
-<h2>Role permissions</h2>
-<form method="get"><label>Role <select name="role_id">@foreach($roles as $item)<option value="{{ $item->id }}" @selected($item->is($role))>{{ \App\Models\User::ROLES[$item->name] }}</option>@endforeach</select></label> <button>View permissions</button></form>
-<form method="post" action="{{ route('access.permissions',$role) }}">@csrf @method('PUT')
-<fieldset @disabled(auth()->user()->roles()->whereKey($role->id)->exists())>
-@foreach($permissions as $permission)<label class="d-block"><input type="checkbox" name="permissions[]" value="{{ $permission->permission_id }}" @checked($permission->enabled)> {{ $permission->name }}</label>@endforeach
-<button class="btn btn-primary">Save permissions</button></fieldset></form>
+@php($roleNames = \App\Models\User::ROLES)
+<div class="access">
+    <header class="page-head">
+        <h1>Access management</h1>
+        @if(auth()->user()->permits('users.create'))
+            <a class="btn btn-accent" href="{{ route('users.create') }}">
+                <i class="bi bi-person-plus me-1" aria-hidden="true"></i> Add user
+            </a>
+        @endif
+    </header>
+    @if($errors->any())
+        <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+    @endif
+
+    <div class="panel">
+        <nav class="access-tabs" aria-label="Access management">
+            <a href="{{ route('access.index') }}" @isset($users) aria-current="page" @endisset>
+                <i class="bi bi-people" aria-hidden="true"></i> User roles
+            </a>
+            <a href="{{ route('access.index', ['role_id' => ($role ?? $roles->first())->id]) }}" @isset($role) aria-current="page" @endisset>
+                <i class="bi bi-shield-check" aria-hidden="true"></i> Role permissions
+            </a>
+        </nav>
+        @isset($users)
+            @include('access.user-roles')
+        @else
+            @include('access.role-permissions')
+        @endisset
+    </div>
+</div>
 @endsection
