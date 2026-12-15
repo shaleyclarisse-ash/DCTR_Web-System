@@ -32,7 +32,8 @@ class ExampleTest extends TestCase
     public function test_guests_can_read_the_school_profile_and_reach_login(): void
     {
         $this->get('/')->assertOk()
-            ->assertSeeText('Student Login')
+            ->assertSeeText('Login')
+            ->assertDontSeeText('Student Login')
             ->assertSee('href="'.route('login').'"', false)
             ->assertSeeText('Elnora T. Dela Calzada');
 

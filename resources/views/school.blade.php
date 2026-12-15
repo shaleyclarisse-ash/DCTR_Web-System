@@ -22,7 +22,7 @@
                 <a href="#values">Values</a>
                 <a href="#people">Our People</a>
             </nav>
-            <a class="school-button login-link" href="{{ route('login') }}">Student Login <span aria-hidden="true">&rarr;</span></a>
+            <a class="school-button login-link" href="{{ route('login') }}">Login <span aria-hidden="true">&rarr;</span></a>
         </div>
     </header>
     <main id="main">
@@ -45,7 +45,7 @@
     <footer class="school-footer">
         <div class="school-width footer-row">
             <div><strong>Student &amp; Trainee Portal</strong><p>Sign in to check your classes or training sessions.</p></div>
-            <a class="school-button" href="{{ route('login') }}">Student Login <span aria-hidden="true">&rarr;</span></a>
+            <a class="school-button" href="{{ route('login') }}">Login <span aria-hidden="true">&rarr;</span></a>
         </div>
     </footer>
 </body>
