@@ -127,7 +127,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/attendance', [AttendanceController::class, 'store'])
         ->middleware('role:teacher')->name('attendance.store');
     Route::post('/attendance/{department}/{id}/verify', [AttendanceController::class, 'verify'])
-        ->whereIn('department', ['shs', 'driving'])->whereNumber('id')
+        ->where('department', 'driving')->whereNumber('id')
         ->middleware('role:registrar')->name('attendance.verify');
 
     // ---- Driving School module

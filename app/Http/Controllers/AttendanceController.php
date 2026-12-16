@@ -254,27 +254,22 @@ class AttendanceController extends Controller
             'documents' => \App\Models\Document::where('review_status','submitted')->count(),
             'corrections' => \App\Models\RecordCorrection::where('status','pending')->count(),
         ];
-        return view('registrar.index', ['work' => $work, 'pending' => [
-            'shs' => StudentAttendance::whereNull('attendance_verified_at')->count(),
-            'driving' => TrainingSession::whereNotNull('attendance')->whereNull('attendance_verified_at')->count(),
-        ]]);
+        return view('registrar.index', [
+            'work' => $work,
+            'pendingDriving' => TrainingSession::whereNotNull('attendance')->whereNull('attendance_verified_at')->count(),
+        ]);
     }
 
     public function verify(Request $request, string $department, int $id)
     {
         abort_unless($request->user()->hasRole('registrar'), 403);
-        $query = $department === 'driving' ? TrainingSession::whereNotNull('attendance') : StudentAttendance::query();
-        DB::transaction(function () use ($request, $query, $id, $department) {
-            if ($department === 'driving') {
-                TrainingSession::lockBookingChanges();
-            }
-            $record = $query->lockForUpdate()->findOrFail($id);
+        DB::transaction(function () use ($request, $id) {
+            TrainingSession::lockBookingChanges();
+            $record = TrainingSession::whereNotNull('attendance')->lockForUpdate()->findOrFail($id);
             if (! $record->attendance_verified_at) {
                 $record->update(['attendance_verified_at' => now(), 'attendance_verified_by' => $request->user()->id]);
             }
-            if ($record instanceof TrainingSession) {
-                $record->refreshEnrollmentStatus();
-            }
+            $record->refreshEnrollmentStatus();
         }, 3);
 
         return back()->with('success', 'Attendance record verified.');
@@ -301,18 +296,21 @@ class AttendanceController extends Controller
         ]);
         $department = $filters['department'] ?? array_key_first($departments);
         $driving = $department === 'driving';
+        if (! $driving) {
+            // Old bookmarked verification filters must not hide SHS attendance.
+            unset($filters['verification']);
+        }
         $statuses = $driving ? ['present', 'absent'] : self::STATUSES;
         $query = $this->records($filters, $driving);
-        $headers = $driving ? ['Date', 'Trainee', 'Course', 'Instructor', 'Time', 'Status', 'Actual minutes']
+        $headers = $driving ? ['Date', 'Trainee', 'Course', 'Instructor', 'Time', 'Status', 'Actual minutes', 'Verification']
             : ['Date', 'Student', 'Section', 'Subject', 'Teacher', 'Time', 'Status'];
-        $headers[] = 'Verification';
         $columns = $driving
             ? fn (TrainingSession $row) => [$row->session_date->toDateString(), $row->courseEnrollment->trainee->full_name,
                 $row->courseEnrollment->course->name, $row->instructor->name, $row->time_range, ucfirst($row->attendance), $row->actual_minutes ?? 'Duration needs review',
                 $row->attendance_verified_at ? 'Verified' : 'Unverified']
             : fn (StudentAttendance $row) => [$row->date->toDateString(), $row->enrollment->student->full_name,
                 $row->enrollment->section->label, $row->schedule->subject->name, $row->schedule->teacher?->name ?? '—',
-                $row->schedule->time_range, ucfirst($row->status), $row->attendance_verified_at ? 'Verified' : 'Unverified'];
+                $row->schedule->time_range, ucfirst($row->status)];
 
         if (isset($filters['export'])) {
             abort_unless($user->hasRole('admin','registrar'), 403);
@@ -355,7 +353,7 @@ class AttendanceController extends Controller
                 'filters' => $summary,
             ]);
         }
-        $rows = $query->paginate(20)->withQueryString();
+        $rows = $query->paginate(20)->appends($filters);
         $sf2Schedules = ! $driving && $user->hasRole('registrar', 'admin')
             ? ClassSchedule::with('section', 'subject', 'academicTerm')->orderBy('section_id')->orderBy('day')->orderBy('start_time')->get()
             : collect();

@@ -44,24 +44,29 @@ class AttendanceAccessTest extends TestCase
         $this->assertSame('present', $record->status);
 
         $registrar = $this->user('registrar');
-        $verification = route('attendance.verify', ['shs', $record->id]);
-        $this->actingAs($admin)->post($verification)->assertForbidden();
-        $this->actingAs($registrar)->get(route('attendance.index'))->assertOk()->assertSee('Verify');
+        $verification = "/attendance/shs/{$record->id}/verify";
+        $this->actingAs($admin)->post($verification)->assertNotFound();
+        $this->actingAs($registrar)->get(route('attendance.index'))->assertOk()
+            ->assertSee('Present')->assertSee('Export SF2')->assertDontSee('Verification')
+            ->assertDontSee('Unverified')->assertDontSee('>Verify</button>', false);
         $this->get(route('dashboard'))->assertRedirect(route('registrar.index'));
-        $this->get(route('registrar.index'))->assertOk()->assertSee('Dashboard')->assertSee('Review Driving School attendance');
-        $this->get(route('attendance.index', ['department' => 'shs', 'verification' => 'pending']))
+        $this->get(route('registrar.index'))->assertOk()->assertSee('View SHS attendance')
+            ->assertSee('Review Driving School attendance')->assertViewHas('pendingDriving', 0)
+            ->assertDontSee('department=shs&amp;verification=pending', false);
+        $this->get(route('attendance.index', ['department' => 'shs', 'verification' => 'verified']))
             ->assertOk()->assertViewHas('rows', fn ($rows) => $rows->contains('id', $record->id));
         $this->get(route('payments.index'))->assertForbidden();
-        $this->post($verification)->assertRedirect();
-        $this->assertSame($registrar->id, $record->refresh()->attendance_verified_by);
+        $this->post($verification)->assertNotFound();
+        $this->assertNull($record->refresh()->attendance_verified_at);
         $this->postJson(route('attendance.store'), $data)->assertForbidden();
 
         $this->actingAs($teacher)->post(route('attendance.store'), $data)->assertRedirect();
-        $this->assertSame($registrar->id, $record->refresh()->attendance_verified_by);
         $this->post(route('attendance.store'), array_replace($data, ['status' => [$enrollment->id => 'absent']]))->assertRedirect();
         $this->assertNull($record->refresh()->attendance_verified_by);
         $this->assertSame('absent', $record->status);
         $this->assertDatabaseCount('student_attendances', 1);
+        $this->actingAs($registrar)->get(route('attendance.index', ['status' => 'absent']))
+            ->assertOk()->assertViewHas('rows', fn ($rows) => $rows->contains('id', $record->id));
     }
 
     public function test_teacher_can_save_a_partially_marked_attendance_sheet(): void
@@ -106,7 +111,10 @@ class AttendanceAccessTest extends TestCase
         $this->actingAs($this->user('admin'))->get(route('attendance.index', $filters))
             ->assertOk()->assertViewHas('rows', fn ($rows) => $rows->total() === 1)->assertDontSee('Save attendance');
         $csv = $this->get(route('attendance.index', $filters + ['export' => 'csv']))->assertOk();
-        $this->assertStringContainsString('Mathematics', $csv->streamedContent());
+        $content = $csv->streamedContent();
+        $this->assertStringContainsString('Mathematics', $content);
+        $this->assertStringNotContainsString('Verification', $content);
+        $this->assertStringNotContainsString('Unverified', $content);
         $this->get(route('dashboard'))->assertOk()->assertSee('Attendance Overview')
             ->assertViewHas('d', fn ($data) => $data['attendanceToday'] === ['present' => 1, 'absent' => 1, 'rate' => 50.0, 'pending' => 1]);
 
@@ -279,7 +287,8 @@ class AttendanceAccessTest extends TestCase
         }
         $url = route('attendance.index', ['status' => 'present', 'export' => 'print']);
         $this->actingAs($this->user('registrar'))->get($url)->assertOk()
-            ->assertSee('2026-08-21')->assertSee('2026-08-01')->assertDontSee('2026-08-22');
+            ->assertSee('2026-08-21')->assertSee('2026-08-01')->assertDontSee('2026-08-22')
+            ->assertDontSee('Verification')->assertDontSee('Unverified');
         $this->actingAs($this->user('shs_staff'))->get($url)->assertForbidden();
     }
 
@@ -359,7 +368,12 @@ class AttendanceAccessTest extends TestCase
         $this->get(route('attendance.index', ['department' => 'driving', 'teacher' => $profile->id, 'status' => 'present']))
             ->assertOk()->assertSee('Practical Driving');
 
-        $this->actingAs($this->user('registrar'))->post(route('attendance.verify', ['driving', $session->id]))->assertRedirect();
+        $this->assertSame(0, $enrollment->completed_minutes);
+        $pending = route('attendance.index', ['department' => 'driving', 'verification' => 'pending']);
+        $this->actingAs($this->user('registrar'))->get(route('registrar.index'))->assertOk()->assertViewHas('pendingDriving', 1);
+        $this->get($pending)->assertOk()->assertSee('Verification')->assertSee('Unverified')->assertSee('>Verify</button>', false);
+        $this->post(route('attendance.verify', ['driving', $session->id]))->assertRedirect();
+        $this->get($pending)->assertOk()->assertViewHas('rows', fn ($rows) => $rows->isEmpty());
         $this->assertNotNull($session->refresh()->attendance_verified_at);
         $this->post(route('attendance.verify', ['driving',$session->id]))->assertRedirect();
         $this->assertSame(37, $enrollment->completed_minutes);

@@ -41,14 +41,16 @@
                 </select>
             </div>
         @endforeach
-        <div class="col-sm-6 col-xl-3">
-            <label class="form-label" for="verification">Verification</label>
-            <select class="form-select" id="verification" name="verification">
-                <option value="">All records</option>
-                <option value="pending" @selected(($filters['verification'] ?? '') === 'pending')>Awaiting verification</option>
-                <option value="verified" @selected(($filters['verification'] ?? '') === 'verified')>Verified</option>
-            </select>
-        </div>
+        @if ($department === 'driving')
+            <div class="col-sm-6 col-xl-3">
+                <label class="form-label" for="verification">Verification</label>
+                <select class="form-select" id="verification" name="verification">
+                    <option value="">All records</option>
+                    <option value="pending" @selected(($filters['verification'] ?? '') === 'pending')>Awaiting verification</option>
+                    <option value="verified" @selected(($filters['verification'] ?? '') === 'verified')>Verified</option>
+                </select>
+            </div>
+        @endif
         <div class="col-sm-6 col-xl-3">
             <label class="form-label" for="overview-status">Attendance status</label>
             <select id="overview-status" name="status" class="form-select">
@@ -100,7 +102,7 @@
                     @foreach ($columns($row) as $index => $value)
                         <td data-label="{{ $headers[$index] }}">
                             {{ $value }}
-                            @if ($loop->last && ! $row->attendance_verified_at && auth()->user()->hasRole('registrar'))
+                            @if ($department === 'driving' && $loop->last && ! $row->attendance_verified_at && auth()->user()->hasRole('registrar'))
                                 <form method="POST" action="{{ route('attendance.verify', [$department, $row->id]) }}" class="mt-1">
                                     @csrf
                                     <button type="submit" class="btn btn-sm btn-outline-primary">Verify</button>
