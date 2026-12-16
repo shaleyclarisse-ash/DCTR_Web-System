@@ -49,6 +49,26 @@ class CashierAccessTest extends TestCase
         }
     }
 
+    public function test_charge_due_dates_are_optional_and_cannot_precede_today_in_the_philippines(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-16 16:01:00', 'UTC'));
+        $this->actingAs($this->account('cashier'));
+        foreach (['student' => Student::class, 'trainee' => Trainee::class] as $type => $model) {
+            $owner = $model::create(['first_name' => 'Sample', 'last_name' => 'Learner']);
+            $account = route('payments.account', [$type, $owner->id]);
+            $url = route('payments.charge', [$type, $owner->id]);
+            $data = ['description' => 'Miscellaneous fee', 'amount' => '1000'];
+            $this->get($account)->assertOk()->assertSee('name="due_date" type="date" min="2026-12-17"', false);
+            $this->from($account)->post($url, $data + ['due_date' => '2026-12-16'])
+                ->assertSessionHasErrors('due_date');
+            $this->assertDatabaseMissing('financial_requests', [$type.'_id' => $owner->id]);
+            foreach (['2026-12-17', '2026-12-18', ''] as $date) {
+                $this->post($url, $data + ['due_date' => $date])->assertSessionHasNoErrors()->assertSessionHas('success');
+            }
+        }
+        $this->assertDatabaseCount('financial_requests', 6);
+    }
+
     public function test_account_keeps_failed_charge_and_payment_amounts_in_their_own_forms(): void
     {
         $this->actingAs($this->account('admin'));

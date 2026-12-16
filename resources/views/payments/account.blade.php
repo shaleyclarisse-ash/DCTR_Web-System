@@ -66,7 +66,7 @@
                                 <input name="amount" type="number" step="0.01" min="0.01" max="9999999" class="form-control" placeholder="0.00" required value="{{ $chargeError ? old('amount') : '' }}">
                             </label>
                             <label>Due date (optional)
-                                <input name="due_date" type="date" class="form-control" value="{{ old('due_date') }}">
+                                <input name="due_date" type="date" min="{{ \App\Models\Payment::businessDate() }}" class="form-control" value="{{ old('due_date') }}">
                             </label>
                         </div>
                         <button class="btn btn-ink">Submit for approval</button>

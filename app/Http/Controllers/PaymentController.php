@@ -124,7 +124,9 @@ class PaymentController extends Controller
         $data = $request->validate([
             'description' => 'required|string|max:255',
             'amount' => 'required|numeric|decimal:0,2|min:0.01|max:9999999',
-            'due_date' => 'nullable|date',
+            'due_date' => 'nullable|date_format:Y-m-d|after_or_equal:'.Payment::businessDate(),
+        ], [
+            'due_date.after_or_equal' => 'Choose today or a future date, or leave the due date blank.',
         ]);
 
         $this->submitRequest('charge', $type, $id, $data, $request->user()->id);
