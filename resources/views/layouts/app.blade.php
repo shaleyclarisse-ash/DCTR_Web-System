@@ -111,7 +111,6 @@
             ['Payments and Balances', 'bi-cash-coin', 'payments.index', ['payments.index', 'payments.account'], ['cashier']],
             ["Today's Collections", 'bi-wallet2', 'payments.collections', 'payments.collections', ['cashier']],
             ['Receipt Lookup', 'bi-receipt', 'payments.lookup', ['payments.lookup', 'payments.receipt'], ['cashier']],
-            ['Daily Reconciliation', 'bi-calculator', 'payments.reconciliation', 'payments.reconciliation', ['cashier']],
             ['Payment Reversals', 'bi-arrow-counterclockwise', 'payments.reversals', 'payments.reversals', ['cashier']],
         ],
         'Administration' => [

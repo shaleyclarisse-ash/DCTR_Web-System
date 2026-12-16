@@ -43,7 +43,7 @@
             </label>
         </div>
         <label>Remarks
-            <input name="remarks" class="form-control" maxlength="255" placeholder="Required for closed days" value="{{ old('remarks') }}">
+            <input name="remarks" class="form-control" maxlength="255" value="{{ old('remarks') }}">
         </label>
         <button class="btn btn-accent">Record payment <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
     </form>

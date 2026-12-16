@@ -23,7 +23,8 @@ class CashierAccessTest extends TestCase
         $this->actingAs($admin = $this->account('admin'))->get(route('users.create'))->assertOk()->assertSee('Cashier');
         $cashier = $this->account('cashier');
         $this->actingAs($cashier)->get(route('dashboard'))->assertRedirect(route('cashier.dashboard'));
-        $this->get(route('cashier.dashboard'))->assertOk()->assertSee('Dashboard')->assertSee('Awaiting reconciliation');
+        $this->get(route('cashier.dashboard'))->assertOk()->assertSee('My collections today')
+            ->assertDontSee('Daily Reconciliation')->assertDontSee('Daily reconciliation')->assertDontSee('Reconcile drawer');
         $this->get(route('users.index'))->assertForbidden();
 
         foreach (['student' => Student::class, 'trainee' => Trainee::class] as $type => $model) {
@@ -82,7 +83,20 @@ class CashierAccessTest extends TestCase
         }
     }
 
-    public function test_closed_drawer_adjustments_need_a_reason_and_independent_approval(): void
+    public function test_daily_reconciliation_is_retired_for_cashiers_and_admins(): void
+    {
+        foreach (['cashier', 'admin'] as $role) {
+            $this->actingAs($this->account($role));
+            $this->get('/payments/reconciliation')->assertNotFound();
+            $this->post('/payments/reconciliation', ['date' => Payment::businessDate(), 'counted_cash' => 0])->assertNotFound();
+            $this->get(route('payments.collections'))->assertOk()->assertSee('Net collections')
+                ->assertDontSee('Daily Reconciliation')->assertDontSee('Reconcile drawer');
+        }
+        $this->get(route('payments.reviews'))->assertOk()->assertSee('Financial approvals')->assertDontSee('Drawer differences');
+        $this->assertDatabaseCount('cash_reconciliations', 0);
+    }
+
+    public function test_previously_closed_dates_still_need_a_reason_and_independent_approval(): void
     {
         $admin = $this->account('admin');
         $cashier = $this->account('cashier');
@@ -93,8 +107,10 @@ class CashierAccessTest extends TestCase
         $payment = ['paid_at' => $date, 'amount' => 10, 'method' => 'cash', 'automatic_charge_id' => $charge->id];
         $this->actingAs($cashier)->post($url, ['or_number' => 'custom'] + $payment)->assertSessionHasErrors('or_number');
         $this->post($url, ['paid_at' => '2099-01-01'] + $payment)->assertSessionHasErrors('paid_at');
-        $this->post(route('payments.reconcile'), ['date' => $date, 'counted_cash' => 1])->assertSessionHasErrors('note');
-        $this->post(route('payments.reconcile'), ['date' => $date, 'counted_cash' => 0])->assertSessionHas('success');
+        \Illuminate\Support\Facades\DB::table('cash_reconciliations')->insert([
+            'business_date' => $date, 'cashier_id' => $cashier->id, 'counted_cash' => 0,
+            'collections' => json_encode(Payment::collectionsFor($cashier->id, $date), JSON_THROW_ON_ERROR),
+        ]);
         $this->post($url, $payment)->assertSessionHasErrors('remarks');
         $this->post($url, ['remarks' => 'Late bank confirmation'] + $payment)->assertSessionHas('success');
         $this->assertDatabaseCount('payments', 0);
@@ -108,7 +124,8 @@ class CashierAccessTest extends TestCase
         $receipt = Payment::sole();
         $this->post(route('payments.reverse', $receipt), ['reason' => 'Incorrect amount'])->assertSessionHas('success');
         $this->post(route('payments.approve', $receipt))->assertForbidden();
-        $this->actingAs($cashier)->get(route('cashier.dashboard'))->assertSee('Needs review');
+        $this->actingAs($cashier)->get(route('cashier.dashboard'))->assertOk()->assertDontSee('Needs review');
+        $this->assertDatabaseCount('cash_reconciliations', 1);
         $this->expectException(\Illuminate\Database\QueryException::class);
         Payment::whereKey($receipt->id)->update(['or_number' => 'changed']);
     }
@@ -172,7 +189,7 @@ class CashierAccessTest extends TestCase
             ->assertViewHas('receipts', fn ($rows) => $rows->pluck('or_number')->all() === ['OR-2026-00014']);
     }
 
-    public function test_drawer_count_and_reversal_preserve_the_receipt_and_saved_count(): void
+    public function test_reversal_preserves_the_receipt_and_updates_collections(): void
     {
         $cashier = $this->account('cashier');
         $admin = $this->account('admin');
@@ -198,9 +215,6 @@ class CashierAccessTest extends TestCase
             ->assertOk()->assertViewHas('accounts', fn ($accounts) => $accounts->first()?->id === $trainee->id);
         $this->get(route('payments.lookup', ['q' => 'Test Payer', 'date' => $date]))->assertSee($cashOr)->assertDontSee('OTHER');
         $this->get(route('payments.lookup', ['q' => $gcashOr]))->assertSee($gcashOr)->assertDontSee($cashOr);
-        $count = ['counted_cash' => 38, 'note' => 'Two pesos short', 'date' => $date];
-        $this->post(route('payments.reconcile'), $count)->assertSessionHas('success');
-        $this->post(route('payments.reconcile'), ['counted_cash' => 99] + $count)->assertSessionHas('error');
         $payment = Payment::where('or_number', $cashOr)->firstOrFail();
         $this->post(route('payments.reverse', $payment), ['reason' => 'Wrong account'])->assertSessionHas('success');
         $this->get(route('payments.reversals'))->assertOk()->assertSee('Wrong account')->assertDontSee($gcashOr);
@@ -215,8 +229,7 @@ class CashierAccessTest extends TestCase
         $this->assertEquals($admin->id, $payment->refresh()->approved_by);
         $this->assertEquals($cashier->id, $payment->requested_by);
         $this->actingAs($cashier)->get(route('payments.receipt', $payment))->assertOk()->assertSee('Reversed')->assertSee('Wrong account')->assertSee('160.00');
-        $this->get(route('payments.reconciliation', ['date' => $date]))->assertOk()->assertSee('Two pesos short')
-            ->assertSee('-2.00')->assertSee('Collections changed after this count')
-            ->assertViewHas('current', fn ($current) => $current['total'] == 15 && $current['issued'] === 2 && $current['receipts'] === 1);
+        $this->get(route('payments.collections'))->assertOk()
+            ->assertViewHas('summary', fn ($current) => $current['total'] == 15 && $current['issued'] === 2 && $current['receipts'] === 1);
     }
 }

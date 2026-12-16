@@ -15,15 +15,9 @@ class CashierController extends Controller
         $date = Payment::businessDate();
         $cashier = $request->user()->id;
 
-        $saved = DB::table('cash_reconciliations')->where('cashier_id', $cashier)->where('business_date', $date)->first();
-        $summary = Payment::collectionsFor($cashier, $date);
-        $needsReview = $saved && ($saved->variance != 0 || json_decode($saved->collections, true) != $summary);
-
         return view('dashboard.cashier', [
             'date' => $date,
-            'summary' => $summary,
-            'reconciled' => (bool) $saved,
-            'needsReview' => $needsReview,
+            'summary' => Payment::collectionsFor($cashier, $date),
             'receipts' => Payment::with('payable')->where('received_by', $cashier)
                 ->whereDate('paid_at', $date)->latest('id')->limit(5)->get(),
         ]);
@@ -109,43 +103,5 @@ class CashierController extends Controller
         },5);
 
         return back()->with($changed ? 'success' : 'error', $changed ? 'Payment reversed. The balance and collections have been updated.' : 'No pending request for this receipt.');
-    }
-
-    public function reconciliation(Request $request)
-    {
-        $data = $request->validate(['date' => 'nullable|date_format:Y-m-d|before_or_equal:'.Payment::businessDate()]);
-        $date = $data['date'] ?? Payment::businessDate();
-        $cashierId = $request->user()->id;
-        $saved = DB::table('cash_reconciliations')->where('cashier_id', $cashierId)->where('business_date', $date)->first();
-        $current = Payment::collectionsFor($cashierId, $date);
-        $summary = $saved ? json_decode($saved->collections, true, flags: JSON_THROW_ON_ERROR) : $current;
-
-        return view('payments.reconciliation', compact('date', 'saved', 'current', 'summary'));
-    }
-
-    public function reconcile(Request $request)
-    {
-        $data = $request->validate([
-            'date' => 'required|date_format:Y-m-d|before_or_equal:'.Payment::businessDate(),
-            'counted_cash' => 'required|numeric|decimal:0,2|min:0|max:9999999999.99',
-            'note' => 'nullable|string|max:500',
-        ]);
-        $cashierId = $request->user()->id;
-        $saved = DB::transaction(function () use ($request, $cashierId, $data) {
-            DB::table('users')->where('id', $cashierId)->lockForUpdate()->first();
-            $summary = Payment::collectionsFor($cashierId, $data['date']);
-            $variance = round($data['counted_cash'] - ($summary['methods']['cash'] ?? 0), 2);
-            if ($variance != 0) {
-                $request->validate(['note' => 'required|string|max:500'], ['note.required' => 'Explain the difference between counted and recorded cash.']);
-            }
-            return DB::table('cash_reconciliations')->insertOrIgnore([
-                'variance' => $variance, 'business_date' => $data['date'], 'cashier_id' => $cashierId,
-                'counted_cash' => $data['counted_cash'], 'note' => $data['note'] ?? null,
-                'collections' => json_encode($summary, JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now(),
-            ]);
-        }, 5);
-
-        return redirect()->route('payments.reconciliation', ['date' => $data['date']])
-            ->with($saved ? 'success' : 'error', $saved ? 'Daily reconciliation saved.' : 'This day already has a saved reconciliation.');
     }
 }

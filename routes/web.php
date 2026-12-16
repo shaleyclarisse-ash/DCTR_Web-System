@@ -160,8 +160,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/payments/collections', [CashierController::class, 'collections'])->name('payments.collections');
         Route::get('/payments/reversals', [CashierController::class, 'reversals'])->name('payments.reversals');
         Route::get('/payments/receipts', [CashierController::class, 'receipts'])->name('payments.lookup');
-        Route::get('/payments/reconciliation', [CashierController::class, 'reconciliation'])->name('payments.reconciliation');
-        Route::post('/payments/reconciliation', [CashierController::class, 'reconcile'])->name('payments.reconcile');
         Route::post('/payments/receipt/{payment}/reversal', [CashierController::class, 'requestReversal'])->name('payments.reverse');
         Route::post('/payments/receipt/{payment}/approve', [CashierController::class, 'approve'])->middleware('role:admin')->name('payments.approve');
         Route::post('/payments/receipt/{payment}/ledger/{kind}', [PaymentController::class,'ledger'])->name('payments.ledger');

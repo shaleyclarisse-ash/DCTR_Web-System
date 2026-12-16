@@ -332,7 +332,7 @@ class PaymentLedgerTest extends TestCase
         $this->actingAs($this->user('cashier'));
         $this->get('/payments/migration-summary')->assertRedirect(route('payments.index'));
         $this->get(route('payments.index'))->assertOk()->assertDontSee('migration-summary');
-        $this->get(route('payments.reconciliation'))->assertOk();
+        $this->get(route('payments.collections'))->assertOk();
         $this->actingAs($this->user('teacher'))->get(route('payments.index'))->assertForbidden();
     }
 

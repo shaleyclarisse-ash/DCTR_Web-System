@@ -28,13 +28,4 @@
 @endforelse
 </tbody></table></div>
 {{ $requests->links() }}
-<h2 class="h5">Drawer differences</h2>
-<div class="panel table-responsive"><table class="table">
-<thead><tr><th>Business date</th><th>Cashier</th><th>Difference</th><th>Explanation</th></tr></thead>
-<tbody>@forelse ($variances as $count)
-    <tr><td>{{ $count->business_date }}</td><td>{{ $count->name }}</td><td>{{ number_format($count->variance, 2) }}</td><td>{{ $count->note }}</td></tr>
-@empty
-    <tr><td colspan="4">No drawer differences.</td></tr>
-@endforelse</tbody></table></div>
-{{ $variances->links() }}
 @endsection

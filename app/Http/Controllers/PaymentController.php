@@ -147,11 +147,7 @@ class PaymentController extends Controller
             ->join('users', 'users.id', '=', 'r.requested_by')
             ->whereNull('approved_by')->select('r.*', 'users.name as requester')->orderBy('r.id')->paginate(25);
 
-        $variances = DB::table('cash_reconciliations')->join('users', 'users.id', '=', 'cashier_id')
-            ->where('variance', '!=', 0)->select('business_date', 'variance', 'note', 'users.name')
-            ->orderByDesc('business_date')->orderByDesc('cash_reconciliations.id')->paginate(15, ['*'], 'counts');
-
-        return view('payments.reviews', compact('requests', 'variances'));
+        return view('payments.reviews', compact('requests'));
     }
 
     public function approveRequest(Request $request, int $id)
@@ -215,7 +211,7 @@ class PaymentController extends Controller
         // Closed-day approvals must post the same breakdown the reviewer sees.
         unset($data['automatic_charge_id'], $data['charge_state'], $data['manual_allocations']);
         $cashier = $request->user()->id;
-        DB::table('users')->where('id', $cashier)->lockForUpdate()->first();
+        // Dates closed before daily reconciliation was retired still require independent approval.
         if (DB::table('cash_reconciliations')->where('cashier_id', $cashier)->where('business_date', $data['paid_at'])->exists()) {
             $request->validate(['remarks' => 'required|string|max:255'], ['remarks.required' => 'Explain the adjustment to this closed day.']);
             $this->submitRequest('payment', $type, $id, $data, $cashier);
