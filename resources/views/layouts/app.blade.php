@@ -76,7 +76,7 @@
             ['Configure weighted grades', 'bi-sliders', 'grading.configure', 'grading.configure', []],
             ['Weighted class records', 'bi-journal-text', 'grading.teach', 'grading.teach', ['teacher']],
             ['School Head grade review', 'bi-clipboard-check', 'grading.review', 'grading.review', ['school_head']],
-            ['Approved academic grades', 'bi-award', 'grading.report', 'grading.report', ['registrar', 'student']],
+            ['Approved academic grades', 'bi-award', 'grading.report', 'grading.report', ['student']],
             ['Attendance', 'bi-clipboard-check', 'attendance.index', 'attendance.*', ['shs_staff', 'driving_staff', 'teacher']],
         ],
         'Driving School' => [
@@ -97,6 +97,7 @@
             ['Document Requirements', 'bi-folder-check', 'registrar.documents', 'registrar.documents', ['registrar']],
             ...($role === 'registrar' ? [
                 ['Attendance', 'bi-clipboard-check', 'attendance.index', 'attendance.*', ['registrar']],
+                ['Approved academic grades', 'bi-award', 'grading.report', 'grading.report', ['registrar']],
                 ['Reports', 'bi-bar-chart', 'reports.index', 'reports.*', ['registrar']],
             ] : []),
             ['Record Corrections', 'bi-pencil-square', 'registrar.corrections', 'registrar.corrections', ['registrar']],

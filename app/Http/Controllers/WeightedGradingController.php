@@ -273,6 +273,10 @@ class WeightedGradingController extends Controller
             }
         }
 
-        return view('grades.weighted',['mode' => 'report', 'rows' => $rows, 'finals' => $finals]);
+        $subjects = $rows->groupBy(fn ($group) => $group->first()->enrollment_id, preserveKeys: true);
+        $enrollments = Enrollment::with(['student', 'section', 'academicTerm'])
+            ->whereKey($subjects->keys()->all())->orderByDesc('id')->get();
+
+        return view('grades.report', compact('enrollments', 'subjects', 'finals'));
     }
 }

@@ -22,6 +22,15 @@ class WeightedGradingTest extends TestCase
         return User::create(['name' => $role, 'email' => fake()->unique()->safeEmail(), 'password' => 'test-password', 'role' => $role, 'is_active' => true]);
     }
 
+    public function test_registrar_sees_an_explanation_instead_of_an_empty_grade_table(): void
+    {
+        $this->actingAs($this->account('registrar'))->get(route('grading.report'))->assertOk()
+            ->assertSeeInOrder(['Learner Records', 'Approved academic grades', 'Reports'])
+            ->assertSee('<h1>Approved academic grades</h1>', false)
+            ->assertSee('No grades released yet')->assertSee('school head approves')
+            ->assertDontSee('Weighted academic grades')->assertDontSee('<table', false);
+    }
+
     public function test_assigned_teacher_submission_independent_release_and_correction(): void
     {
         $admin = $this->account('admin');
@@ -43,7 +52,10 @@ class WeightedGradingTest extends TestCase
             $key = ['book' => $book->id];
             $this->actingAs($teacher)->get('/grading/teach?book='.$book->id)->assertOk()->assertSee('Incomplete assessment record');
             $this->post('/grading/teach', $key + ['action' => 'submit'])->assertStatus(422);
-            $this->actingAs($student)->get('/grading/report')->assertOk();
+            $report = $this->actingAs($student)->get('/grading/report')->assertOk();
+            if ($book->grading_period > 1) {
+                $report->assertSee('Research')->assertSee('Pending approval');
+            }
             $this->actingAs($teacher);
             foreach (['ww', 'pt'] as $component) {
                 $this->post('/grading/teach', $key + ['action' => 'activity', 'title' => $component, 'component' => $component, 'assessed_on' => '2026-08-01', 'maximum' => 20])->assertRedirect();
@@ -72,10 +84,15 @@ class WeightedGradingTest extends TestCase
             $this->post('/grading/review', $key + ['action' => 'approve'])->assertForbidden();
         }
         $this->assertDatabaseHas('final_grade_revisions', ['grade' => 100]);
-        $this->actingAs($student)->get('/grading/report')->assertOk()->assertSee('Research');
+        $this->actingAs($student)->get('/grading/report')->assertOk()->assertSee('Research')->assertSee('Passed');
+        $this->actingAs($this->account('registrar'))->get('/grading/report')->assertOk()
+            ->assertSee('Learner, Test')->assertSee('Example')->assertSee('2026-2027')
+            ->assertSee('Enrollment #'.$enrollment->id)->assertSee('Research')
+            ->assertSee('data-label="Final grade"', false)->assertSee('Passed')->assertDontSee('No grades released yet');
         $other = $this->account('student');
         Student::create(['first_name' => 'Other', 'last_name' => 'Learner', 'user_id' => $other->id]);
-        $this->actingAs($other)->get('/grading/report')->assertOk()->assertDontSee('Research');
+        $this->actingAs($other)->get('/grading/report')->assertOk()->assertDontSee('Research')
+            ->assertDontSee('Learner, Test')->assertSee('No grades released yet');
         $this->actingAs($teacher)->post('/grading/teach', $key + ['action' => 'correction', 'score_id' => DB::table('assessment_scores')->max('id'), 'proposed' => 0, 'reason' => 'Reviewed original', 'supporting_reference' => 'Test evidence'])->assertRedirect();
         $this->actingAs($head)->post('/grading/review', $key + ['action' => 'accept_correction', 'correction' => DB::table('grade_corrections')->value('id')])->assertRedirect();
         $this->assertDatabaseCount('term_grade_revisions', 4);

@@ -1,0 +1,38 @@
+.grade-empty {
+    display: grid;
+    justify-items: center;
+    padding: clamp(2.5rem, 7vh, 5rem) 1.25rem;
+    text-align: center;
+    color: var(--dctr-blue);
+}
+.grade-empty h2 { margin: 1.25rem 0 .5rem; font-size: 1.2rem; }
+.grade-empty p { max-width: 42ch; margin: 0; color: var(--muted); font-size: .95rem; line-height: 1.6; }
+
+.grade-report { margin-bottom: 1.25rem; overflow: hidden; font-variant-numeric: tabular-nums; }
+.grade-report-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+    padding: 1rem 1.2rem;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: .85rem;
+    overflow-wrap: anywhere;
+}
+.grade-report-head h2 { margin: 0 0 .2rem; font-size: 1.08rem; }
+.grade-report .table-responsive { border-radius: 0; }
+.grade-report .table { font-size: .93rem; }
+.grade-pending { font-size: .85rem; color: var(--muted); }
+.grade-result { display: inline-flex; align-items: center; gap: .55rem; }
+.grade-result span { padding: .2rem .6rem; border-radius: 1rem; font-size: .78rem; font-weight: 650; }
+.grade-pass { background: #e4f6ec; color: var(--success); }
+.grade-below { background: #fff0ed; color: var(--danger); }
+
+@media (min-width: 641px) {
+    .grade-report .table { min-width: 0; }
+    .grade-report :is(td, th):not(:first-child) { text-align: center; }
+    .grade-report :is(td, th):first-child { padding-left: 1.2rem; overflow-wrap: anywhere; width: 36%; }
+    .grade-report tbody tr:last-child td { border-bottom: 0; }
+}

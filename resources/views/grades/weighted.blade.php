@@ -10,17 +10,7 @@
 <h1>Weighted academic grades</h1>
 @endif
 @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
-@if($mode==='report')
-<h2>Approved subject grades</h2>
-<div class="table-responsive">
-<table class="table"><thead><tr><th>Enrollment</th><th>Subject</th><th>Term 1</th><th>Term 2</th><th>Term 3</th><th>Final grade</th></tr></thead><tbody>
-@forelse($rows as $key=>$group)<tr><td>{{ $group->first()->enrollment_id }}</td><td>{{ $group->first()->name }}</td>
-@foreach([1,2,3] as $period)<td>{{ $group->firstWhere('grading_period',$period)?->grade ?? 'Pending' }}</td>@endforeach
-<td>@if(isset($finals[$key])){{ $finals[$key] }} · {{ $finals[$key] >= $group->first()->passing_grade ? 'Passed' : 'Below passing' }}@else Pending approval @endif</td></tr>
-@empty<tr><td colspan="6">No released grades.</td></tr>@endforelse
-</tbody></table>
-</div>
-@elseif($mode === 'teach')
+@if($mode === 'teach')
 @if(!$book)
 <section class="panel panel-pad">
     <h2>My classes</h2>
