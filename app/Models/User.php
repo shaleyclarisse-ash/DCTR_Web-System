@@ -106,7 +106,14 @@ class User extends Authenticatable
     {
         $grants = request()->attributes->get('workspace_grants', []);
 
-        return request()->attributes->get('workspace_user') === $this->id && isset($grants[$permission]);
+        if (request()->attributes->get('workspace_user') !== $this->id) {
+            return false;
+        }
+
+        // Applying credit requires both account access and permission to allocate receipts.
+        return $permission === 'payments.apply-credit'
+            ? isset($grants['payments.account'], $grants['payments.ledger'])
+            : isset($grants[$permission]);
     }
 
     public function hasRole(string ...$roles): bool

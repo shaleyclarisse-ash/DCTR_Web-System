@@ -47,16 +47,33 @@ class PaymentController extends Controller
             $query->whereRaw("({$due}) <= 0", [$type, $type]);
         }
 
+        $accounts = $query->inNameOrder()->paginate(15)->withQueryString();
+        $withCredit = $accounts->getCollection()->filter(fn ($account) => $account->financial_summary['unapplied'] > 0);
+        $targets = Charge::outstanding()->where('payable_type', $type)->whereIn('payable_id', $withCredit->modelKeys())
+            ->groupBy('payable_id')->havingRaw('count(*) = 1')
+            ->selectRaw('payable_id, min(id) as charge_id')->pluck('charge_id', 'payable_id');
+
         return view('payments.index', [
             'type' => $type,
             'term' => $term,
             'filter' => $filter,
-            'accounts' => $query->inNameOrder()->paginate(15)->withQueryString(),
+            'accounts' => $accounts,
+            'creditTargets' => $targets,
             'charged' => (float) Charge::where('payable_type', $type)->sum('amount'),
             'collected' => (float) Payment::posted()->where('payable_type', $type)->sum('amount') - DB::table('payment_events')->where('kind', 'refund')->whereIn('payment_id', Payment::where('payable_type', $type)->select('id'))->sum('centavos') / 100,
             'outstanding' => DB::query()->fromSub($class::selectRaw("({$due}) as balance", [$type, $type]), 'account_balances')
                 ->where('balance', '>', 0)->sum('balance'),
         ]);
+    }
+
+    public function applyCredit(Request $request, string $type, int $id, int $charge)
+    {
+        $applied = PaymentLedger::applyCredit($this->owner($type, $id), $request->user()->id, $charge);
+        $redirect = redirect()->route('payments.account', [$type, $id]);
+
+        return $applied > 0
+            ? $redirect->with('success', 'Applied ₱'.number_format($applied / 100, 2).' from earlier payments to charge #'.$charge.'.')
+            : $redirect->with('error', 'No credit applied. Check the current charges and any pending refunds or reversals.');
     }
 
     public function account(string $type, int $id)
@@ -155,11 +172,14 @@ class PaymentController extends Controller
                 $record = $owner->payments()->findOrFail($data['payment_id']);
                 PaymentLedger::post($record, 'refund', $data['allocations'] ?? [], PaymentLedger::cents($data['amount']), $request->user()->id, $data['reason'], $data['request_key'], $data['refund_method'], $entry->requested_by);
             } else {
-                $record = $this->issueReceipt($owner, $data, $entry->requested_by);
+                $record = $this->issueReceipt($owner, $data, $entry->requested_by, $request->user()->id);
             }
             DB::table('financial_requests')->where('id', $id)->update([
                 'approved_by' => $request->user()->id, ($entry->kind === 'charge' ? 'charge_id' : 'payment_id') => $record->id, 'updated_at' => now(),
             ]);
+            if (in_array($entry->kind, ['charge', 'refund'], true)) {
+                PaymentLedger::applyCredit($owner, $request->user()->id);
+            }
 
             return back()->with('success', 'Request approved and posted.');
         }, 5);
@@ -209,7 +229,7 @@ class PaymentController extends Controller
             ->with('receipt', $payment->id);
     }
 
-    private function issueReceipt($owner, array $data, int $cashier): Payment
+    private function issueReceipt($owner, array $data, int $cashier, ?int $approvedBy = null): Payment
     {
         $counter = DB::table('receipt_counter')->where('id', 1);
         $counter->increment('last_number');
@@ -225,8 +245,7 @@ class PaymentController extends Controller
             'or_number' => $number, 'received_by' => $cashier,
             'balance_after' => null,
         ]);
-        PaymentLedger::post($payment, 'post', $lines, 0, $cashier, 'Receipt issued', $key);
-        $payment->update(['balance_after' => $owner->balance]);
+        PaymentLedger::postReceipt($payment, $lines, $cashier, 'Receipt issued', $key, $approvedBy);
 
         return $payment;
     }
@@ -246,7 +265,10 @@ class PaymentController extends Controller
 
             return back()->with('success', 'Refund submitted for independent approval.');
         }
-        PaymentLedger::post($payment, $kind, $data['allocations'] ?? [], PaymentLedger::cents($data['amount'] ?? 0), $request->user()->id, $data['reason'], $data['request_key']);
+        DB::transaction(function () use ($payment, $data, $request) {
+            PaymentLedger::post($payment, 'allocate', $data['allocations'] ?? [], 0, $request->user()->id, $data['reason'], $data['request_key']);
+            PaymentLedger::applyCredit($payment->payable, $request->user()->id);
+        }, 5);
 
         return back()->with('success', 'Financial action recorded.');
     }

@@ -169,6 +169,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/payments/reviews', [PaymentController::class, 'reviews'])->middleware('role:admin')->name('payments.reviews');
         Route::post('/payments/reviews/{id}/approve', [PaymentController::class, 'approveRequest'])->middleware('role:admin')->name('payments.review.approve');
         Route::get('/payments/{type}/{id}', [PaymentController::class, 'account'])->name('payments.account');
+        Route::post('/payments/{type}/{id}/apply-credit/{charge}', [PaymentController::class, 'applyCredit'])->whereNumber('charge')->name('payments.apply-credit');
         Route::post('/payments/{type}/{id}/charges', [PaymentController::class, 'storeCharge'])->name('payments.charge');
         Route::post('/payments/{type}/{id}/payments', [PaymentController::class, 'storePayment'])->name('payments.pay');
 

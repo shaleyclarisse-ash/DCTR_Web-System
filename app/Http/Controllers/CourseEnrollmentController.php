@@ -266,6 +266,7 @@ class CourseEnrollmentController extends CrudController
             ]);
 
             $messages[] = 'A course charge was added to the trainee account.';
+            \App\Support\PaymentLedger::applyCredit($record->trainee, $request->user()->id);
         }
 
         if ($created && (float) ($data['amount_paid'] ?? 0) > 0) {
@@ -283,8 +284,7 @@ class CourseEnrollmentController extends CrudController
                 $cents = min(\App\Support\PaymentLedger::cents($data['amount_paid']), \App\Support\PaymentLedger::open($charge));
                 $lines[$charge->id] = number_format($cents / 100, 2, '.', '');
             }
-            \App\Support\PaymentLedger::post($payment, 'post', $lines, 0, auth()->id(), 'Initial registration payment');
-            $payment->update(['balance_after' => $record->trainee->balance]);
+            \App\Support\PaymentLedger::postReceipt($payment, $lines, auth()->id(), 'Initial registration payment');
             $messages[] = 'Initial payment recorded with OR '.$payment->or_number.'.';
         }
 

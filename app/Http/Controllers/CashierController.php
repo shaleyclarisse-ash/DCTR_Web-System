@@ -95,12 +95,17 @@ class CashierController extends Controller
     {
         abort_if((int) $payment->requested_by === (int) $request->user()->id, 403);
         $changed = DB::transaction(function () use ($payment,$request) {
-            $payment->payable()->lockForUpdate()->firstOrFail();
+            $owner = $payment->payable()->lockForUpdate()->firstOrFail();
             $payment = Payment::lockForUpdate()->findOrFail($payment->id);
             if (!$payment->requested_at || $payment->reversed_at) return false;
             \App\Support\PaymentLedger::post($payment,'void',[],0,$request->user()->id,$payment->reversal_reason);
-            return Payment::whereKey($payment->id)->where('requested_by', '!=', $request->user()->id)->whereNotNull('requested_at')->whereNull('reversed_at')
+            $changed = Payment::whereKey($payment->id)->where('requested_by', '!=', $request->user()->id)->whereNotNull('requested_at')->whereNull('reversed_at')
             ->update(['approved_by' => $request->user()->id, 'reversed_at' => now()]);
+            if ($changed) {
+                \App\Support\PaymentLedger::applyCredit($owner, $request->user()->id);
+            }
+
+            return $changed;
         },5);
 
         return back()->with($changed ? 'success' : 'error', $changed ? 'Payment reversed. The balance and collections have been updated.' : 'No pending request for this receipt.');

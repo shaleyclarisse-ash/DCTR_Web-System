@@ -83,6 +83,12 @@
                         <span class="pay-tag {{ $balance > 0 ? 'pay-due' : 'pay-positive' }}">{{ $balance > 0 ? 'With balance' : 'Settled' }}</span>
                     </td>
                     <td class="pay-action">
+                        @if($creditTargets->has($a->id) && auth()->user()->permits('payments.apply-credit'))
+                            <form method="POST" action="{{ route('payments.apply-credit', [$type, $a->id, $creditTargets[$a->id]]) }}">
+                                @csrf
+                                <button class="btn btn-sm btn-accent">Open and apply credit</button>
+                            </form>
+                        @endif
                         <a aria-label="Open account for {{ $a->full_name }}" href="{{ route('payments.account', [$type, $a->id]) }}">
                             Open account <i class="bi bi-arrow-right" aria-hidden="true"></i>
                         </a>

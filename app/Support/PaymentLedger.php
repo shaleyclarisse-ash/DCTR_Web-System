@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Models\Charge;
 use App\Models\Payment;
+use App\Models\Student;
+use App\Models\Trainee;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -44,6 +46,53 @@ class PaymentLedger
     public static function open(Charge $charge): int
     {
         return self::cents($charge->amount) - (int) DB::table('payment_allocations')->where('charge_id', $charge->id)->sum('centavos');
+    }
+
+    /** Apply existing credit in receipt order, only when there is a single destination. */
+    public static function applyCredit(Student|Trainee $owner, int $user, ?int $expectedCharge = null): int
+    {
+        return DB::transaction(function () use ($owner, $user, $expectedCharge) {
+            $owner->newQueryWithoutRelationships()->whereKey($owner->id)->lockForUpdate()->firstOrFail(['id']);
+            $charges = $owner->charges()->outstanding()->limit(2)->lockForUpdate()->get();
+            if ($charges->count() !== 1 || ($expectedCharge !== null && $charges->first()->id !== $expectedCharge)) {
+                return 0;
+            }
+
+            $charge = $charges->first();
+            $due = self::open($charge);
+            $applied = 0;
+            $receipts = $owner->payments()->whereNull('requested_at')
+                ->select('payments.*')->selectRaw("round(payments.amount * 100, 0) -
+                    (select coalesce(sum(centavos), 0) from payment_allocations where payment_id = payments.id)
+                    - (select coalesce(sum(centavos), 0) from payment_events where payment_id = payments.id and kind = 'refund') as available_cents")
+                ->orderBy('paid_at')->orderBy('id')->lockForUpdate()->get();
+
+            foreach ($receipts as $receipt) {
+                $cents = min($due - $applied, (int) $receipt->available_cents);
+                if ($cents <= 0 || self::pendingRefund($receipt)) {
+                    continue;
+                }
+                self::post($receipt, 'allocate', [$charge->id => number_format($cents / 100, 2, '.', '')],
+                    0, $user, 'Credit automatically applied to the only outstanding charge');
+                $applied += $cents;
+                if ($applied === $due) {
+                    break;
+                }
+            }
+
+            return $applied;
+        }, 5);
+    }
+
+    public static function postReceipt(Payment $payment, array $lines, int $user, string $reason, ?string $key = null, ?int $approvedBy = null): void
+    {
+        self::post($payment, 'post', $lines, 0, $user, $reason, $key);
+        $owner = $payment->payable;
+        $applied = self::applyCredit($owner, $approvedBy ?? $user);
+        // The receipt view already subtracts later allocations on this particular receipt.
+        $later = $applied ? DB::table('payment_events')->where('payment_id', $payment->id)
+            ->where('kind', 'allocate')->sum('centavos') : 0;
+        $payment->update(['balance_after' => $owner->balance + $later / 100]);
     }
 
     public static function post(Payment $payment, string $kind, array $amounts, int $amount, int $user, string $reason, ?string $key = null, ?string $refundMethod = null, ?int $cashier = null, bool $validateOnly = false): void

@@ -137,6 +137,12 @@ class EnrollmentController extends CrudController
             $charge ??= new Charge(['enrollment_id' => $record->id]);
             $charge->payable()->associate($record->student);
             $charge->fill(['amount' => $data['fee'], 'description' => "Tuition/fees SY {$record->school_year} - {$record->semester} Sem"])->save();
+            if ($charge->wasRecentlyCreated || $charge->wasChanged(['amount', 'payable_id'])) {
+                \App\Support\PaymentLedger::applyCredit($record->student, $request->user()->id);
+                if ($charge->wasChanged('payable_id')) {
+                    \App\Support\PaymentLedger::applyCredit(Student::findOrFail($charge->getPrevious()['payable_id']), $request->user()->id);
+                }
+            }
         }
 
         return null;

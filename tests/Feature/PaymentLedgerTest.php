@@ -75,6 +75,121 @@ class PaymentLedgerTest extends TestCase
         $this->assertSame(12000, PaymentLedger::open($fee));
     }
 
+    public function test_existing_credit_can_be_applied_once_without_another_payment(): void
+    {
+        $cashier = $this->user('cashier');
+        $student = Student::create(['first_name' => 'Test', 'last_name' => 'Student']);
+        $fee = $student->charges()->create(['description' => 'Tuition', 'amount' => 8500]);
+        foreach ([[], [$fee->id => 500]] as $i => $lines) {
+            $payment = $student->payments()->create(['or_number' => "TEST-$i", 'amount' => 500,
+                'paid_at' => Payment::businessDate(), 'balance_after' => 8500 - $i * 500]);
+            PaymentLedger::post($payment, 'post', $lines, 0, $cashier->id, 'Receipt issued');
+        }
+        $account = route('payments.account', ['student', $student->id]);
+        $apply = route('payments.apply-credit', ['student', $student->id, $fee->id]);
+        $this->actingAs($this->user('teacher'))->post($apply)->assertForbidden();
+        $this->actingAs($cashier)->get(route('payments.index'))->assertOk()->assertSee($apply);
+        $this->get($account)->assertOk()->assertSee($apply);
+        $this->assertSame(8000.0, $student->balance);
+        $this->post($apply)->assertRedirect($account)->assertSessionHas('success');
+        $this->post($apply)->assertSessionHas('error');
+        $this->assertDatabaseCount('payments', 2);
+        $this->assertDatabaseCount('payment_events', 3);
+        $this->assertSame(7500.0, $student->balance);
+        $this->assertSame(1000.0, $student->total_paid);
+        $this->assertSame(0, $student->financial_summary['unapplied']);
+        $this->get($account)->assertOk()->assertDontSee('in unapplied funds')->assertSee('₱7,500.00 due');
+    }
+
+    public function test_new_payment_also_applies_earlier_credit_before_saving_the_receipt_balance(): void
+    {
+        $this->actingAs($this->user('cashier'));
+        $student = Student::create(['first_name' => 'Test', 'last_name' => 'Student']);
+        $pay = route('payments.pay', ['student', $student->id]);
+        $data = ['amount' => 500, 'method' => 'cash', 'paid_at' => Payment::businessDate()];
+        $this->post($pay, $data)->assertSessionHasNoErrors();
+        $student->charges()->create(['description' => 'Tuition', 'amount' => 8500]);
+        $this->post($pay, $data)->assertSessionHasNoErrors();
+        $this->assertSame(7500.0, $student->balance);
+        $this->assertEquals(7500, Payment::latest('id')->first()->balance_after);
+        $this->assertSame(0, $student->financial_summary['unapplied']);
+    }
+
+    public function test_charge_approval_applies_available_credit_in_order_and_preserves_excess_and_holds(): void
+    {
+        $cashier = $this->user('cashier');
+        $trainee = Trainee::create(['first_name' => 'Test', 'last_name' => 'Trainee']);
+        $this->actingAs($cashier);
+        foreach ([10, 20, 30, 40, 50] as $amount) {
+            $this->post(route('payments.pay', ['trainee', $trainee->id]), [
+                'amount' => $amount, 'method' => 'cash', 'paid_at' => Payment::businessDate(),
+            ])->assertSessionHasNoErrors();
+        }
+        [$refund, $reversal, $void, $first, $last] = Payment::orderBy('id')->get()->all();
+        $this->post(route('payments.ledger', [$refund, 'refund']), ['amount' => 10, 'refund_method' => 'cash',
+            'reason' => 'Refund review', 'request_key' => (string) Str::uuid()])->assertSessionHas('success');
+        foreach ([$reversal, $void] as $payment) {
+            $this->post(route('payments.reverse', $payment), ['reason' => 'Correction'])->assertSessionHas('success');
+        }
+        $this->post(route('payments.charge', ['trainee', $trainee->id]), ['description' => 'Course', 'amount' => '65.25'])->assertSessionHasNoErrors();
+        $this->actingAs($this->user('admin'))->post(route('payments.approve', $void))->assertSessionHas('success');
+        $this->post(route('payments.review.approve', DB::table('financial_requests')->where('kind', 'charge')->value('id')))->assertSessionHas('success');
+        $this->assertSame(4000, PaymentLedger::applied($first));
+        $this->assertSame(2525, PaymentLedger::applied($last));
+        $this->assertSame(5475, $trainee->financial_summary['unapplied']);
+        $this->assertSame(0.0, $trainee->balance);
+    }
+
+    public function test_approved_refund_releases_only_the_unrefunded_credit(): void
+    {
+        $this->actingAs($this->user('cashier'));
+        $student = Student::create(['first_name' => 'Test', 'last_name' => 'Student']);
+        $this->post(route('payments.pay', ['student', $student->id]), [
+            'amount' => 500, 'method' => 'cash', 'paid_at' => Payment::businessDate(),
+        ])->assertSessionHasNoErrors();
+        $receipt = Payment::sole();
+        $this->post(route('payments.ledger', [$receipt, 'refund']), [
+            'amount' => '125.25', 'refund_method' => 'cash', 'reason' => 'Correction', 'request_key' => (string) Str::uuid(),
+        ])->assertSessionHas('success');
+        $fee = $student->charges()->create(['description' => 'Tuition', 'amount' => 600]);
+        $this->actingAs($this->user('admin'))->post(route('payments.review.approve', DB::table('financial_requests')->value('id')))
+            ->assertSessionHas('success');
+        $this->assertSame(37475, PaymentLedger::applied($receipt));
+        $this->assertSame(22525, PaymentLedger::open($fee));
+        $this->assertSame(0, $student->financial_summary['unapplied']);
+    }
+
+    public function test_automatic_allocation_on_the_new_receipt_is_counted_once(): void
+    {
+        $this->actingAs($this->user('cashier'));
+        $student = Student::create(['first_name' => 'Test', 'last_name' => 'Student']);
+        $books = $student->charges()->create(['description' => 'Books', 'amount' => 100]);
+        $student->charges()->create(['description' => 'Tuition', 'amount' => 800]);
+        $this->post(route('payments.pay', ['student', $student->id]), [
+            'amount' => 500, 'method' => 'cash', 'paid_at' => Payment::businessDate(), 'allocations' => [$books->id => 100],
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(400.0, $student->balance);
+        $this->get(route('payments.receipt', Payment::sole()))->assertOk()
+            ->assertSeeTextInOrder(['Remaining balance', '₱400.00', 'Allocated', '₱500.00'])
+            ->assertDontSee('<th>Unapplied</th>', false);
+    }
+
+    public function test_credit_waits_for_a_single_charge_and_rechecks_the_target(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $owner = Student::create(['first_name' => 'Test', 'last_name' => 'Student']);
+        $payment = $owner->payments()->create(['or_number' => 'OLD-1', 'amount' => 500, 'paid_at' => Payment::businessDate()]);
+        $a = $owner->charges()->create(['description' => 'Books', 'amount' => 200]);
+        $b = $owner->charges()->create(['description' => 'Tuition', 'amount' => 800]);
+        $apply = route('payments.apply-credit', ['student', $owner->id, $a->id]);
+        $this->get(route('payments.index'))->assertOk()->assertDontSee('Open and apply credit');
+        $this->post($apply)->assertSessionHas('error');
+        $this->assertSame(0, PaymentLedger::applied($payment));
+        $a->update(['amount' => 0]);
+        $this->post($apply)->assertSessionHas('error');
+        $this->assertSame(80000, PaymentLedger::open($b));
+    }
+
     public function test_multiple_open_charges_are_paid_oldest_first_and_stale_forms_are_rejected(): void
     {
         $this->actingAs($this->user('admin'));

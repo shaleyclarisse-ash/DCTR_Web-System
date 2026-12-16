@@ -35,17 +35,19 @@ class RecordConsistencyTest extends TestCase
         $enrollment = Enrollment::sole();
         $this->assertSame('2022-2023', $enrollment->school_year);
         $receipt = $student->payments()->create(['or_number' => 'S-1', 'amount' => 100, 'paid_at' => today(), 'balance_after' => 900]);
-        $student->charges()->create(['description' => 'Uniform', 'amount' => 200]);
+        $uniform = $student->charges()->create(['description' => 'Uniform', 'amount' => 200]);
         $update = route('enrollments.update', $enrollment);
-        foreach ([1500, 1500, 0, 1000] as $fee) {
+        // Reducing tuition to zero leaves only the uniform charge for the earlier payment.
+        foreach ([[1500, 1700], [1500, 1700], [0, 100], [1000, 1100]] as [$fee, $balance]) {
             $this->put($update, array_replace($data, ['fee' => $fee]))->assertSessionHasNoErrors();
             $this->assertEquals($fee, $student->charges()->where('enrollment_id', $enrollment->id)->sole()->amount);
-            $this->assertEquals($fee + 200, $student->balance);
+            $this->assertEquals($balance, $student->balance);
         }
+        $this->assertDatabaseHas('payment_allocations', ['charge_id' => $uniform->id, 'payment_id' => $receipt->id, 'centavos' => 10000]);
         $this->assertEquals(900, $receipt->fresh()->balance_after);
         $this->delete(route('students.destroy', $student))->assertSessionHas('error');
         $this->get(route('payments.receipt', $receipt))->assertOk()->assertSee('Lee, Sam');
-        $this->get(route('dashboard'))->assertViewHas('d', fn ($d) => $d['outstanding'] == 1200 && $d['withBalance'] === 1);
+        $this->get(route('dashboard'))->assertViewHas('d', fn ($d) => $d['outstanding'] == 1100 && $d['withBalance'] === 1);
     }
 
     public function test_financial_history_includes_reversals_and_old_receipts_without_a_profile(): void
