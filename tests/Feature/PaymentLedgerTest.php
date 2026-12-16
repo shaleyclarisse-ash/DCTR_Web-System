@@ -118,12 +118,17 @@ class PaymentLedgerTest extends TestCase
         $fee = $owner->charges()->create(['description' => 'Tuition', 'amount' => 8000]);
         $receipt = $owner->payments()->create(['or_number' => 'OLD-12', 'amount' => 3000, 'paid_at' => Payment::businessDate(), 'balance_after' => 8000]);
         PaymentLedger::post($receipt, 'post', [], 0, auth()->id(), 'Receipt issued');
+        $this->get(route('payments.receipt', $receipt))->assertOk()
+            ->assertSeeTextInOrder(['Unapplied', '₱3,000.00'])
+            ->assertDontSee('<th>Refunded</th>', false);
         $this->post(route('payments.ledger', [$receipt, 'allocate']), [
             'allocations' => [$fee->id => 3000], 'reason' => 'Apply earlier tuition payment', 'request_key' => (string) Str::uuid(),
         ])->assertSessionHasNoErrors();
         $this->assertDatabaseCount('payments', 1);
         $this->assertEquals(8000, $receipt->fresh()->balance_after);
         $this->get(route('payments.receipt', $receipt))->assertOk()
+            ->assertDontSee('<th>Refunded</th>', false)
+            ->assertDontSee('<th>Unapplied</th>', false)
             ->assertSeeTextInOrder(['Remaining balance', '₱5,000.00'])->assertDontSee('Apply funds');
 
         $this->post(route('payments.pay', ['student', $owner->id]), [
@@ -198,7 +203,9 @@ class PaymentLedgerTest extends TestCase
         $this->actingAs($admin)->post(route('payments.review.approve', DB::table('financial_requests')->max('id')))->assertSessionHas('success');
         $this->assertSame(100.0, $student->balance);
         $this->assertSame(9000, PaymentLedger::refunded($p));
-        $this->get(route('payments.receipt', $p))->assertOk()->assertDontSee('Apply funds');
+        $this->get(route('payments.receipt', $p))->assertOk()->assertDontSee('Apply funds')
+            ->assertSeeTextInOrder(['Refunded', '₱90.00'])
+            ->assertDontSee('<th>Unapplied</th>', false);
         $this->get(route('payments.account', ['student', $student->id]))
             ->assertOk()->assertSeeTextInOrder(['Refunded', '₱90.00']);
         $this->post($url, $base + ['amount' => '1.01', 'allocations' => [$a->id => '1.02']])->assertSessionHasErrors('ledger');

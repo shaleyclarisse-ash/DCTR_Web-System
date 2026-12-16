@@ -27,8 +27,13 @@
         @php($allocated=\App\Support\PaymentLedger::applied($payment))
         @php($refunded=\App\Support\PaymentLedger::refunded($payment))
         <tr><th>Allocated</th><td>₱{{ number_format($allocated/100,2) }}</td></tr>
-        <tr><th>Refunded</th><td>₱{{ number_format($refunded/100,2) }}</td></tr>
-        <tr><th>Unapplied</th><td>₱{{ number_format($payment->reversed_at ? 0 : $payment->amount-($allocated+$refunded)/100,2) }}</td></tr>
+        @if ($refunded > 0)
+            <tr><th>Refunded</th><td>₱{{ number_format($refunded/100,2) }}</td></tr>
+        @endif
+        @php($unapplied = $payment->reversed_at ? 0 : \App\Support\PaymentLedger::cents($payment->amount) - $allocated - $refunded)
+        @if ($unapplied > 0)
+            <tr><th>Unapplied</th><td>₱{{ number_format($unapplied/100,2) }}</td></tr>
+        @endif
     </table>
     @foreach($events as $event)
     <p>{{ ucfirst($event->kind) }} · {{ $payment::businessTimeLabel($event->created_at) }} PHT · {{ $event->name }} · {{ $event->reason }}</p>
