@@ -1,10 +1,16 @@
 @extends('layouts.app')
-@section('title', 'Grades')
+@section('title', 'Term grades')
 @section('content')
-<div class="page-head"><div><h1>Grades</h1><div class="sub">Enter quarterly grades per class. Passing grade is 75.</div></div></div>
+<div class="page-head"><div>
+    <h1>Term grades</h1>
+    <div class="sub">Each term counts equally. The passing grade is {{ \App\Models\Grade::PASSING_GRADE }} after all three terms.</div>
+</div></div>
+@if ($errors->any())
+    <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
+@endif
 
 <form method="GET" class="panel panel-pad mb-3 review-form">
-    <label for="grades-year">Academic term
+    <label for="grades-year">Enrollment period
         <select id="grades-year" name="academic_term_id" class="form-select">
             @foreach ($terms as $id => $label)
                 <option value="{{ $id }}" @selected($id == $term?->id)>{{ $label }}</option>
@@ -29,15 +35,21 @@
     <input type="hidden" name="class" value="{{ $key }}">
     <div class="panel table-responsive">
         <table class="table">
-            <thead><tr><th scope="col">Student</th><th scope="col">Q1</th><th scope="col">Q2</th><th scope="col">Q3</th><th scope="col">Q4</th><th scope="col">Average to date</th><th scope="col">Remarks</th></tr></thead>
+            <thead><tr>
+                <th scope="col">Student</th>
+                @foreach (\App\Models\Grade::TERM_PERIODS as $number => $period)
+                    <th scope="col">Term {{ $number }}</th>
+                @endforeach
+                <th scope="col">Average to date</th><th scope="col">Remarks</th>
+            </tr></thead>
             <tbody>
             @foreach ($rows as $e)
                 <tr data-row>
                     <td>{{ $e->student->full_name }}</td>
-                    @foreach ([1, 2, 3, 4] as $p)
-                        <td class="quarter-grade">
-                            <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" aria-label="Quarter {{ $p }} grade for {{ $e->student->full_name }}" data-q
-                                   name="grades[{{ $e->id }}][{{ $p }}]" value="{{ $grades[$e->id][$p]->grade ?? '' }}">
+                    @foreach (\App\Models\Grade::TERM_PERIODS as $number => $period)
+                        <td class="term-grade">
+                            <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" aria-label="Term {{ $number }} grade for {{ $e->student->full_name }}" data-term-grade
+                                   name="grades[{{ $e->id }}][{{ $number }}]" value="{{ $grades[$e->id][$period]->grade ?? '' }}">
                         </td>
                     @endforeach
                     <td class="fw-semibold" data-avg>-</td>
@@ -49,20 +61,25 @@
     </div>
     <button class="btn btn-accent mt-3 px-4">Save grades</button>
 </form>
+@include('grades.archive', ['learners' => $rows->keyBy('id')])
 @push('scripts')
 <script>
 document.querySelectorAll('[data-row]').forEach(row => {
+    const fields = [...row.querySelectorAll('[data-term-grade]')];
+    const passing = {{ \App\Models\Grade::PASSING_GRADE }};
     const calc = () => {
-        const v = [...row.querySelectorAll('[data-q]')].map(i => parseFloat(i.value)).filter(n => !isNaN(n));
-        const avg = v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
-        row.querySelector('[data-avg]').textContent = avg === null ? '-' : avg.toFixed(2);
+        const marks = fields.filter(field => field.value !== '' && field.validity.valid);
+        const total = marks.reduce((sum, field) => sum + Math.round(field.valueAsNumber * 100), 0);
+        const average = marks.length ? Math.round(total / marks.length) / 100 : null;
+        row.querySelector('[data-avg]').textContent = average === null ? '—' : average.toFixed(2);
         const r = row.querySelector('[data-remark]');
-        if (v.length < 4) {
-            r.textContent = v.length ? 'In progress' : '';
+        if (marks.length < fields.length) {
+            r.textContent = marks.length ? 'In progress' : '';
             r.className = 'text-secondary';
         } else {
-            r.textContent = avg >= 75 ? 'Passed' : 'Needs assistance';
-            r.className = avg >= 75 ? 'text-success' : 'text-danger';
+            const passed = total >= passing * 100 * fields.length;
+            r.textContent = passed ? 'Passed' : 'Needs assistance';
+            r.className = passed ? 'text-success' : 'text-danger';
         }
     };
     row.addEventListener('input', calc); calc();

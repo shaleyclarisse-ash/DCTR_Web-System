@@ -44,6 +44,9 @@ class PortalController extends Controller
             $enrollment = (clone $history)->first();
         }
         $announcements = Announcement::visibleTo($user)->latest()->latest('id');
+        $marks = $enrollment && $page === 'grades'
+            ? Grade::with('subject')->where('enrollment_id', $enrollment->id)->get()
+            : collect();
 
         return view('portal.student', [
             'student' => $student,
@@ -53,9 +56,8 @@ class PortalController extends Controller
                 ? $this->sortByDay(ClassSchedule::with('subject', 'teacher')->where('section_id', $enrollment->section_id)
                     ->forTerm($enrollment->academicTerm)->get())
                 : collect(),
-            'grades' => $enrollment && $page === 'grades'
-                ? Grade::with('subject')->where('enrollment_id', $enrollment->id)->get()->groupBy('subject_id')
-                : collect(),
+            'grades' => $marks->whereIn('period', Grade::TERM_PERIODS)->groupBy('subject_id'),
+            'archived' => $marks->whereIn('period', Grade::QUARTERS)->groupBy('subject_id'),
             'payments' => $page === 'payments'
                 ? $student->payments()->latest('paid_at')->take(8)->get()
                 : collect(),

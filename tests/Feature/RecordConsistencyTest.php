@@ -128,10 +128,62 @@ class RecordConsistencyTest extends TestCase
         $this->actingAs($student->user)->get(route('portal.student.grades'))->assertOk()->assertSee('85')
             ->assertViewHas('enrollment', fn ($row) => $row->is($current));
         $this->actingAs($this->user('admin'))->get(route('reports.show', 'academic'))->assertSee('In progress')->assertDontSee('Passed');
-        foreach ([2, 3, 4] as $period) {
-            $current->grades()->create(['subject_id' => $subject->id, 'period' => $period, 'grade' => 85]);
-        }
+        $this->actingAs($teacher)->post(route('grades.store'), $class + ['grades' => [
+            $current->id => [2 => 75, 3 => 65],
+        ]])->assertSessionHasNoErrors();
+        $this->actingAs($student->user)->get(route('portal.student.grades'))->assertOk()
+            ->assertSeeInOrder(['Term 1', 'Term 2', 'Term 3', 'English', '85', '75', '65', '75.00', 'Passed'])
+            ->assertDontSee('Quarterly grade archive');
+        $this->actingAs($this->user('admin'));
         $this->get(route('reports.show', 'academic'))->assertSee('Passed')->assertDontSee('In progress');
+    }
+
+    public function test_term_entry_and_reports_keep_completed_and_incomplete_quarters_read_only(): void
+    {
+        $teacher = $this->user('teacher');
+        $student = Student::create(['first_name' => 'Ana', 'last_name' => 'Lee', 'user_id' => $this->user('student')->id]);
+        $term = $this->term('2026-2027');
+        $section = Section::create(['name' => 'A', 'grade_level' => '11']);
+        $subject = Subject::create(['code' => 'ENG', 'name' => 'English', 'grade_level' => '11', 'semester' => '1st']);
+        ClassSchedule::create(['academic_term_id' => $term->id, 'section_id' => $section->id, 'subject_id' => $subject->id,
+            'teacher_id' => $teacher->id, 'day' => 'Monday', 'start_time' => '08:00', 'end_time' => '09:00']);
+        $class = ['academic_term_id' => $term->id, 'class' => $section->id.'-'.$subject->id];
+        $enrollment = $student->enrollments()->create(['section_id' => $section->id, 'academic_term_id' => $term->id]);
+        $id = $enrollment->id;
+        foreach ([1 => 91, 2 => 92, 3 => 93] as $quarter => $mark) {
+            $enrollment->grades()->create(['subject_id' => $subject->id, 'period' => $quarter, 'grade' => $mark]);
+        }
+
+        $this->actingAs($student->user)->get(route('portal.student.grades', ['academic_term_id' => $term->id]))
+            ->assertOk()->assertSeeInOrder(['No term grades recorded yet.', 'Quarterly grade archive', 'English', '92.00', 'Incomplete']);
+        $enrollment->grades()->create(['subject_id' => $subject->id, 'period' => 4, 'grade' => 94]);
+        $this->actingAs($teacher)->get(route('grades.index', $class))->assertOk()
+            ->assertSeeInOrder(['Term 1', 'Term 2', 'Term 3', 'Save grades', 'Quarterly grade archive', '92.50', 'Complete'])
+            ->assertSee('name="grades['.$id.'][1]" value=""', false)
+            ->assertDontSee('name="grades['.$id.'][4]"', false);
+        $this->post(route('grades.store'), $class + ['grades' => [$id => [1 => 50, 4 => null]]])
+            ->assertSessionHasErrors(['grades.'.$id => 'Only Terms 1, 2 and 3 can be saved. Reload the gradebook and try again.']);
+        $this->assertDatabaseCount('grades', 4);
+        $this->post(route('grades.store'), $class + ['grades' => [$id => [1 => 70, 2 => 71, 3 => 72]]])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('grades', 7);
+        $this->get(route('grades.index', $class))->assertSee('name="grades['.$id.'][3]" value="72', false);
+        $this->actingAs($student->user)->get(route('portal.student.grades', ['academic_term_id' => $term->id]))
+            ->assertSeeInOrder(['71.00', 'Needs assistance', 'Quarterly grade archive', '92.50']);
+        $this->actingAs($this->user('admin'));
+        $this->get(route('reports.show', ['academic', 'export' => 'print']))->assertOk()
+            ->assertSeeInOrder(['Term 1', 'Term 2', 'Term 3', '70', '71', '72', 'Needs assistance'])->assertDontSee('Q4');
+        $csv = $this->get(route('reports.show', ['quarterly-archive', 'export' => 'csv']))->assertOk()->streamedContent();
+        $this->assertStringContainsString('Q1,Q2,Q3,Q4', $csv);
+        $archiveRow = str_getcsv(explode("\n", $csv)[1], ',', '"', '');
+        $this->assertEquals([91, 92, 93, 94, 92.5, 'Passed'], array_slice($archiveRow, 4));
+
+        $this->actingAs($teacher)->post(route('grades.store'), $class + ['grades' => [$id => [2 => null]]])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('grades', 6);
+        $this->assertDatabaseHas('grades', ['enrollment_id' => $id, 'period' => 2, 'grade' => 92]);
+        $this->actingAs($student->user)->get(route('portal.student.grades', ['academic_term_id' => $term->id]))
+            ->assertSeeInOrder(['71.00', 'In progress', 'Quarterly grade archive', '92.50']);
     }
 
     public function test_optional_student_permit_is_validated_and_restricted_to_driving_registration(): void

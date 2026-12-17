@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ClassSchedule;
 use App\Models\Course;
+use App\Models\Grade;
 use App\Models\Instructor;
 use App\Models\Section;
 use App\Models\Student;
@@ -132,7 +133,8 @@ class AttendanceAccessTest extends TestCase
             'section_id' => $schedule->section_id, 'academic_term_id' => $this->term('2022-2023', '2nd')->id,
         ]);
         foreach ([[$schedule, $enrollment, 70, 'present'], [$laterSchedule, $laterEnrollment, 90, 'absent']] as [$class, $record, $grade, $status]) {
-            $record->grades()->create(['subject_id' => $class->subject_id, 'period' => 1, 'grade' => $grade]);
+            $record->grades()->create(['subject_id' => $class->subject_id, 'period' => Grade::TERM_PERIODS[1], 'grade' => $grade]);
+            $record->grades()->create(['subject_id' => $class->subject_id, 'period' => 1, 'grade' => 100]);
             $record->attendances()->create(['class_schedule_id' => $class->id, 'date' => today(), 'status' => $status]);
         }
 
@@ -151,6 +153,7 @@ class AttendanceAccessTest extends TestCase
         $this->assertEquals([1, 2, 1, 1, 100], [$data['students'], $data['enrolled'], $data['trainees'], $data['ongoing'], $data['collected']]);
         $this->assertEquals(['STEM' => 1], $data['byStrand']->all());
         $this->assertEquals([$schedule->subject->code => 70], $data['avgBySubject']->all());
+        $this->assertEquals(70, $data['atRisk']->sole()->grades_avg_grade);
         $this->assertEquals(['present' => 1], $data['shsAttendance']->all());
         $this->assertEquals(['TDC' => 1], $data['byCourse']->all());
         $this->assertEquals(['completed' => 1], $data['sessionStatus']->all());

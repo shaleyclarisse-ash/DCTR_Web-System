@@ -12,7 +12,7 @@
             @endif
             @if ($enrollment)
                 <div><dt>Grade and section</dt><dd>{{ $enrollment->section->label }}</dd></div>
-                <div><dt>School year and semester</dt><dd>SY {{ $enrollment->school_year }} &middot; {{ $enrollment->semester }} semester</dd></div>
+                <div><dt>Enrollment period</dt><dd>{{ $enrollment->academicTerm->label }}</dd></div>
             @endif
         </dl>
         <div class="table-responsive student-report-table" tabindex="0" role="region" aria-label="Subject grades">
@@ -21,28 +21,35 @@
                     <tr>
                         <th scope="col">Subject code</th>
                         <th scope="col">Subject</th>
-                        @foreach (range(1, 4) as $quarter)
-                            <th scope="col" class="text-end">Quarter {{ $quarter }}</th>
+                        @foreach (\App\Models\Grade::TERM_PERIODS as $number => $period)
+                            <th scope="col" class="text-end">Term {{ $number }}</th>
                         @endforeach
                         <th scope="col" class="text-end">Average to date</th>
+                        <th scope="col">Remarks</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($grades as $subjectGrades)
-                        @php $byQuarter = $subjectGrades->keyBy('period'); $subject = $subjectGrades->first()->subject; @endphp
+                        @php
+                            $byTerm = $subjectGrades->keyBy('period');
+                            $subject = $subjectGrades->first()->subject;
+                            $average = $subjectGrades->avg('grade');
+                        @endphp
                         <tr>
                             <td>{{ $subject->code }}</td>
                             <th scope="row">{{ $subject->name }}</th>
-                            @foreach (range(1, 4) as $quarter)
-                                <td class="text-end">{{ $byQuarter->get($quarter)?->grade ?? '—' }}</td>
+                            @foreach (\App\Models\Grade::TERM_PERIODS as $period)
+                                <td class="text-end">{{ $byTerm->get($period)?->grade ?? '—' }}</td>
                             @endforeach
-                            <td class="text-end fw-semibold">{{ number_format($subjectGrades->avg('grade'), 2) }}</td>
+                            <td class="text-end fw-semibold">{{ number_format($average, 2) }}</td>
+                            <td>{{ \App\Models\Grade::remarks($byTerm->count(), $average) }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="empty">No grades recorded yet.</td></tr>
+                        <tr><td colspan="7" class="empty">No term grades recorded yet.</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
     </div>
+    @include('grades.archive')
 </section>

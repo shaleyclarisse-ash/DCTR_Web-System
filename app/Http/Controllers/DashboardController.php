@@ -107,14 +107,16 @@ class DashboardController extends Controller
                 ->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
             $d['avgBySubject'] = Grade::join('subjects', 'subjects.id', '=', 'grades.subject_id')
+                ->whereIn('grades.period', Grade::TERM_PERIODS)
                 ->when($filterShs, fn ($query) => $query->whereHas('enrollment', $inYear))
                 ->selectRaw('subjects.code as label, round(avg(grades.grade), 1) as average')
                 ->groupBy('subjects.code')->pluck('average', 'label');
 
             // students whose average is below the passing grade (75) may need academic assistance
+            $termGrades = fn ($query) => $query->whereIn('grades.period', Grade::TERM_PERIODS);
             $d['atRisk'] = Enrollment::with('student', 'section')->where('status', 'enrolled')
                 ->when($filterShs, $inYear)
-                ->whereHas('grades')->withAvg('grades', 'grade')->get()
+                ->whereHas('grades', $termGrades)->withAvg(['grades' => $termGrades], 'grade')->get()
                 ->filter(fn ($e) => $e->grades_avg_grade < 75)->sortBy('grades_avg_grade')->take(6);
         }
 

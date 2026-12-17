@@ -24,7 +24,8 @@ class ReportController extends Controller
         'deped-review' => ['SHS enrollment export for DepEd review', 'Enrollment data with LRN for staff to check against the school’s submission template.'],
         'lto-review' => ['Driving enrollment export for LTO review', 'Course enrollment data with LTO Client ID for staff review.'],
         'enrollment' => ['Enrollment list', 'All SHS and driving-course enrollments.'],
-        'academic'   => ['Academic performance', 'Quarterly grades and average to date per student and subject.'],
+        'academic' => ['Academic performance', 'Three term grades and average to date per student and subject.'],
+        'quarterly-archive' => ['Quarterly grade archive', 'Previous four-quarter records, including incomplete grades.'],
         'training'   => ['Driving-training progress', 'Verified training hours, remaining time, average score and status per trainee.'],
         'financial'  => ['Balances and accounts', 'Total charges, payments and outstanding balance per account.'],
         'collections' => ['Collections', 'Payments received within a date range.'],
@@ -48,7 +49,7 @@ class ReportController extends Controller
         }
 
         return collect(self::REPORTS)->filter(fn ($r, $key) => match ($key) {
-            'academic', 'deped-review', 'sf1' => $dept !== 'driving',
+            'academic', 'quarterly-archive', 'deped-review', 'sf1' => $dept !== 'driving',
             'training', 'lto-review' => $dept !== 'shs',
             default    => true,
         })->all();
@@ -74,7 +75,7 @@ class ReportController extends Controller
         }
 
         $termId = null;
-        $filterTerms = $this->dept() !== 'driving' && in_array($type, ['deped-review', 'academic', 'enrollment'], true);
+        $filterTerms = $this->dept() !== 'driving' && in_array($type, ['deped-review', 'academic', 'quarterly-archive', 'enrollment'], true);
         if ($filterTerms) {
             $termId = $request->validate(['academic_term_id' => 'nullable|integer|exists:academic_terms,id'])['academic_term_id'] ?? null;
         }
@@ -82,7 +83,7 @@ class ReportController extends Controller
             'deped-review' => $this->depedReview($termId),
             'lto-review' => $this->ltoReview(),
             'enrollment'  => $this->enrollment($termId),
-            'academic'    => $this->academic($request, $termId),
+            'academic', 'quarterly-archive' => $this->academic($request, $termId, $type === 'quarterly-archive'),
             'training'    => $this->training($request),
             'financial'   => $this->financial($request),
             'collections' => $this->collections($request),
@@ -218,33 +219,37 @@ class ReportController extends Controller
         ];
     }
 
-    private function academic(Request $request, ?int $termId): array
+    private function academic(Request $request, ?int $termId, bool $archive): array
     {
         $sectionId = $request->query('section_id');
+        $periods = $archive ? Grade::QUARTERS : Grade::TERM_PERIODS;
+        $labels = array_map(fn ($number) => ($archive ? 'Q' : 'Term ').$number,
+            $archive ? Grade::QUARTERS : array_keys(Grade::TERM_PERIODS));
 
         $grades = Grade::with('enrollment.student', 'enrollment.section', 'subject')
+            ->whereIn('period', $periods)
             ->when($termId, fn ($q) => $q->whereHas('enrollment', fn ($e) => $e->where('academic_term_id', $termId)))
             ->when($sectionId, fn ($q) => $q->whereHas('enrollment', fn ($e) => $e->where('section_id', $sectionId)))
             ->get()->groupBy(fn ($g) => $g->enrollment_id.'-'.$g->subject_id);
 
-        $rows = $grades->map(function ($set) {
+        $rows = $grades->map(function ($set) use ($periods, $archive) {
             $first = $set->first();
-            $by    = $set->keyBy('period');
-            $avg   = $set->avg('grade');
+            $by = $set->keyBy('period');
+            $avg = $set->avg('grade');
 
             return [
                 $first->enrollment->student->full_name,
                 $first->enrollment->academicTerm->label,
                 $first->enrollment->section->label,
                 $first->subject->code.' - '.$first->subject->name,
-                $by[1]->grade ?? '', $by[2]->grade ?? '', $by[3]->grade ?? '', $by[4]->grade ?? '',
+                ...array_map(fn ($period) => $by[$period]->grade ?? '', $periods),
                 round($avg, 2),
-                $by->count() < 4 ? 'In progress' : ($avg >= 75 ? 'Passed' : 'Needs assistance'),
+                Grade::remarks($by->count(), $avg, $archive),
             ];
         })->sortBy(0)->values()->all();
 
         return [
-            'headers' => ['Student', 'Academic term', 'Section', 'Subject', 'Q1', 'Q2', 'Q3', 'Q4', 'Average to date', 'Remarks'],
+            'headers' => ['Student', 'Academic term', 'Section', 'Subject', ...$labels, 'Average to date', 'Remarks'],
             'rows'    => $rows,
             'filters' => [['name' => 'section_id', 'label' => 'Section', 'type' => 'select', 'value' => $sectionId,
                 'options' => Section::orderBy('grade_level')->orderBy('name')->get()->mapWithKeys(fn ($s) => [$s->id => $s->label])->all()]],

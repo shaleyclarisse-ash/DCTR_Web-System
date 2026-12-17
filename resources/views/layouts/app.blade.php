@@ -73,7 +73,7 @@
             ['Sections', 'bi-diagram-3', 'sections.index', 'sections.*', ['shs_staff']],
             ['Subjects', 'bi-book', 'subjects.index', 'subjects.*', ['shs_staff']],
             ['Class Schedules', 'bi-calendar-week', 'class-schedules.index', 'class-schedules.*', ['shs_staff']],
-            ['Quarterly grades', 'bi-award', 'grades.index', 'grades.*', ['shs_staff', 'teacher']],
+            ['Term grades', 'bi-award', 'grades.index', 'grades.*', ['shs_staff', 'teacher']],
             ['Configure weighted grades', 'bi-sliders', 'grading.configure', 'grading.configure', []],
             ['Weighted class records', 'bi-journal-text', 'grading.teach', 'grading.teach', ['teacher']],
             ['School Head grade review', 'bi-clipboard-check', 'grading.review', 'grading.review', ['school_head']],

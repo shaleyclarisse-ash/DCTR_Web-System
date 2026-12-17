@@ -82,7 +82,9 @@ class AcademicTermTest extends TestCase
         $this->delete(route('academic-terms.destroy', $first))->assertSessionHas('error');
         $this->put(route('academic-terms.update', $first), $this->period('2020', '1st'))->assertSessionHasErrors('school_year');
         $this->assertEquals($second->id, $student->currentEnrollment()->firstOrFail()->academic_term_id);
-        $this->get(route('reports.show', ['academic', 'academic_term_id' => $first->id, 'export' => 'print']))->assertOk()->assertSee('87');
+        $this->get(route('reports.show', ['quarterly-archive', 'academic_term_id' => $first->id, 'export' => 'print']))->assertOk()->assertSee('87');
+        $this->get(route('reports.show', ['quarterly-archive', 'academic_term_id' => $second->id]))->assertOk()->assertViewHas('rows', []);
+        $this->get(route('reports.show', ['academic', 'academic_term_id' => $first->id]))->assertOk()->assertViewHas('rows', []);
         $this->get(route('reports.show', ['academic', 'academic_term_id' => $second->id]))->assertOk()->assertViewHas('rows', []);
         $this->get(route('dashboard', ['academic_term_id' => $second->id]))->assertViewHas('d', fn ($d) => $d['enrolled'] === 1 && $d['avgBySubject']->isEmpty());
         $this->actingAs($student->user)->get(route('portal.student.grades'))->assertOk()->assertViewHas('grades', fn ($rows) => $rows->isEmpty());

@@ -12,7 +12,7 @@ use App\Support\Options;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-/** Quarterly grade recording per class (section + subject). */
+/** Three grading terms per class (section + subject). */
 class GradeController extends Controller
 {
     /** Classes the user may grade: all for staff, only own classes for teachers. */
@@ -35,6 +35,7 @@ class GradeController extends Controller
         $key = $request->query('class');
         $rows = collect();
         $grades = collect();
+        $archived = collect();
 
         if ($key && $classes->has($key)) {
             [$sectionId, $subjectId] = explode('-', $key);
@@ -42,11 +43,13 @@ class GradeController extends Controller
             $rows = Enrollment::where('academic_term_id', $term->id)->where('section_id', $sectionId)->where('status', 'enrolled')->with('student')
                 ->get()->sortBy(fn ($e) => $e->student->last_name)->values();
 
-            $grades = Grade::where('subject_id', $subjectId)->whereIn('enrollment_id', $rows->pluck('id'))
-                ->get()->groupBy('enrollment_id')->map(fn ($g) => $g->keyBy('period'));
+            $marks = Grade::where('subject_id', $subjectId)->whereIn('enrollment_id', $rows->pluck('id'))->get();
+            $archived = $marks->whereIn('period', Grade::QUARTERS)->groupBy('enrollment_id');
+            $grades = $marks->whereIn('period', Grade::TERM_PERIODS)->groupBy('enrollment_id')
+                ->map(fn ($group) => $group->keyBy('period'));
         }
 
-        return view('grades.index', compact('classes', 'key', 'rows', 'grades', 'term', 'terms'));
+        return view('grades.index', compact('classes', 'key', 'rows', 'grades', 'archived', 'term', 'terms'));
     }
 
     private function selectedTerm(Request $request): ?AcademicTerm
@@ -69,10 +72,13 @@ class GradeController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
             'class' => 'required',
-            'grades' => 'nullable|array',
-            'grades.*.*' => 'nullable|numeric|between:0,100',
+            'grades' => 'required|array',
+            'grades.*' => 'array:'.implode(',', array_keys(Grade::TERM_PERIODS)),
+            'grades.*.*' => 'nullable|numeric|between:0,100|decimal:0,2',
+        ], [
+            'grades.*.array' => 'Only Terms 1, 2 and 3 can be saved. Reload the gradebook and try again.',
         ]);
 
         $key = $request->input('class');
@@ -80,21 +86,19 @@ class GradeController extends Controller
         abort_unless($this->classes($term)->has($key), 403);
 
         [$sectionId, $subjectId] = explode('-', $key);
-        abort_if(DB::table('class_gradebooks')->where('academic_term_id',$term->id)->where('section_id',$sectionId)->where('subject_id',$subjectId)->exists(),409,'Use the weighted class record for this subject.');
+        abort_if(DB::table('class_gradebooks')->where('academic_term_id', $term->id)->where('section_id', $sectionId)->where('subject_id', $subjectId)->exists(), 409, 'Use the weighted class record for this subject.');
         $validIds = Enrollment::where('academic_term_id', $term->id)->where('section_id', $sectionId)->where('status', 'enrolled')->pluck('id')->all();
 
-        DB::transaction(function () use ($request, $validIds, $subjectId) {
-            foreach ($request->input('grades', []) as $enrollmentId => $periods) {
-                if (! in_array((int) $enrollmentId, $validIds, true)) {
+        DB::transaction(function () use ($data, $validIds, $subjectId) {
+            foreach ($data['grades'] as $enrollmentId => $marks) {
+                if (! in_array($enrollmentId, $validIds, true)) {
                     continue;
                 }
-                foreach ($periods as $period => $value) {
-                    if (! in_array((int) $period, [1, 2, 3, 4], true)) {
-                        continue;
-                    }
+                Enrollment::lockForUpdate()->findOrFail($enrollmentId);
+                foreach ($marks as $number => $value) {
+                    $period = Grade::TERM_PERIODS[$number];
                     $where = ['enrollment_id' => $enrollmentId, 'subject_id' => $subjectId, 'period' => $period];
 
-                    Enrollment::lockForUpdate()->findOrFail($enrollmentId);
                     $grade = Grade::where($where)->lockForUpdate()->first();
                     $before = $grade?->grade;
                     if ($value === null || $value === '') {
@@ -108,7 +112,7 @@ class GradeController extends Controller
                             continue;
                         }
                     }
-                    Audit::record('academic', 'grade.changed', 'grade', $grade->id, $where + ['before' => $before, 'after' => $value === '' ? null : $value]);
+                    Audit::record('academic', 'grade.changed', 'grade', $grade->id, $where + ['term' => $number, 'before' => $before, 'after' => $value === '' ? null : $value]);
                 }
             }
         }, 5);
