@@ -8,7 +8,6 @@
             <circle cx="12" cy="12" r="3"/>
             <path d="m3 3 18 18" visibility="hidden"/>
         </svg>
-        <span>Show</span>
     </button>
 </div>
 
@@ -19,7 +18,6 @@ document.querySelectorAll('.password-toggle').forEach(button => {
     const setVisible = visible => {
         const label = visible ? 'Hide' : 'Show';
         field.type = visible ? 'text' : 'password';
-        button.querySelector('span').textContent = label;
         button.setAttribute('aria-label', label + ' ' + button.dataset.description);
         button.querySelector('path:last-child').setAttribute('visibility', visible ? 'visible' : 'hidden');
     };
