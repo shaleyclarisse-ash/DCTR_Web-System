@@ -28,7 +28,11 @@ class Workspace
         $grants = DB::table('permission_role')->join('permissions', 'permissions.id', '=', 'permission_role.permission_id')->where('role_id', $roles->search($selected))->where('enabled', true)->pluck('permissions.name')->flip()->all();
         $request->attributes->set('workspace_grants', $grants);
         $profileWrite = ! $request->isMethodSafe() && $request->routeIs('students.*', 'trainees.*', 'registrar.*', 'profiles.*', 'course-enrollments.*');
+        $handoff = $request->session()->has('temporary_handoff');
         $response = $profileWrite ? DB::transaction(fn () => $next($request)) : $next($request);
+        if ($handoff || $request->routeIs('users.temporary')) {
+            $response->headers->set('Cache-Control', 'no-store, private');
+        }
         // SF1 records its own export with the selected section and school year.
         $sf1 = $request->routeIs('reports.show') && $request->route('type') === 'sf1';
         if (! $sf1 && $response->isSuccessful() && ($request->routeIs('documents.download', 'attendance.sf2') || ($request->routeIs('reports.show', 'attendance.index') && in_array($request->input('export'), ['csv', 'print'], true)))) {

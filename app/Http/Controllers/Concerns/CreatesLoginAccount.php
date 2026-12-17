@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Models\User;
+use App\Support\TemporaryPassword;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -40,16 +41,16 @@ trait CreatesLoginAccount
             return null;
         }
 
-        $password = Str::random(8);
         $user = User::create([
-            'name'      => trim($record->first_name.' '.$record->last_name),
-            'email'     => $data['login_email'] ?? $record->email,
-            'password'  => $password,
-            'role'      => $role,
+            'name' => trim($record->first_name.' '.$record->last_name),
+            'email' => $data['login_email'] ?? $record->email,
+            'password' => Str::random(64),
+            'role' => $role,
             'is_active' => true,
         ]);
         $record->update(['user_id' => $user->id]);
+        TemporaryPassword::issue($user);
 
-        return "Login created for {$user->email} - temporary password: {$password}";
+        return "Login created for {$user->email}.";
     }
 }

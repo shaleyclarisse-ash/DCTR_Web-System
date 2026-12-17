@@ -211,6 +211,14 @@ article.notice-unread h3 { font-weight: 700; }
 .note { border-left: 4px solid var(--accent); border-radius: 0 8px 8px 0; padding: .7rem .9rem; background: #edf5ff; font-size: .9rem; }
 
 /* Buttons, links, forms */
+.handoff-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.handoff-controls input { max-width: 17rem; }
+#confirm-credential { width: min(27rem, 92vw); }
+#confirm-credential::backdrop { background: rgb(20 38 59 / 45%); }
+@media (max-width: 575.98px) {
+    .handoff-controls input { max-width: none; }
+    .handoff-controls .btn { flex: 1 1 4rem; }
+}
 .class-record-row { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem; padding:1rem 0; border-top:1px solid var(--line); }
 .class-record-row h3 { margin:0; font-size:1.05rem; }
 .class-term-links { display:flex; flex-wrap:wrap; gap:.5rem; }

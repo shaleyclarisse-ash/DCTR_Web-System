@@ -4,15 +4,61 @@ namespace App\Http\Controllers;
 
 use App\Models\Role;
 use App\Models\User;
+use App\Support\Audit;
+use App\Support\TemporaryPassword;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /** User account management (administrator only). */
 class UserController extends CrudController
 {
+    public function index(Request $request)
+    {
+        if (! $request->boolean('temporary')) {
+            return parent::index($request);
+        }
+        abort_unless($request->user()->permits('users.update'), 403);
+        $term = $request->string('q')->trim()->toString();
+        $query = User::query()->whereKeyNot($request->user()->id);
+        if ($term !== '') {
+            $this->applySearch($query, $term);
+        }
+        $rows = $query->latest('id')->paginate(15)->withQueryString();
+        $expirations = TemporaryPassword::expirations($rows);
+
+        return view('users.temporary-passwords', compact('rows', 'term', 'expirations'));
+    }
+
+    public function temporaryPassword(Request $request, User $user)
+    {
+        $request->validate([
+            'current_password' => 'required|string|current_password',
+            'action' => 'required|in:reveal,replace',
+        ]);
+
+        return $this->serialized(function () use ($request, $user) {
+            $target = User::lockForUpdate()->findOrFail($user->id);
+            abort_if($target->is($request->user()) || ! $target->is_active, 403);
+            if ($request->input('action') === 'replace') {
+                TemporaryPassword::revoke($target);
+                $target->update(['password' => Str::random(64)]);
+                TemporaryPassword::issue($target);
+            } else {
+                if (! TemporaryPassword::expirations([$target])) {
+                    return back()->with('error', 'This temporary password is no longer available.');
+                }
+                Audit::record('access', 'temporary.revealed', 'user', $target->id);
+                TemporaryPassword::handoff($target);
+            }
+
+            return redirect()->route('users.index', ['temporary' => 1, 'q' => $target->email]);
+        });
+    }
+
     protected function applySearch(Builder $query, string $term): void
     {
         $query->where(fn ($q) => $q->whereLike('name', "%$term%")->orWhereLike('email', "%$term%")
@@ -81,26 +127,40 @@ class UserController extends CrudController
             ['name' => 'name', 'label' => 'Full name', 'rules' => 'required|string|max:150'],
             ['name' => 'email', 'label' => 'Email', 'type' => 'email', 'rules' => 'required|email|max:255', 'unique' => true],
             ['name' => 'role', 'label' => 'Default workspace', 'type' => 'select', 'rules' => 'required', 'options' => User::ROLES],
-            ['name' => 'password', 'label' => $record?->exists ? 'New password (leave blank to keep)' : 'Password', 'type' => 'password',
-                'rules' => $record?->exists ? 'nullable|string|min:8|not_in:password' : 'required|string|min:8|not_in:password'],
+            ...($record?->exists ? [
+                ['name' => 'password', 'label' => 'New password (leave blank to keep)', 'type' => 'password',
+                    'rules' => 'nullable|string|min:8|not_in:password'],
+            ] : []),
             ['name' => 'is_active', 'label' => 'Account is active', 'type' => 'checkbox', 'rules' => 'boolean', 'default' => 1, 'col' => 12],
         ];
     }
 
     protected function saving(array $data, ?Model $record): array
     {
-        if (empty($data['password'])) {
+        if (! $record) {
+            $data['is_active'] ??= true;
+            $data['password'] = Str::random(64);
+        } elseif (empty($data['password'])) {
             unset($data['password']);   // keep the current password on edit
         }
 
         return $data;
     }
 
+    protected function saved(Model $record, array $data, bool $created, Request $request): ?string
+    {
+        if ($created && $record->is_active) {
+            TemporaryPassword::issue($record);
+        }
+
+        return null;
+    }
+
     private function serialized(\Closure $operation)
     {
         return DB::transaction(function () use ($operation) {
             Role::where('name', 'admin')->lockForUpdate()->firstOrFail();
-            abort_unless(User::whereKey(auth()->id())->where('is_active',true)->assignedRole('admin')->exists(), 403);
+            abort_unless(User::whereKey(auth()->id())->where('is_active', true)->assignedRole('admin')->exists(), 403);
 
             return $operation();
         }, 5);
@@ -135,6 +195,10 @@ class UserController extends CrudController
             }
 
             $response = parent::update($request, $id);
+            $updated = $target->fresh();
+            if ($updated->email !== $target->email || ! $updated->is_active || $updated->password !== $target->password) {
+                TemporaryPassword::revoke($target);
+            }
 
             return $this->fromTeachers() ? $response->setTargetUrl(route('teachers.index')) : $response;
         });

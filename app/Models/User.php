@@ -110,6 +110,10 @@ class User extends Authenticatable
             return false;
         }
 
+        if ($permission === 'users.temporary') {
+            return isset($grants['users.index'], $grants['users.update']);
+        }
+
         // Applying credit requires both account access and permission to allocate receipts.
         return $permission === 'payments.apply-credit'
             ? isset($grants['payments.account'], $grants['payments.ledger'])

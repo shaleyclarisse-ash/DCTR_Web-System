@@ -303,6 +303,9 @@
 </script>
 
 <main id="main-content" class="main" tabindex="-1">
+    @if (session()->has('temporary_handoff'))
+        @include('partials.temporary-password', ['handoff' => \App\Support\TemporaryPassword::takeHandoff()])
+    @endif
     @if (session('success'))
         <div class="alert alert-success alert-dismissible fade show" role="alert">{{ session('success') }}
             @if (session('receipt'))

@@ -85,7 +85,8 @@ class TeacherDirectoryTest extends TestCase
         $profile = Teacher::sole();
         $user = $profile->user;
         $this->assertSame(['teacher'], $user->roles->pluck('name')->all());
-        $this->assertTrue(Hash::check($data['password'], $user->password));
+        $this->assertFalse(Hash::check($data['password'], $user->password));
+        $this->get(route('teachers.index'))->assertOk()->assertSee('Copy password')->assertSee($user->email);
         $this->assertArrayHasKey($user->id, Teacher::choices());
         $this->post('/users?from=teachers', $data)->assertSessionHasErrors('email');
         $this->get('/teachers?q=RIVERA%2C+sam')->assertOk()->assertSee('Sam Rivera')->assertSee('No classes scheduled');

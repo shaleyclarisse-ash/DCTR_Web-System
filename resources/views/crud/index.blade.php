@@ -4,6 +4,9 @@
 <div class="page-head">
     <h1>{{ $cfg['title'] }}</h1>
     <div class="d-flex flex-wrap gap-2">
+        @if ($cfg['route'] === 'users' && auth()->user()->permits('users.temporary'))
+            <a class="btn btn-outline-primary" href="{{ route('users.index', ['temporary' => 1]) }}"><i class="bi bi-key" aria-hidden="true"></i> Temporary passwords</a>
+        @endif
         @if (in_array($cfg['route'], ['class-schedules', 'training-sessions'], true))
             <a href="{{ route($cfg['route'].'.index') }}" class="btn btn-outline-secondary">Calendar view</a>
         @endif

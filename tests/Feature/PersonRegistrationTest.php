@@ -97,7 +97,8 @@ class PersonRegistrationTest extends TestCase
         $this->put(route('trainees.update', $trainee), ['first_name' => 'Robin', 'last_name' => 'Reyes',
             'create_account' => 1, 'login_email' => 'driving-login@example.test',
             'city' => 'Tagum', 'contact_no' => '5550199', 'lto_client_id' => 'LTO-123', 'status' => 'active'])
-            ->assertSessionHasNoErrors();
+            ->assertSessionHasNoErrors()->assertSessionHas('temporary_handoff');
+        $this->get(route('trainees.index'))->assertSee('Copy password')->assertSee('driving-login@example.test');
         $course = Course::create(['code' => 'TDC', 'name' => 'Theoretical Driving Course']);
         $this->post(route('course-enrollments.store'), ['trainee_id' => $trainee->id, 'course_id' => $course->id,
             'program_type' => 'TDC', 'enrolled_at' => today()->toDateString(), 'status' => 'ongoing'])->assertSessionHas('success');

@@ -37,6 +37,8 @@ Route::middleware('guest')->group(function () {
     Route::view('/', 'school')->name('school.home');
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::get('/login/setup', [AuthController::class, 'setup'])->name('password.setup');
+    Route::post('/login/setup', [AuthController::class, 'finishSetup'])->middleware('throttle:10,1,setup')->name('password.finish');
 });
 
 // ---------------------------------------------------------------- authenticated
@@ -193,6 +195,8 @@ Route::middleware('auth')->group(function () {
             ->whereIn('type', ['student', 'trainee'])->whereNumber('id')->name('profiles.counterpart');
         Route::resource('rooms', \App\Http\Controllers\RoomController::class)->except('show');
         Route::resource('academic-terms', \App\Http\Controllers\AcademicTermController::class)->except('show');
+        Route::post('/users/{user}/temporary-password', [UserController::class, 'temporaryPassword'])
+            ->middleware('throttle:6,1,temporary')->name('users.temporary');
         Route::resource('users', UserController::class)->except('show');
     });
 });

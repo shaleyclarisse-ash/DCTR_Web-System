@@ -40,9 +40,11 @@
                 <p class="small text-secondary mb-0">{{ $record->exists
                     ? 'Changes apply to this login across all assigned workspaces. Existing classes and roles are preserved.'
                     : 'Saving creates a Teacher login. Active teachers can be assigned to sections and class schedules.' }}</p>
-                <p class="small text-secondary mb-0">Use at least 8 characters for a new password.</p>
             </div>
         </div>
+    @endif
+    @if ($cfg['route'] === 'users' && ! $record->exists)
+        <p class="note"><strong>Temporary password</strong> &middot; Saving an active account generates a password you can copy and share privately. It expires after 24 hours or the first sign-in.</p>
     @endif
     @if ($newApplicant)<input type="hidden" name="new_applicant" value="1">@endif
     @if ($record->exists) @method('PUT') @endif
