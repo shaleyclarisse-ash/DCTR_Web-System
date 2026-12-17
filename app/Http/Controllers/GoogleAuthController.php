@@ -57,8 +57,6 @@ class GoogleAuthController extends Controller
         }
         Auth::login($user);
         $request->session()->regenerate();
-        $request->session()->put('last_activity_at', now()->timestamp);
-        $request->session()->put('show_inactivity_notice', true);
 
         return redirect()->intended(route('dashboard'));
     }

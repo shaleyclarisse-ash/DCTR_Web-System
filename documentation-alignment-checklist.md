@@ -42,7 +42,7 @@ The [Laravel suite](tests/Feature) ran on isolated in-memory SQLite. Of 81 tests
 
 ### Screens and report figures
 
-- [ ] **Figure 10.** Replace the screenshot showing “Keep me logged in” with the [current login page](resources/views/auth/login.blade.php) and its 30-minute inactivity notice. Show Google sign-in only if enabled in the demonstrated environment.
+- [ ] **Figure 10.** Replace the screenshot showing “Keep me logged in” with the [current login page](resources/views/auth/login.blade.php). Show Google sign-in only if enabled in the demonstrated environment.
 - [ ] **Figure 11.** Replace the shared school-year filter screenshot. Demonstrate independent SHS term/year, driving month and finance year selections on the [staff dashboard](resources/views/dashboard/staff.blade.php).
 - [ ] **Figure 22 and §5.5.** The Reports screenshot predates SF1. Include the [SF1 selection screen](resources/views/reports/sf1.blade.php), a new-tab preview, print and XLSX download. Add SF1 to the Chapter 1 output list if the manuscript is intended to enumerate all delivered reports.
 - [ ] **§5.5 and Figure 30.** Replace “Figure X” for released weighted grades with a sequential number and update later references. Distinguish the historical quarterly report from the released weighted report. Use a collections example with a refund and a current cashier or administrator as receiver. Explain any legacy staff receipts.
@@ -62,7 +62,7 @@ These checks follow §5.6 in manuscript order. Use the example transactions belo
 ### 1. User management and authentication
 
 - [x] [Account management](app/Http/Controllers/UserController.php), password changes, the eight-character minimum, optional Google login, deactivation, multiple roles, workspace switching and route permissions are implemented. Account creation is staff-managed.
-- [x] [Timeout tests](tests/Feature/InactivityTimeoutTest.php) cover password and Google sign-in, expiry at 30 minutes, active input, background polling, stale tabs and old remember cookies. [Access tests](tests/Feature/AccessAuditTest.php) cover revoked permissions and role changes.
+- [x] [Session tests](tests/Feature/AuthenticationSessionTest.php) cover password and Google sign-in after 31 minutes without activity, manual logout, password changes and old remember cookies. [Access tests](tests/Feature/AccessAuditTest.php) cover revoked permissions and role changes.
 - [ ] In two browser tabs, keep one active and then leave both idle. Verify the first protected action after expiry requires sign-in. Repeat with a report preview.
 
 ### 2. Student profiling and enrollment

@@ -25,11 +25,7 @@
             @csrf
             <div class="login-form-heading">
                 <h2 id="login-title">Welcome Back</h2>
-                @if(request()->boolean('expired'))
-                    <p role="status">Your session expired. Please sign in again.</p>
-                @else
-                    <p>Sign in with your DCTR account to access your portal.</p>
-                @endif
+                <p>Sign in with your DCTR account to access your portal.</p>
             </div>
             <div class="login-field">
                 <label class="field-label" for="email">Email</label>

@@ -16,10 +16,6 @@ class Workspace
             return $next($request);
         }
         abort_unless($user->is_active, 403);
-        if ($request->routeIs('session.activity')) {
-            return $next($request);
-        }
-
         $roles = $user->roles()->pluck('roles.name', 'roles.id');
         $selected = $request->session()->get('workspace.'.$user->id, $user->getRawOriginal('role'));
         if (! $roles->containsStrict($selected)) {
