@@ -3,19 +3,22 @@
 @section('content')
 <div class="page-head"><div><h1>Grades</h1><div class="sub">Enter quarterly grades per class. Passing grade is 75.</div></div></div>
 
-<form method="GET" class="panel panel-pad mb-3 d-flex gap-2 flex-wrap">
-    <label for="grades-year" class="align-self-center">Academic term</label>
-    <select id="grades-year" name="academic_term_id" class="form-select w-auto">
-        @foreach ($terms as $id => $label)
-            <option value="{{ $id }}" @selected($id == $term?->id)>{{ $label }}</option>
-        @endforeach
-    </select>
-    <select name="class" class="form-select" style="max-width:640px" onchange="this.form.submit()">
-        <option value="">-- Select a class (section | subject) --</option>
-        @foreach ($classes as $k => $label)
-            <option value="{{ $k }}" @selected($key === (string) $k)>{{ $label }}</option>
-        @endforeach
-    </select>
+<form method="GET" class="panel panel-pad mb-3 review-form">
+    <label for="grades-year">Academic term
+        <select id="grades-year" name="academic_term_id" class="form-select">
+            @foreach ($terms as $id => $label)
+                <option value="{{ $id }}" @selected($id == $term?->id)>{{ $label }}</option>
+            @endforeach
+        </select>
+    </label>
+    <label>Class
+        <select name="class" class="form-select" onchange="this.form.submit()">
+            <option value="">Select a section and subject</option>
+            @foreach ($classes as $k => $label)
+                <option value="{{ $k }}" @selected($key === (string) $k)>{{ $label }}</option>
+            @endforeach
+        </select>
+    </label>
     <button class="btn btn-ink">Load</button>
 </form>
 
@@ -32,7 +35,7 @@
                 <tr data-row>
                     <td>{{ $e->student->full_name }}</td>
                     @foreach ([1, 2, 3, 4] as $p)
-                        <td style="width:95px">
+                        <td class="quarter-grade">
                             <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" aria-label="Quarter {{ $p }} grade for {{ $e->student->full_name }}" data-q
                                    name="grades[{{ $e->id }}][{{ $p }}]" value="{{ $grades[$e->id][$p]->grade ?? '' }}">
                         </td>

@@ -30,8 +30,8 @@
         @if (in_array($cfg['route'], ['class-schedules', 'training-sessions'], true))
             <input type="hidden" name="view" value="list">
         @endif
+        <label class="visually-hidden" for="record-search">Search {{ strtolower($cfg['title']) }}</label>
         <div class="input-group">
-            <label class="visually-hidden" for="record-search">Search {{ strtolower($cfg['title']) }}</label>
             <input id="record-search" type="search" name="q" value="{{ $term }}" class="form-control" placeholder="Search {{ strtolower($cfg['title']) }}...">
             <button class="btn btn-ink"><i class="bi bi-search" aria-hidden="true"></i><span class="ms-1">Search</span></button>
         </div>

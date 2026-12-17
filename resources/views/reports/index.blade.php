@@ -13,7 +13,7 @@
         </section></div>
     @endif
     <div class="col-md-6 col-xl-4">
-        <section class="panel panel-pad h-100">
+        <section class="panel panel-pad action-panel">
             <h2 class="mb-1"><a href="{{ route('attendance.index') }}">Attendance report</a></h2>
             <p class="text-secondary">Review attendance by learner, date, or attendance status.</p>
             @if (auth()->user()->hasRole('admin', 'registrar'))
@@ -23,7 +23,7 @@
     </div>
     @foreach ($reports as $key => [$title, $desc])
         <div class="col-md-6 col-xl-4">
-            <section class="panel panel-pad h-100">
+            <section class="panel panel-pad action-panel">
                 <h2 class="mb-1"><a href="{{ route('reports.show', $key) }}">{{ $title }}</a></h2>
                 <p class="text-secondary">{{ $desc }}</p>
                 @if ($key === 'sf1')

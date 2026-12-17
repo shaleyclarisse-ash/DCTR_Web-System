@@ -4,7 +4,7 @@
 <section class="portal-hero portal-hero-driving" aria-labelledby="portal-title">
     <div><div class="portal-kicker">Instructor workspace</div><h1 id="portal-title">Your lesson schedule</h1>
         <p>{{ $instructor->name }}<span class="portal-divider">·</span>{{ $instructor->specialization ?: 'Driving School instructor' }}</p>
-    </div><div class="portal-hero-icon" aria-hidden="true"><i class="bi bi-steering-wheel"></i></div>
+    </div><div class="portal-hero-icon" aria-hidden="true"><i class="bi bi-car-front"></i></div>
 </section>
 
 @if ($errors->any())
@@ -35,24 +35,26 @@
                     <td>{{ $s->vehicle->plate_no ?? '-' }}</td>
                     @if ($editable)
                     <td>
-                        <form method="POST" action="{{ route('portal.instructor.session', $s->id) }}" class="d-flex gap-2 flex-wrap instructor-update-form">
+                        <form method="POST" action="{{ route('portal.instructor.session', $s->id) }}" class="instructor-update-form">
                             @csrf @method('PUT')
-                            <label class="visually-hidden" for="session-status-{{ $s->id }}">Session status</label>
+                            <label for="session-status-{{ $s->id }}">Session status
                             <select id="session-status-{{ $s->id }}" name="status" class="form-select form-select-sm instructor-status">
                                 @foreach (['scheduled', 'completed', 'cancelled', 'no_show'] as $st)
                                     <option value="{{ $st }}" @selected($s->status === $st)>{{ \Illuminate\Support\Str::headline($st) }}</option>
                                 @endforeach
-                            </select>
-                            <label class="visually-hidden" for="session-attendance-{{ $s->id }}">Trainee attendance</label>
+                            </select></label>
+                            <label for="session-attendance-{{ $s->id }}">Trainee attendance
                             <select id="session-attendance-{{ $s->id }}" name="attendance" class="form-select form-select-sm instructor-attendance">
                                 <option value="">Attendance</option>
                                 @foreach (['present', 'absent'] as $a)<option value="{{ $a }}" @selected($s->attendance === $a)>{{ ucfirst($a) }}</option>@endforeach
-                            </select>
+                            </select></label>
                             <label>Actual attended minutes <input type="number" name="actual_minutes" min="0" max="{{ $s->scheduled_minutes }}" value="{{ $s->actual_minutes }}" class="form-control form-control-sm"></label>
-                            <label class="visually-hidden" for="session-score-{{ $s->id }}">Score from 0 to 100</label>
-                            <input id="session-score-{{ $s->id }}" type="number" name="score" min="0" max="100" value="{{ $s->score }}" placeholder="Score" class="form-control form-control-sm instructor-score">
-                            <label class="visually-hidden" for="session-remarks-{{ $s->id }}">Lesson remarks</label>
-                            <input id="session-remarks-{{ $s->id }}" name="remarks" value="{{ $s->remarks }}" placeholder="Remarks" class="form-control form-control-sm instructor-remarks">
+                            <label for="session-score-{{ $s->id }}">Score from 0 to 100
+                                <input id="session-score-{{ $s->id }}" type="number" name="score" min="0" max="100" value="{{ $s->score }}" class="form-control form-control-sm">
+                            </label>
+                            <label for="session-remarks-{{ $s->id }}">Lesson remarks
+                                <input id="session-remarks-{{ $s->id }}" name="remarks" value="{{ $s->remarks }}" class="form-control form-control-sm">
+                            </label>
                             <button class="btn btn-sm btn-ink"><i class="bi bi-check2" aria-hidden="true"></i> Save</button>
                         </form>
                     </td>

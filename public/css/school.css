@@ -37,7 +37,7 @@
     color: var(--navy);
     font-weight: 700;
     text-decoration: none;
-    border-radius: 3px;
+    border-radius: .65rem;
 }
 .school-button span { font-size: 1.25em; line-height: 1; }
 .school-site .school-button:hover { background: #ffda84; color: #102c43; }
@@ -48,8 +48,8 @@
 .school-brand strong { display: block; font: bold 1.9rem/1 Georgia, serif; letter-spacing: .05em; }
 .school-brand small { display: block; font-size: .76rem; line-height: 1.4; }
 .school-section :is(h2, h3) { color: var(--dctr-blue); }
-.school-nav { display: flex; gap: clamp(1rem, 2.4vw, 2.3rem); }
-.school-nav a { font-size: .95rem; text-decoration: none; font-weight: 600; padding-block: .6rem; }
+.school-nav { display: flex; flex-wrap: wrap; gap: clamp(1rem, 2.4vw, 2.3rem); }
+.school-nav a { display: inline-flex; align-items: center; min-height: 44px; font-size: .95rem; text-decoration: none; font-weight: 600; padding-block: .6rem; }
 .school-nav a:hover { text-decoration: underline; text-underline-offset: .35em; }
 .school-site .login-link { background: var(--gold); color: var(--navy); }
 .school-site .login-link:hover { background: #ffda84; color: var(--navy); }
@@ -102,9 +102,11 @@
 .footer-row { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding-block: 2.8rem; }
 .school-footer strong { font-size: 1.7rem; }
 .school-footer p { color: #dbe5e9; margin-top: .4rem; }
-@container (max-width: 760px) {
+@container (max-width: 900px) {
     .masthead { flex-wrap: wrap; gap: 0 1rem; padding-top: .8rem; }
     .school-nav { order: 1; width: 100%; justify-content: space-between; gap: .5rem; margin-top: .5rem; border-top: 1px solid var(--rule); }
+}
+@container (max-width: 760px) {
     .hero-layout, .story-layout { grid-template-columns: 1fr; gap: 2rem; }
     .hero-copy h1 { font-size: clamp(3rem, 9cqw, 4.5rem); }
     .campus-photo img { aspect-ratio: 1.85; }
@@ -113,6 +115,10 @@
 }
 @container (max-width: 500px) {
     .school-width { width: 90%; }
+    .hero-layout { padding-block: 2rem; gap: 1.5rem; }
+    .hero-copy .school-button, .footer-row .school-button { width: 100%; }
+    .school-section { padding-block: 2.25rem; }
+    .school-site :is(.program-grid, .leader-grid, .purpose-grid, .value-grid) { margin-top: 1.35rem; }
     .school-brand { gap: .45rem; }
     .school-brand img { width: 36px; height: 36px; }
     .school-brand strong { font-size: 1.45rem; }
@@ -144,7 +150,7 @@
 .field-label { display: block; margin-bottom: .35rem; font-weight: 600; }
 .school-login :is(button,input) { font: inherit; }
 .school-login button { cursor: pointer; }
-.login-field input { width: 100%; min-height: 46px; padding: .55rem .75rem; border: 1px solid #89999e; border-radius: 3px; background: white; color: var(--navy); }
+.login-field input { width: 100%; min-width: 0; min-height: 48px; padding: .6rem .8rem; border: 1px solid #89999e; border-radius: .65rem; background: white; color: var(--navy); }
 .login-field input[aria-invalid=true] { border-color: #aa3128; }
 .login-password-field { position: relative; }
 .login-password-field input { padding-right: 4rem; }
@@ -153,9 +159,13 @@
 .login-submit { margin-top: 1rem; }
 .school-login .school-button { border: 0; }
 .login-submit, .google-login { width: 100%; }
-.google-login { display: block; text-align: center; margin-top: .75rem; padding: .55rem; border: 1px solid var(--navy); border-radius: 3px; }
+.google-login { display: block; text-align: center; margin-top: .75rem; padding: .65rem; border: 1px solid var(--navy); border-radius: .65rem; text-decoration: none; font-weight: 600; }
+.google-login:hover { background: #eef0ff; }
+.login-panel form { min-width: 0; overflow-wrap: anywhere; }
+.login-form-heading h2 { color: var(--dctr-blue); }
+.recovery-link { min-height: 44px; }
 .login-error { color: #972c22; margin-top: .25rem; }
-#recovery-dialog { width: min(28rem, 90%); padding: 1.75rem; border: 0; border-top: 4px solid var(--gold); color: var(--navy); background: var(--paper); }
+#recovery-dialog { width: min(28rem, 90%); padding: clamp(1rem, 5vw, 1.75rem); border: 0; border-radius: 1rem; border-top: 4px solid var(--gold); color: var(--navy); background: var(--paper); }
 #recovery-dialog::backdrop { background: rgb(16 44 67 / 65%); }
 #recovery-dialog p { margin-block: 1rem; }
 @media (max-width: 760px) {
@@ -165,5 +175,8 @@
     .login-intro h1 br { display: none; }
     .login-intro h1 em::before { content: " "; }
     .login-intro p, .login-location { display: none; }
-    .login-panel { padding: 1rem; }
+    .login-panel { grid-template-columns: minmax(0, 1fr); padding: clamp(.55rem, 3vw, 1rem); }
+    .login-panel form { padding: clamp(1rem, 5vw, 2rem); }
+    .login-field { margin-top: 1rem; }
+    .login-submit { margin-top: .5rem; }
 }

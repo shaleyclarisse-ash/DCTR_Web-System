@@ -42,7 +42,7 @@
     @endforeach
     @endforeach
 </div>
-<section class="no-print mt-3">
+<section class="no-print receipt-actions mt-3">
     <a href="{{ route('payments.lookup') }}">Back to receipt lookup</a>
     @php($pendingRefund = \App\Support\PaymentLedger::pendingRefund($payment))
     @if ($pendingRefund)
@@ -50,11 +50,24 @@
     @elseif($owner && !$payment->requested_at && !$payment->reversed_at)
     @foreach(['allocate'=>'Apply funds','refund'=>'Request refund'] as $kind=>$label)
     @continue($kind === 'allocate' && $allocated + $refunded >= \App\Support\PaymentLedger::cents($payment->amount))
-    <details class="mt-3"><summary>{{ $label }}</summary><form method="post" action="{{ route('payments.ledger',[$payment,$kind]) }}">@csrf
+    <details class="panel panel-pad mt-3">
+    <summary>{{ $label }}</summary>
+    <form class="review-form mt-3" method="post" action="{{ route('payments.ledger',[$payment,$kind]) }}">@csrf
     <input type="hidden" name="request_key" value="{{ Str::uuid() }}">
-    @if($kind==='refund')<label>Refund method <select name="refund_method">@foreach(['cash','gcash','bank','other'] as $method)<option value="{{ $method }}">{{ ucfirst($method) }}</option>@endforeach</select></label><label>Refund amount <input name="amount" type="number" step="0.01" min="0.01" required></label><p>Enter the portion to reverse against each charge. The remainder comes from unapplied funds.</p>@endif
+    @if($kind==='refund')
+        <label>Refund method
+            <select class="form-select" name="refund_method">
+                @foreach(['cash','gcash','bank','other'] as $method)
+                    <option value="{{ $method }}">{{ ucfirst($method) }}</option>
+                @endforeach
+            </select>
+        </label>
+        <label>Refund amount <input class="form-control" name="amount" type="number" step="0.01" min="0.01" required></label>
+        <p class="small text-secondary mb-0">Enter the portion to reverse against each charge. The remainder comes from unapplied funds.</p>
+    @endif
     @include('payments.charge-inputs',['charges'=>$owner->charges()->get(),'refund'=>$kind==='refund'])
-    <label>Reason <input name="reason" required maxlength="500"></label><button class="btn btn-outline-primary">{{ $label }}</button>
+    <label>Reason <input class="form-control" name="reason" required maxlength="500"></label>
+    <button class="btn btn-outline-primary">{{ $label }}</button>
     </form></details>
     @endforeach
     @endif

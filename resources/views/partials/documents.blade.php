@@ -10,7 +10,7 @@
                     <div class="small text-secondary">{{ $doc->original_name }} &middot; {{ $doc->created_at->format('M d, Y') }}</div></td>
                 <td class="text-end">
                     <form method="POST" action="{{ route('documents.destroy', $doc->id) }}" onsubmit="return confirm('Delete this document?')">
-                        @csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                        @csrf @method('DELETE')<button class="btn btn-sm btn-outline-danger" aria-label="Delete {{ $doc->title }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
                     </form>
                 </td>
             </tr>
@@ -24,7 +24,7 @@
     @else
     <form method="POST" enctype="multipart/form-data" action="{{ route('documents.store', [$type, $owner->id]) }}" class="panel-pad border-top row g-2">
         @csrf
-        <div class="col-md-4"><label>Requirement<select name="requirement_id" class="form-select"><option value="">New document</option>
+        <div class="col-md-4"><label class="form-label w-100">Requirement<select name="requirement_id" class="form-select mt-1"><option value="">New document</option>
             @foreach ($owner->documents->whereIn('review_status',['missing','replacement']) as $requirement)
                 <option value="{{ $requirement->id }}">{{ $requirement->title }}</option>
             @endforeach

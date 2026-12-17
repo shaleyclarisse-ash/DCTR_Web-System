@@ -1,15 +1,15 @@
 @extends('layouts.app')
 @section('title', $mode === 'teach' ? 'Weighted class records' : 'Weighted academic grades')
 @section('content')
-<div @class(['teacher-records' => $mode === 'teach'])>
+<div class="teacher-records">
 @if($mode === 'teach')
 <header class="page-head"><h1>Weighted class records</h1>
 @if($book)<a class="btn btn-outline-primary" href="{{ route('grading.teach') }}">All class records</a>@endif
 </header>
 @else
-<h1>Weighted academic grades</h1>
+<header class="page-head"><h1>Weighted academic grades</h1></header>
 @endif
-@if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
+@if($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
 @if($mode === 'teach')
 @if(!$book)
 <section class="panel panel-pad">
@@ -29,17 +29,26 @@
 </section>
 @endif
 @else
-<h2>Class records</h2>
-<ul>@forelse($books as $item)<li>
-<a href="{{ route('grading.'.$mode,['book'=>$item->id]) }}">
-{{ $item->subject }} · {{ $item->section }} · {{ $item->school_year }} {{ $item->semester }} · Grading term {{ $item->grading_period }} · {{ $item->status }}
-</a></li>@empty<li>No configured classes available.</li>@endforelse</ul>
+<section class="panel panel-pad">
+    <h2>Class records</h2>
+    @forelse($books as $item)
+        <a class="class-record-row text-decoration-none" href="{{ route('grading.'.$mode, ['book' => $item->id]) }}#record"
+           @if($book?->id === $item->id) aria-current="page" @endif>
+            <span><strong>{{ $item->subject }} · {{ $item->section }}</strong>
+                <small class="d-block text-secondary">{{ $item->school_year }} {{ $item->semester }} · Grading term {{ $item->grading_period }}</small>
+            </span>
+            <span class="badge text-bg-light">{{ ucfirst($item->status) }} <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+        </a>
+    @empty
+        <p class="text-secondary">No configured classes available.</p>
+    @endforelse
+</section>
 @endif
 @if(isset($book))
-@if($mode === 'teach')<div class="panel panel-pad mb-3"><small>{{ $book->section }} · SY {{ $book->school_year }} · {{ $book->semester }} semester</small>@endif
+<div id="record" class="panel panel-pad mb-3"><small>{{ $book->section }} · SY {{ $book->school_year }} · {{ $book->semester }} semester</small>
 <h2>{{ $book->subject }} · Grading term {{ $book->grading_period }}</h2>
 <p>{{ ucfirst($book->status) }} · {{ str_replace('_',' ',$book->classification) }}@if($book->review_note) · {{ $book->review_note }}@endif</p>
-@if($mode === 'teach')</div>@endif
+</div>
 @if($mode==='teach' && in_array($book->status,['draft','returned']))
 <form method="post" class="panel panel-pad">@csrf
 <input type="hidden" name="book" value="{{ $book->id }}"><input type="hidden" name="action" value="activity">
@@ -52,10 +61,8 @@
 <label>Date <input required type="date" name="assessed_on"></label>
 <label>Highest score <input required type="number" min=".01" step=".01" name="maximum"></label><button>Add activity</button></form>
 @endif
-@if($mode === 'teach')
 <h2 class="h5 mt-4">Learner scores</h2>
 @if($roster->isEmpty())<p>No learners in this class record.</p>@endif
-@endif
 @foreach($roster as $learner)
 <section class="panel panel-pad">
 @if($mode === 'teach')
@@ -86,14 +93,23 @@
 <form method="post">@csrf<input type="hidden" name="book" value="{{ $book->id }}"><button class="btn btn-accent" name="action" value="submit" @disabled(!$results || in_array(null, $results, true))>Submit class record</button>
 @if(!$results || in_array(null, $results, true))<small>Complete all learner assessments before submission.</small>@endif</form>
 @elseif($mode==='review' && $book->status==='submitted')
-<form method="post">@csrf<input type="hidden" name="book" value="{{ $book->id }}"><label>Review note <input name="note"></label><button name="action" value="return">Return for correction</button><button name="action" value="approve">Approve grades</button></form>
+<form method="post" class="panel panel-pad">
+    @csrf
+    <input type="hidden" name="book" value="{{ $book->id }}">
+    <label>Review note <input name="note"></label>
+    <button name="action" value="return">Return for correction</button>
+    <button name="action" value="approve">Approve grades</button>
+</form>
 @endif
-@if($mode === 'teach' && $corrections->isNotEmpty())<h2 class="h5 mt-4">Score corrections</h2>@endif
+@if($corrections->isNotEmpty())<h2 class="h5 mt-4">Score corrections</h2>@endif
 @foreach($corrections as $c)
+<section class="panel panel-pad">
 <p>Correction {{ $c->id }} · Enrollment {{ $c->enrollment_id }} · Activity {{ $c->assessment_activity_id }} · {{ $c->previous }} → {{ $c->proposed }} · {{ $c->reason }} · {{ $c->supporting_reference }} · {{ $c->status }}</p>
 @if($mode==='review' && $c->status==='pending')
 <form method="post">@csrf<input type="hidden" name="book" value="{{ $book->id }}"><input type="hidden" name="correction" value="{{ $c->id }}"><button name="action" value="accept_correction">Approve correction</button><button name="action" value="reject_correction">Reject correction</button></form>
-@endif @endforeach
+@endif
+</section>
+@endforeach
 @endif
 </div>
 @endsection

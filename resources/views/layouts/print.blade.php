@@ -19,7 +19,14 @@
         .table th, .fw-bold { font-weight: bold; }
         thead { display: table-header-group; }
         tr { break-inside: avoid; }
-        @media screen { body { padding: 12px; } }
+        @media screen {
+            body { padding: 1rem; background: #fbfaf5; }
+            nav { padding: 0 0 1rem; color: #2c318f; }
+            nav button { padding: .65rem 1rem; min-height: 44px; background: #2c318f; color: white; font-weight: bold; border: 0; border-radius: .6rem; }
+            main { overflow-x: auto; background: white; padding: 1rem; border: 1px solid #dce7f4; border-radius: .75rem; }
+            .table { min-width: 42rem; }
+            .table th { background: #eef0ff; color: #202568; }
+        }
         @media print { nav { display: none; } main { max-width: none; } }
     </style>
 </head>

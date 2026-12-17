@@ -262,6 +262,7 @@
 (() => {
     const sidebar = document.getElementById('sidebar');
     const menu = sidebar.querySelector('nav');
+    const toggle = document.querySelector('[aria-controls="sidebar"]');
     const desktop = window.matchMedia('(min-width: 992px)');
     const key = () => 'dctr.sidebar.{{ $me->id }}.' + (desktop.matches ? 'desktop' : 'mobile');
     const scroller = () => desktop.matches ? menu : sidebar;
@@ -280,6 +281,22 @@
     window.addEventListener('pagehide', save);
     sidebar.addEventListener('hide.bs.collapse', save);
     sidebar.addEventListener('shown.bs.collapse', restore);
+    function closeMenu() {
+        if (desktop.matches || !sidebar.classList.contains('show')) return;
+        bootstrap.Collapse.getInstance(sidebar)?.hide();
+    }
+    document.addEventListener('click', event => {
+        if (!sidebar.contains(event.target) && !toggle.contains(event.target)) closeMenu();
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !desktop.matches && sidebar.classList.contains('show')) {
+            closeMenu();
+            toggle.focus();
+        }
+    });
+    sidebar.addEventListener('focusout', event => {
+        if (event.relatedTarget && !sidebar.contains(event.relatedTarget) && !toggle.contains(event.relatedTarget)) closeMenu();
+    });
     window.addEventListener('pageshow', restore);
     restore();
 })();
@@ -304,6 +321,21 @@
 </main>
 
 <script src="{{ asset('js/bootstrap.bundle.min.js') }}"></script>
+<script>
+// Reuse column headings as labels for simple record lists on small screens.
+document.querySelectorAll('.main .table-responsive:not(.mobile-card-table) > table.table').forEach(table => {
+    if (table.closest('.teacher-directory') || table.tHead?.rows.length !== 1 || !table.tBodies.length || table.tFoot) return;
+    const labels = Array.from(table.tHead.rows[0].cells, cell => cell.textContent.trim());
+    if (labels.includes('') || table.querySelector('[rowspan], thead [colspan], tbody [colspan]:not(:only-child)')) return;
+    for (const body of table.tBodies) {
+        for (const row of body.rows) {
+            if (row.cells.length !== labels.length) continue;
+            for (const cell of row.cells) cell.dataset.label = labels[cell.cellIndex];
+        }
+    }
+    table.parentElement.classList.add('mobile-card-table');
+});
+</script>
 @stack('scripts')
 </body>
 </html>

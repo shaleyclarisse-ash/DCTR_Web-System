@@ -9,7 +9,7 @@
 @if ($doc->path)<p><a href="{{ route('documents.download',$doc) }}">Open {{ $doc->original_name }}</a></p>@endif
 @if ($doc->reviewed_at)<p>{{ $doc->reviewer?->name }} · {{ $doc->reviewed_at }} · {{ $doc->review_note }}</p>@endif
 @if ($status === 'submitted')
-<form method="POST" action="{{ route('registrar.review-document',$doc) }}">@csrf
+<form class="review-form" method="POST" action="{{ route('registrar.review-document',$doc) }}">@csrf
 <input type="hidden" name="file_version" value="{{ $doc->path }}">
 <label>Review note <input class="form-control" name="note" maxlength="500"></label>
 <button class="btn btn-outline-primary" name="status" value="replacement">Request replacement</button>
