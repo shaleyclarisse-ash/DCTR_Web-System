@@ -11,6 +11,7 @@
         $backUrl = route('teachers.index');
     }
     $newApplicant = $registrar && $department === 'trainee' && request()->boolean('new_applicant');
+    $addressFields = [];
 @endphp
 <div class="page-head">
     <h1>{{ $record->exists ? 'Edit' : 'Add' }} {{ strtolower($cfg['singular']) }}</h1>
@@ -73,6 +74,23 @@
     <div class="row g-3">
     @foreach ($fields as $f)
         @continue($teacherAccount && $f['name'] === 'role')
+        @if (in_array($f['name'], ['current_address_section', 'address_section'], true))
+            @php
+                $parts = \App\Models\Person::ADDRESS_PARTS;
+                $addressFields = collect($fields)->keyBy('name')->only([
+                    ...$parts, ...array_map(fn ($part) => 'permanent_'.$part, $parts),
+                    'permanent_address_same_as_current',
+                ]);
+            @endphp
+            @if ($addressFields->isNotEmpty())
+                @include('crud.address', ['heading' => $f['label']])
+                <div class="col-12">
+                    <h2 class="form-section">{{ $cfg['route'] === 'course-enrollments' ? 'Additional registration details' : 'Contact information' }}</h2>
+                </div>
+            @endif
+            @continue
+        @endif
+        @continue(isset($addressFields[$f['name']]))
         @php
             $name = $f['name'];
             $type = $f['type'] ?? 'text';

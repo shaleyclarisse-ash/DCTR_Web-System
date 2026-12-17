@@ -40,6 +40,40 @@ class PersonRegistrationTest extends TestCase
         }
     }
 
+    public function test_student_address_form_preserves_separate_values_and_can_reuse_the_current_address(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $data = [
+            'first_name' => 'Mika', 'last_name' => 'Santos', 'status' => 'active', 'grade_level' => '11',
+            'city' => 'Digos', 'zip_code' => '0800',
+        ];
+        $this->post(route('students.store'), $data + [
+            'permanent_address_same_as_current' => '0', 'permanent_city' => 'Tagum',
+        ])->assertSessionHasNoErrors();
+
+        $student = Student::sole();
+        $this->get(route('students.edit', $student))->assertOk()
+            ->assertSee('name="city" value="Digos"', false)
+            ->assertSee('name="permanent_city" value="Tagum"', false)
+            ->assertSee('Same as current address');
+
+        $this->put(route('students.update', $student), $data + ['permanent_address_same_as_current' => '1'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Digos', $student->refresh()->permanent_city);
+        $this->assertSame('0800', $student->permanent_zip_code);
+    }
+
+    public function test_address_fields_are_only_shown_when_the_form_accepts_learner_details(): void
+    {
+        $this->actingAs($this->user('driving_staff'))->get(route('trainees.create'))->assertOk()
+            ->assertSee('name="region"', false)->assertDontSee('name="permanent_city"', false);
+        $this->actingAs($this->user('registrar'));
+        $this->get(route('course-enrollments.create', ['new_applicant' => 1]))->assertOk()
+            ->assertSee('name="barangay"', false)->assertSee('name="zip_code"', false);
+        $this->get(route('course-enrollments.create'))->assertOk()
+            ->assertDontSeeText('Address')->assertDontSee('name="barangay"', false);
+    }
+
     public function test_verified_student_can_enroll_in_tdc_without_registering_personal_details_again(): void
     {
         $login = $this->user('student');

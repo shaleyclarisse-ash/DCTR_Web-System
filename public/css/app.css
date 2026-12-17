@@ -175,6 +175,17 @@ article.notice-unread h3 { font-weight: 700; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .9rem 1.15rem; border-bottom: 1px solid var(--line); }
 .panel-head h2 { margin: 0; }
 .form-section { padding: 1.1rem 0 .4rem; border-bottom: 1px solid var(--line); color: var(--ink); font-size: .95rem; font-weight: 700; }
+.address-section { padding: 1rem 1.15rem; background: #f7f9fe; border: 1px solid var(--line); border-radius: 14px; }
+.address-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.address-heading h2 { display: flex; align-items: center; gap: .55rem; margin: 0; }
+.address-heading i { color: var(--accent); font-size: 1.15rem; }
+.address-same { display: flex; align-items: center; gap: .55rem; min-height: 2rem; font-size: .88rem; font-weight: 600; color: var(--accent); cursor: pointer; }
+.address-same .form-check-input { margin: 0; width: 1.15rem; height: 1.15rem; cursor: pointer; }
+.address-section fieldset { margin-top: .85rem; }
+@media (max-width: 575.98px) {
+    .address-section { padding: .9rem; }
+    .address-same { min-height: 44px; }
+}
 .empty { padding: 2.25rem 1rem !important; text-align: center; color: var(--muted); }
 .note { border-left: 4px solid var(--accent); border-radius: 0 8px 8px 0; padding: .7rem .9rem; background: #edf5ff; font-size: .9rem; }
 
