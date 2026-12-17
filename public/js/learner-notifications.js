@@ -17,7 +17,7 @@
             if (request !== latestRequest) return;
             root.querySelector('.notice-bulk').disabled = data.unread === 0;
             badge.hidden = data.unread === 0;
-            badge.textContent = data.unread;
+            badge.textContent = data.unread > 99 ? '99+' : data.unread;
             bell.setAttribute('aria-label', data.unread ? `Notifications, ${data.unread} unread` : 'Notifications');
             if (showList && list.innerHTML !== data.html) list.innerHTML = data.html;
         } catch {

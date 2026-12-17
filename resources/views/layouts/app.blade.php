@@ -14,6 +14,7 @@
 @php
     $me   = auth()->user();
     $role = $me->role;
+    $initials = str($me->name)->initials(true)->substr(0, 2);
     $workspaceRoles = request()->attributes->get('workspace_roles', []);
     $portalRoles = ['student', 'trainee', 'teacher', 'instructor'];
     $routeName = request()->route()?->getName() ?? '';
@@ -133,20 +134,32 @@
 
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="topbar">
-    <button class="btn btn-sm btn-outline-light d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar" aria-controls="sidebar" aria-expanded="false" aria-label="Toggle navigation"><i class="bi bi-list" aria-hidden="true"></i></button>
-    <div class="topbar-brand d-lg-none">
-        <img class="school-logo-small" src="{{ asset('images/dctr-logo.jpg') }}" alt="DCTR College &amp; Driving School logo">
-        <strong>DCTR</strong>
+    <button class="btn topbar-icon d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar"
+            aria-controls="sidebar" aria-expanded="false" aria-label="Toggle navigation">
+        <i class="bi bi-list" aria-hidden="true"></i>
+    </button>
+    <div class="workspace-context {{ $workspace[1] }}">
+        <img class="school-logo-small d-lg-none" src="{{ asset('images/dctr-logo.jpg') }}" alt="">
+        <i @class([
+            'bi workspace-icon d-none d-lg-grid',
+            'bi-mortarboard' => $workspace[1] === 'department-shs',
+            'bi-car-front' => $workspace[1] === 'department-driving',
+            'bi-grid' => $workspace[1] === 'department-shared',
+        ]) aria-hidden="true"></i>
+        <div>
+            <span class="d-lg-none">DCTR</span>
+            <span class="d-none d-lg-block">Workspace</span>
+            <strong>{{ $workspace[0] }}</strong>
+        </div>
     </div>
-    <span class="workspace-context {{ $workspace[1] }} d-none d-lg-inline-flex">{{ $workspace[0] }}</span>
     @if ($me->is_active)
-        <div class="dropdown ms-auto" id="learner-notifications" data-url="{{ route('notices.panel') }}">
-            <button class="btn btn-outline-light position-relative" type="button" data-bs-toggle="dropdown"
-                    data-bs-auto-close="outside" aria-expanded="false" aria-controls="notice-panel" aria-label="Notifications" title="Notifications">
+        <div class="dropdown" id="learner-notifications" data-url="{{ route('notices.panel') }}">
+            <button class="btn topbar-icon position-relative" type="button" data-bs-toggle="dropdown"
+                    data-bs-auto-close="outside" data-bs-display="static" aria-expanded="false" aria-controls="notice-panel" aria-label="Notifications" title="Notifications">
                 <i class="bi bi-bell" aria-hidden="true"></i>
-                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" hidden></span>
+                <span class="badge rounded-pill" aria-hidden="true" hidden></span>
             </button>
-            <section id="notice-panel" aria-label="Notifications" class="dropdown-menu dropdown-menu-end p-0 shadow">
+            <section id="notice-panel" aria-label="Notifications" class="dropdown-menu dropdown-menu-end p-0">
                 <header class="notice-heading">
                     <h2 class="h6 m-0">Notifications</h2>
                     <form method="POST" action="{{ route('notices.read-all', [], false) }}">
@@ -158,18 +171,19 @@
             </section>
         </div>
         @push('scripts')
-            <script src="{{ asset('js/learner-notifications.js') }}?v=2"></script>
+            <script src="{{ asset('js/learner-notifications.js') }}?v=3"></script>
         @endpush
     @endif
     <div class="dropdown account-dropdown">
-        <button id="account-menu-toggle" class="btn account-toggle dropdown-toggle" type="button" data-bs-toggle="dropdown"
-                data-bs-offset="0,12" data-bs-auto-close="outside" aria-expanded="false" aria-label="Account menu for {{ $me->name }}">
-            <i class="bi bi-person-circle" aria-hidden="true"></i>
+        <button id="account-menu-toggle" class="btn account-toggle" type="button" data-bs-toggle="dropdown"
+                data-bs-display="static" data-bs-auto-close="outside" aria-expanded="false" aria-label="Account menu for {{ $me->name }}">
+            <span class="account-avatar" aria-hidden="true">{{ $initials }}</span>
             <span class="account-name d-none d-sm-inline-block">{{ $me->name }}</span>
+            <i class="bi bi-chevron-down d-none d-sm-inline" aria-hidden="true"></i>
         </button>
         <div class="dropdown-menu dropdown-menu-end account-menu" aria-labelledby="account-menu-toggle">
             <div class="account-details">
-                <i class="bi bi-person account-avatar" aria-hidden="true"></i>
+                <span class="account-avatar" aria-hidden="true">{{ $initials }}</span>
                 <div>
                     <div class="fw-semibold">{{ $me->name }}</div>
                     <div class="small text-secondary">{{ $me->email }}</div>
@@ -273,9 +287,6 @@
 </script>
 
 <main id="main-content" class="main" tabindex="-1">
-    <div class="workspace-bar d-lg-none" aria-label="Current workspace">
-        <span class="workspace-context {{ $workspace[1] }}">{{ $workspace[0] }}</span>
-    </div>
     @if (session('success'))
         <div class="alert alert-success alert-dismissible fade show" role="alert">{{ session('success') }}
             @if (session('receipt'))
