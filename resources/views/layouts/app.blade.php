@@ -17,7 +17,33 @@
     $initials = str($me->name)->initials(true)->substr(0, 2);
     $workspaceRoles = request()->attributes->get('workspace_roles', []);
     $portalRoles = ['student', 'trainee', 'teacher', 'instructor'];
+    $routeName = request()->route()?->getName() ?? '';
     $teacherForm = request()->routeIs('users.create', 'users.edit') && request()->query('from') === 'teachers';
+    $workspace = match (true) {
+        str_starts_with($routeName, 'registrar.') || ($role === 'registrar' && in_array($routeName, ['attendance.index','reports.index','reports.show'])) => ['Registrar', 'department-shared'],
+        $routeName === 'attendance.index' && ($department ?? null) === 'driving' => ['Driving School', 'department-driving'],
+        str_starts_with($routeName, 'students.')
+            || $teacherForm || $routeName === 'teachers.index'
+            || str_starts_with($routeName, 'enrollments.')
+            || str_starts_with($routeName, 'sections.')
+            || str_starts_with($routeName, 'subjects.')
+            || str_starts_with($routeName, 'class-schedules.')
+            || in_array($routeName, ['grades.index', 'grades.store', 'attendance.index', 'attendance.store', 'portal.student', 'portal.teacher'], true) => ['Senior High School', 'department-shs'],
+        str_starts_with($routeName, 'trainees.')
+            || str_starts_with($routeName, 'course-enrollments.')
+            || str_starts_with($routeName, 'training-sessions.')
+            || str_starts_with($routeName, 'courses.')
+            || str_starts_with($routeName, 'instructors.')
+            || str_starts_with($routeName, 'vehicles.')
+            || in_array($routeName, ['portal.trainee', 'portal.instructor'], true) => ['Driving School', 'department-driving'],
+        str_starts_with($routeName, 'payments.')
+            || str_starts_with($routeName, 'rooms.')
+            || str_starts_with($routeName, 'reports.')
+            || str_starts_with($routeName, 'announcements.')
+            || str_starts_with($routeName, 'users.') => ['Shared administration', 'department-shared'],
+        $routeName === 'portal.vmv' => ['About DCTR', 'department-shared'],
+        default => [$role === 'admin' ? 'School operations' : $me->role_label, 'department-shared'],
+    };
 
     // [label, icon, route name, active pattern, roles allowed]  (the administrator sees everything except personal portals)
     $nav = [
@@ -112,9 +138,18 @@
             aria-controls="sidebar" aria-expanded="false" aria-label="Toggle navigation">
         <i class="bi bi-list" aria-hidden="true"></i>
     </button>
-    <div class="topbar-brand d-lg-none">
-        <img class="school-logo-small" src="{{ asset('images/dctr-logo.jpg') }}" alt="">
-        <strong>DCTR</strong>
+    <div class="workspace-context {{ $workspace[1] }}">
+        <img class="school-logo-small d-lg-none" src="{{ asset('images/dctr-logo.jpg') }}" alt="">
+        <i @class([
+            'bi workspace-icon d-none d-lg-grid',
+            'bi-mortarboard' => $workspace[1] === 'department-shs',
+            'bi-car-front' => $workspace[1] === 'department-driving',
+            'bi-grid' => $workspace[1] === 'department-shared',
+        ]) aria-hidden="true"></i>
+        <div>
+            <span class="d-lg-none">DCTR</span>
+            <strong>{{ $workspace[0] }}</strong>
+        </div>
     </div>
     @if ($me->is_active)
         <div class="dropdown" id="learner-notifications" data-url="{{ route('notices.panel') }}">

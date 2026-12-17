@@ -51,7 +51,6 @@ button, input, select, textarea { font: inherit; }
     top: 0;
     z-index: 1030;
     display: flex;
-    justify-content: flex-end;
     align-items: center;
     gap: .75rem;
     padding: .65rem 1rem;
@@ -61,7 +60,11 @@ button, input, select, textarea { font: inherit; }
     box-shadow: var(--shadow);
 }
 .sidebar :focus-visible { outline-color: var(--dctr-gold) !important; }
-.topbar-brand { display: flex; align-items: center; gap: .5rem; margin-right: auto; color: var(--accent); }
+.workspace-context { display: flex; align-items: center; gap: .7rem; min-width: 0; margin-right: auto; line-height: 1.25; }
+.workspace-context strong { display: block; font-size: 1rem; }
+.workspace-icon { place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 12px; font-size: 1.2rem; background: #eef0ff; color: var(--accent); }
+.department-shs .workspace-icon { background: #fff5da; color: #8a5900; }
+.department-driving .workspace-icon { background: #def6f5; color: #126d70; }
 .school-logo-small { width: 36px; height: 36px; object-fit: cover; border-radius: 50%; }
 .topbar .topbar-icon, .topbar .account-toggle {
     display: inline-flex;
@@ -139,6 +142,9 @@ article.notice-unread h3 { font-weight: 700; }
     .topbar { padding: .5rem .75rem; }
     .topbar .dropdown { position: static; }
     .topbar .dropdown-menu { --bs-dropdown-spacer: .375rem; right: .75rem; max-width: calc(100% - 1.5rem); }
+    .workspace-context { gap: .5rem; }
+    .workspace-context span { color: var(--accent); font-size: 1rem; font-weight: 800; }
+    .workspace-context strong { margin-top: .1rem; font-size: .78rem; font-weight: 500; color: var(--muted); }
     .sidebar { margin: .75rem .75rem 0; }
     .sidebar.collapse.show, .sidebar.collapsing { display: flex; flex-direction: column; max-height: calc(100dvh - 5rem); overflow-y: auto; }
 }

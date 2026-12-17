@@ -296,10 +296,13 @@ class AttendanceAccessTest extends TestCase
     {
         $this->actingAs($this->user('admin'));
         $this->get(route('attendance.index', ['department' => 'driving']))->assertOk()
-            ->assertSee('<div class="sub">Driving School</div>', false)->assertDontSee('workspace-context');
-        $this->get(route('attendance.index'))->assertOk()->assertSee('<div class="sub">Senior High School</div>', false);
+            ->assertSee('workspace-context department-driving')->assertDontSee('workspace-context department-shs');
+        $this->get(route('attendance.index'))->assertOk()
+            ->assertSee('workspace-context department-shs')
+            ->assertSee('<strong>Senior High School</strong>', false)
+            ->assertDontSee('>Workspace</span>', false);
         $this->actingAs($this->user('driving_staff'))->get(route('attendance.index'))
-            ->assertOk()->assertSee('<div class="sub">Driving School</div>', false);
+            ->assertOk()->assertSee('workspace-context department-driving');
     }
 
     public function test_reports_page_links_staff_to_their_attendance_overview(): void
