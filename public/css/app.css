@@ -212,11 +212,11 @@ article.notice-unread h3 { font-weight: 700; }
 
 /* Buttons, links, forms */
 .handoff-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.handoff-controls input { max-width: 17rem; }
+.handoff-controls .password-control { width: min(20rem, 100%); }
 #confirm-credential { width: min(27rem, 92vw); }
 #confirm-credential::backdrop { background: rgb(20 38 59 / 45%); }
 @media (max-width: 575.98px) {
-    .handoff-controls input { max-width: none; }
+    .handoff-controls .password-control { width: 100%; }
     .handoff-controls .btn { flex: 1 1 4rem; }
 }
 .class-record-row { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:1rem; padding:1rem 0; border-top:1px solid var(--line); }

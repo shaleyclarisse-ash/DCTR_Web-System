@@ -28,7 +28,8 @@ class TemporaryPasswordTest extends TestCase
     {
         $response = $this->get($url)->assertOk()->assertSee('Copy password');
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
-        $this->assertSame(1, preg_match('/readonly autocomplete="off" value="([^"]+)"/', $response->getContent(), $matches));
+        $response->assertSee('aria-label="Show temporary password"', false);
+        $this->assertSame(1, preg_match('/<input id="handoff-password"[^>]* value="([^"]+)"/', $response->getContent(), $matches));
 
         return $matches[1];
     }

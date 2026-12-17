@@ -7,8 +7,10 @@
     @foreach ([['current_password', 'Current password'], ['password', 'New password (min. 8 characters)'], ['password_confirmation', 'Confirm new password']] as [$name, $label])
         <div class="mb-3">
             <label class="form-label" for="{{ $name }}">{{ $label }}</label>
-            <input id="{{ $name }}" type="password" name="{{ $name }}" class="form-control @error($name) is-invalid @enderror" required>
-            @error($name)<div class="invalid-feedback">{{ $message }}</div>@enderror
+            <x-password-input :id="$name" :name="$name" :description="$name === 'password' ? 'new password' : str_replace('_', ' ', $name)"
+                :autocomplete="$name === 'current_password' ? 'current-password' : 'new-password'"
+                :class="$errors->has($name) ? 'form-control is-invalid' : 'form-control'" required />
+            @error($name)<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
         </div>
     @endforeach
     <button class="btn btn-accent">Update password</button>
@@ -22,8 +24,8 @@
             <form method="POST" action="{{ route('google.link') }}">
                 @csrf
                 <label class="form-label" for="google-password">Confirm your DCTR password</label>
-                <input class="form-control mb-2" type="password" name="current_password" id="google-password" autocomplete="current-password" required>
-                <button class="btn btn-outline-secondary">Link Google account</button>
+                <x-password-input class="form-control" name="current_password" id="google-password" description="DCTR password" autocomplete="current-password" required />
+                <button class="btn btn-outline-secondary mt-2">Link Google account</button>
             </form>
         @endif
         @error('google')<div class="text-danger mt-2" role="alert">{{ $message }}</div>@enderror

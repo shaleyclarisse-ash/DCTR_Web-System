@@ -6,6 +6,7 @@
     <title>Log In | DCTR</title>
     <link rel="icon" href="{{ asset('images/dctr-logo.jpg') }}">
     <link rel="stylesheet" href="{{ asset('css/school.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/password.css') }}">
 </head>
 <body class="school-site school-home school-login">
 <main class="login-layout">
@@ -34,16 +35,9 @@
             </div>
             <div class="login-field">
                 <label class="field-label" for="password">Password</label>
-                <div class="login-password-field">
-                    <input id="password" type="password" name="password" autocomplete="current-password" @error('password') aria-invalid="true" aria-describedby="password-error" @enderror required>
-                    <button id="password-toggle" type="button" aria-controls="password" aria-label="Show password" hidden>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
-                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
-                            <circle cx="12" cy="12" r="3"/>
-                            <path id="eye-slash" d="m3 3 18 18" visibility="hidden"/>
-                        </svg>
-                    </button>
-                </div>
+                <x-password-input id="password" name="password" autocomplete="current-password" required
+                    :aria-invalid="$errors->has('password') ? 'true' : null"
+                    :aria-describedby="$errors->has('password') ? 'password-error' : null" />
                 @error('password')<div id="password-error" class="login-error">{{ $message }}</div>@enderror
                 <button type="button" id="recovery-open" class="recovery-link" aria-haspopup="dialog" aria-controls="recovery-dialog">Forgot password?</button>
             </div>
@@ -64,15 +58,7 @@
 <script>
     const recoveryDialog = document.getElementById('recovery-dialog');
     document.getElementById('recovery-open').addEventListener('click', () => recoveryDialog.showModal());
-    const passwordField = document.getElementById('password');
-    const passwordToggle = document.getElementById('password-toggle');
-    passwordToggle.hidden = false;
-    passwordToggle.addEventListener('click', () => {
-        const show = passwordField.type === 'password';
-        passwordField.type = show ? 'text' : 'password';
-        passwordToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-        document.getElementById('eye-slash').setAttribute('visibility', show ? 'visible' : 'hidden');
-    });
 </script>
+@stack('scripts')
 </body>
 </html>

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Set your password | DCTR</title>
     <link rel="stylesheet" href="{{ asset('css/school.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/password.css') }}">
 </head>
 <body class="school-site school-home school-login">
 <main class="login-layout">
@@ -27,7 +28,8 @@
             @foreach (['password' => 'New password', 'password_confirmation' => 'Confirm password'] as $name => $label)
                 <div class="login-field">
                     <label class="field-label" for="{{ $name }}">{{ $label }}</label>
-                    <input type="password" name="{{ $name }}" id="{{ $name }}" required minlength="8" maxlength="72" autocomplete="new-password">
+                    <x-password-input :id="$name" :name="$name" :description="$name === 'password' ? 'new password' : 'password confirmation'"
+                        required minlength="8" maxlength="72" autocomplete="new-password" />
                 </div>
             @endforeach
             @if ($errors->any())<div class="login-error" role="alert">{{ $errors->first() }}</div>@endif
@@ -35,5 +37,6 @@
         </form>
     </section>
 </main>
+@stack('scripts')
 </body>
 </html>

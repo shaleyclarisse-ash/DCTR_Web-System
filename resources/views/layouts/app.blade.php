@@ -8,6 +8,7 @@
     <link href="{{ asset('css/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('css/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
     <link href="{{ asset('css/app.css') }}" rel="stylesheet">
+    <link href="{{ asset('css/password.css') }}" rel="stylesheet">
     @stack('styles')
 </head>
 <body @class(['app-shell', 'students-index' => request()->routeIs('students.index')])>

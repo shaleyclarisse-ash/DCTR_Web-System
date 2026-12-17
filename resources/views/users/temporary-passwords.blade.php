@@ -77,7 +77,7 @@
         <p class="fw-semibold" data-target-email></p>
         <p class="small text-danger" data-warning>Issuing a temporary password disables this user’s current password and signs them out. Verify their identity first.</p>
         <label class="form-label" for="admin-confirmation">Your administrator password</label>
-        <input type="password" id="admin-confirmation" name="current_password" autocomplete="current-password" class="form-control" required>
+        <x-password-input id="admin-confirmation" name="current_password" description="administrator password" autocomplete="current-password" class="form-control" required />
         <div class="d-flex gap-2 flex-wrap justify-content-end mt-3">
             <button type="button" class="btn btn-outline-secondary" data-cancel>Cancel</button>
             <button class="btn btn-accent" type="submit">Confirm</button>

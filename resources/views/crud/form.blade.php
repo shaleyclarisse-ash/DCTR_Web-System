@@ -141,6 +141,11 @@
                     @endif
                 @elseif ($type === 'textarea')
                     <textarea id="{{ $name }}" name="{{ $name }}" rows="3" class="form-control @error($name) is-invalid @enderror" @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror>{{ $val }}</textarea>
+                @elseif ($type === 'password')
+                    <x-password-input :id="$name" :name="$name" description="new password" autocomplete="new-password"
+                        :class="$errors->has($name) ? 'form-control is-invalid' : 'form-control'"
+                        :aria-invalid="$errors->has($name) ? 'true' : null"
+                        :aria-describedby="$errors->has($name) ? $name.'-error' : null" />
                 @else
                     <input id="{{ $name }}" type="{{ $type }}" name="{{ $name }}" value="{{ $val }}"
                            @if (isset($f['step'])) step="{{ $f['step'] }}" @endif
