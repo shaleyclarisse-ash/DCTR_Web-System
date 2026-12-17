@@ -15,6 +15,7 @@
 @php
     $me   = auth()->user();
     $role = $me->role;
+    $workspaceRoles = request()->attributes->get('workspace_roles', []);
     $portalRoles = ['student', 'trainee', 'teacher', 'instructor'];
     $routeName = request()->route()?->getName() ?? '';
     $teacherForm = request()->routeIs('users.create', 'users.edit') && request()->query('from') === 'teachers';
@@ -162,28 +163,48 @@
         @endpush
     @endif
     <div class="dropdown account-dropdown">
-        <button id="account-menu-toggle" class="btn account-toggle dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for {{ $me->name }}">
+        <button id="account-menu-toggle" class="btn account-toggle dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                data-bs-offset="0,12" data-bs-auto-close="outside" aria-expanded="false" aria-label="Account menu for {{ $me->name }}">
             <i class="bi bi-person-circle" aria-hidden="true"></i>
             <span class="account-name d-none d-sm-inline-block">{{ $me->name }}</span>
         </button>
         <div class="dropdown-menu dropdown-menu-end account-menu" aria-labelledby="account-menu-toggle">
             <div class="account-details">
-                <div class="fw-semibold">{{ $me->name }}</div>
-                <div class="small text-secondary">{{ $me->email }}</div>
-                <div class="small text-secondary">{{ $me->role_label }}</div>
-                @if(count(request()->attributes->get('workspace_roles',[]))>1)
-                <form method="post" action="{{ route('workspace.switch') }}">@csrf
-                <label>Workspace <select name="role">@foreach(request()->attributes->get('workspace_roles') as $key)<option value="{{ $key }}" @selected($key===$role)>{{ \App\Models\User::ROLES[$key] }}</option>@endforeach</select></label>
-                <button class="btn btn-sm btn-primary">Switch</button></form>@endif
-                @if($me->permits('access.index'))<a href="{{ route('access.index') }}">Manage access</a>@endif
-                @if($me->permits('audit.index'))<a href="{{ route('audit.index') }}">Audit log</a>@endif
+                <i class="bi bi-person account-avatar" aria-hidden="true"></i>
+                <div>
+                    <div class="fw-semibold">{{ $me->name }}</div>
+                    <div class="small text-secondary">{{ $me->email }}</div>
+                    @if (count($workspaceRoles) <= 1 && $me->name !== $me->role_label)
+                        <div class="small text-secondary">{{ $me->role_label }}</div>
+                    @endif
+                </div>
             </div>
+            @if (count($workspaceRoles) > 1)
+                <form class="account-workspace" method="POST" action="{{ route('workspace.switch') }}">
+                    @csrf
+                    <label class="form-label" for="workspace-role">Workspace</label>
+                    <div class="d-flex flex-wrap gap-2">
+                        <select class="form-select form-select-sm" id="workspace-role" name="role">
+                            @foreach ($workspaceRoles as $key)
+                                <option value="{{ $key }}" @selected($key === $role)>{{ \App\Models\User::ROLES[$key] }}</option>
+                            @endforeach
+                        </select>
+                        <button type="submit" class="btn btn-accent btn-sm">Switch</button>
+                    </div>
+                </form>
+            @endif
             <hr class="dropdown-divider">
-            <a class="dropdown-item" href="{{ route('password.edit') }}"><i class="bi bi-key me-2" aria-hidden="true"></i>Change password</a>
+            @if ($me->permits('access.index'))
+                <a class="dropdown-item" href="{{ route('access.index') }}"><i class="bi bi-shield-lock" aria-hidden="true"></i>Manage access</a>
+            @endif
+            @if ($me->permits('audit.index'))
+                <a class="dropdown-item" href="{{ route('audit.index') }}"><i class="bi bi-journal-text" aria-hidden="true"></i>Audit log</a>
+            @endif
+            <a class="dropdown-item" href="{{ route('password.edit') }}"><i class="bi bi-key" aria-hidden="true"></i>Change password</a>
             <hr class="dropdown-divider">
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
-                <button type="submit" class="dropdown-item"><i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Log out</button>
+                <button type="submit" class="dropdown-item account-logout"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Log out</button>
             </form>
         </div>
     </div>

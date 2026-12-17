@@ -66,8 +66,28 @@ article.notice-unread h3 { font-weight: 700; }
 .account-toggle { display: flex; align-items: center; gap: .5rem; color: var(--ink-2); background: #fff5da; }
 .account-toggle:hover, .account-toggle.show { color: var(--ink); background: #dceaff; }
 .account-name { max-width: clamp(7rem, 25vw, 15rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.account-menu { width: min(16rem, calc(100vw - 2rem)); border-color: var(--line); border-radius: 14px; box-shadow: var(--shadow); }
-.account-details { padding: .55rem 1rem; overflow-wrap: anywhere; }
+.account-menu {
+    --bs-dropdown-divider-bg: var(--line);
+    --bs-dropdown-link-hover-bg: #f1f4fc;
+    --bs-dropdown-link-active-bg: var(--accent);
+    width: min(20rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 6rem);
+    overflow-y: auto;
+    padding: .5rem;
+    border-color: var(--line);
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(20, 38, 59, .14);
+    color: var(--ink);
+}
+.account-details { display: flex; align-items: center; gap: .75rem; padding: .5rem; overflow-wrap: anywhere; }
+.account-avatar { display: grid; place-items: center; flex: 0 0 2.5rem; height: 2.5rem; border-radius: 50%; background: #eef0ff; color: var(--accent); font-size: 1.35rem; }
+.account-workspace { padding: .5rem; }
+.account-workspace .form-select { flex: 1 1 11.5rem; min-width: 0; min-height: 42px; border-radius: 7px; }
+.account-workspace .btn { flex: 1 0 auto; padding-inline: .85rem; }
+.account-menu .dropdown-item { display: flex; gap: .75rem; align-items: center; min-height: 42px; padding: .5rem .75rem; border-radius: 8px; font-size: .92rem; }
+.account-menu .dropdown-item i { font-size: 1.05rem; }
+.account-menu .account-logout { color: var(--danger); --bs-dropdown-link-hover-bg: #fff1ef; --bs-dropdown-link-active-bg: #ffe4e0; }
+.account-menu :focus-visible { outline-color: #0969a3 !important; }
 @media (min-width: 992px) {
     .app-shell { --shell-gutter: 1rem; --sidebar-width: 17rem; --workspace-start: calc(var(--sidebar-width) + 2 * var(--shell-gutter)); padding-top: var(--shell-gutter); }
     .sidebar { position: fixed; inset: var(--shell-gutter) auto var(--shell-gutter) var(--shell-gutter); width: var(--sidebar-width); overflow: hidden; }
