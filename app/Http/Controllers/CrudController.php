@@ -21,6 +21,7 @@ use Carbon\Carbon;
 abstract class CrudController extends Controller
 {
     protected int $perPage = 15;
+    protected string $createView = 'crud.form';
 
     abstract protected function model(): string;                 // Student::class
     abstract protected function title(): string;                 // 'Students'
@@ -162,7 +163,7 @@ abstract class CrudController extends Controller
     {
         $class = $this->model();
 
-        return view('crud.form', [
+        return view($this->createView, [
             'cfg' => $this->cfg(), 'record' => new $class, 'fields' => $this->resolvedFields(null),
         ]);
     }

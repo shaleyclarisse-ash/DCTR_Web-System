@@ -1,0 +1,105 @@
+.enrollment-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(21rem, 1fr);
+    gap: 1.25rem;
+}
+.enrollment-form .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    min-width: 0;
+    padding: clamp(1.1rem, 1.8vw, 1.6rem);
+}
+.enrollment-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: .5rem;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 1rem;
+}
+.enrollment-heading h2 {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    margin: 0;
+    color: var(--dctr-blue);
+    font-size: 1.1rem;
+}
+.enrollment-heading h2 i {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: .7rem;
+    background: #edf0ff;
+    font-size: 1.18rem;
+}
+.enrollment-form section + section h2 i { background: #fff4d9; color: #805900; }
+.enrollment-heading a, .enrollment-field a {
+    display: inline-flex;
+    gap: .4rem;
+    align-items: center;
+    color: var(--accent);
+    font-size: .9rem;
+    font-weight: 650;
+    text-decoration: none;
+    min-height: 2.25rem;
+}
+.enrollment-form a:not(.btn):hover { text-decoration: underline; }
+.enrollment-form .form-text { color: var(--muted); font-size: .86rem; margin-top: .45rem; }
+.enrollment-form .form-text:empty { display: none; }
+.enrollment-form .form-select:has(option[value=""]:checked) { color: var(--muted); }
+.enrollment-form .input-group-text {
+    padding-inline: 1rem;
+    background: #f2f5fd;
+    border-color: #aebed1;
+    border-radius: 10px 0 0 10px;
+    color: var(--accent);
+    font-weight: 700;
+}
+.enrollment-form .suggestion-field:has(input:not(.is-invalid))::after { display: none; }
+.enrollment-form .suggestion-field::before {
+    content: "\f52a";
+    font: 1rem bootstrap-icons;
+    position: absolute;
+    top: .65rem;
+    left: .85rem;
+    color: var(--muted);
+    pointer-events: none;
+}
+.enrollment-form .suggestion-field input { padding-left: 2.45rem; padding-right: .8rem; }
+.enrollment-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--line);
+    margin-top: auto;
+}
+.enrollment-actions .btn { min-height: 46px; }
+.enrollment-actions .btn-accent { flex: 1 0 auto; }
+.enrollment-actions .btn .bi { font-size: 1.2rem; }
+.enrollment-setup {
+    display: flex;
+    align-items: baseline;
+    flex-basis: 100%;
+    gap: .55rem;
+    margin: 0 0 .3rem;
+    padding: .75rem;
+    border-radius: .65rem;
+    color: #634700;
+    background: #fff6dd;
+    font-size: .86rem;
+}
+@media (max-width: 1199.98px) {
+    .enrollment-form { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .enrollment-form .panel { gap: 1rem; }
+}
+@media (max-width: 575.98px) {
+    .enrollment-form .panel { padding: 1rem; }
+    .enrollment-heading { padding-bottom: .65rem; }
+    .enrollment-heading a { min-height: 44px; }
+    .enrollment-actions .btn { flex: 1 0 auto; }
+}

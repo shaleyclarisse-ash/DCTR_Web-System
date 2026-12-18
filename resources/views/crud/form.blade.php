@@ -16,7 +16,8 @@
 @endphp
 @if ($studentForm)
     @push('styles')
-        <link rel="stylesheet" href="{{ asset('css/student-form.css') }}?v=2">
+        <link rel="stylesheet" href="{{ asset('css/autocomplete.css') }}">
+        <link rel="stylesheet" href="{{ asset('css/student-form.css') }}?v=3">
     @endpush
 @endif
 <div class="page-head">

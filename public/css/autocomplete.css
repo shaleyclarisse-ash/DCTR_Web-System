@@ -1,0 +1,45 @@
+.suggestion-field { position: relative; }
+.suggestion-field input { padding-right: 2.25rem; }
+.suggestion-field:has(input:not(.is-invalid))::after {
+    content: "";
+    position: absolute;
+    right: 1rem;
+    top: calc(50% - .35rem);
+    width: .5rem;
+    height: .5rem;
+    border: solid var(--muted);
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+    pointer-events: none;
+}
+.suggestion-list {
+    position: absolute;
+    z-index: 1000;
+    inset-inline: 0;
+    top: calc(100% + .35rem);
+    max-height: min(17rem, 35dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: .25rem;
+    background: white;
+    border: 1px solid #c5d2e6;
+    border-radius: .75rem;
+    box-shadow: 0 .5rem 1.4rem rgba(20, 38, 59, .14);
+}
+.suggestion-list.open-above { top: auto; bottom: calc(100% + .35rem); }
+.suggestion-list [role="option"] {
+    display: grid;
+    align-content: center;
+    padding: .5rem .65rem;
+    min-height: 44px;
+    font-size: .94rem;
+    line-height: 1.35;
+    border-radius: .5rem;
+    cursor: pointer;
+}
+.suggestion-list small { color: var(--muted); font-size: .8rem; }
+.suggestion-list [role="option"]:is(:hover, [aria-selected="true"]) {
+    color: var(--dctr-blue);
+    background: #edf0ff;
+}
+.suggestion-field:has(.is-invalid) + .invalid-feedback { display: block; }

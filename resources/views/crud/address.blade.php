@@ -11,7 +11,7 @@
 
 @if ($studentForm)
     @push('scripts')
-        <script src="{{ asset('js/student-address.js') }}?v=2" data-places="{{ asset('data/philippine-places.json') }}" defer></script>
+        <script type="module" src="{{ asset('js/student-address.js') }}?v=3" data-places="{{ asset('data/philippine-places.json') }}"></script>
     @endpush
 @endif
 

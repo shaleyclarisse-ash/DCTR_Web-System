@@ -17,6 +17,20 @@ class RegistrarWorkflowsTest extends TestCase
         return User::create(['name'=>ucfirst($role),'email'=>$role.'@example.test','password'=>'example-password','role'=>$role,'is_active'=>true]);
     }
 
+    public function test_enrollment_setup_links_follow_workspace_permissions(): void
+    {
+        $url = route('enrollments.create');
+        $this->actingAs($this->user('admin'))->get($url)->assertOk()
+            ->assertSee(route('academic-terms.create'))->assertSee(route('sections.create'))
+            ->assertSee('No active students')->assertSee('Register a student');
+        $this->actingAs($this->user('shs_staff'))->get($url)->assertOk()
+            ->assertSee(route('sections.create'))->assertDontSee(route('academic-terms.create'))
+            ->assertSee('Ask an administrator to add an academic term.');
+        $this->actingAs($this->user('registrar'))->get($url)->assertOk()
+            ->assertSee(route('students.create'))->assertDontSee(route('sections.create'))
+            ->assertDontSee(route('academic-terms.create'))->assertSee('Ask SHS staff to add a section.');
+    }
+
     public function test_registrar_registers_and_enrolls_shs_students_without_department_edit_access(): void
     {
         $this->actingAs($this->user('registrar'));
@@ -28,7 +42,9 @@ class RegistrarWorkflowsTest extends TestCase
         $student = Student::sole();
         $url = route('enrollments.create', ['student_id' => $student->id]);
         $response->assertRedirect($url);
-        $this->get($url)->assertOk()->assertSee('Lake, Robin');
+        $this->get($url)->assertOk()
+            ->assertSee('value="'.$student->id.'" selected>Lake, Robin', false)
+            ->assertDontSee('value="dropped"', false)->assertDontSee('value="completed"', false);
         $section = Section::create(['name' => 'North', 'grade_level' => '11']);
         $data = ['student_id' => $student->id, 'section_id' => $section->id, 'academic_term_id' => $this->term('2026-2027')->id,
             'fee' => '250.50', 'status' => 'enrolled'];

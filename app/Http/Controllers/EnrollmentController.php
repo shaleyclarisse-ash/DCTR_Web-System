@@ -17,6 +17,8 @@ use Illuminate\Validation\ValidationException;
 /** Senior High School enrollment. */
 class EnrollmentController extends CrudController
 {
+    protected string $createView = 'enrollments.create';
+
     protected function model(): string { return Enrollment::class; }
     protected function title(): string { return 'Enrollments'; }
     protected function route(): string { return 'enrollments'; }
