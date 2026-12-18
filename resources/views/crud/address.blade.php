@@ -4,7 +4,16 @@
     if (isset($addressFields[$sameAddress])) {
         $sections['permanent_'] = 'Permanent address';
     }
+    $addressOrder = $studentForm
+        ? ['province', 'city', 'barangay', 'house_no', 'street_name', 'zip_code', 'country']
+        : $parts;
 @endphp
+
+@if ($studentForm)
+    @push('scripts')
+        <script src="{{ asset('js/student-address.js') }}" data-places="{{ asset('data/philippine-places.json') }}" defer></script>
+    @endpush
+@endif
 
 @foreach ($sections as $prefix => $title)
     <div class="col-12">
@@ -24,14 +33,26 @@
                     @error($sameAddress)<div class="text-danger small" role="alert">{{ $message }}</div>@enderror
                 @endif
             </div>
-            <fieldset id="{{ $prefix }}address-fields" aria-labelledby="{{ $prefix }}address-heading">
+            <fieldset id="{{ $prefix }}address-fields" aria-labelledby="{{ $prefix }}address-heading"
+                      @if ($studentForm) data-address-prefix="{{ $prefix }}" @endif>
+                @if ($studentForm)
+                    <div class="address-tools" hidden>
+                        <span data-address-hint></span>
+                        <button type="button" class="btn btn-link" data-address-mode></button>
+                    </div>
+                @endif
                 <div class="row g-3">
-                    @foreach ($parts as $part)
+                    @foreach ($addressOrder as $part)
                         @php $key = $prefix.$part; @endphp
                         @continue(! isset($addressFields[$key]))
                         @php
                             $value = old($key, $record->{$key} ?? $defaults[$key] ?? $addressFields[$key]['default'] ?? null);
-                            $width = match ($part) {
+                            $width = $studentForm ? match ($part) {
+                                'province', 'city', 'barangay' => 'col-md-4',
+                                'house_no', 'zip_code' => 'col-sm-4 col-xl-2',
+                                'street_name' => 'col-sm-8 col-xl-5',
+                                'country' => 'col-sm-8 col-xl-3',
+                            } : match ($part) {
                                 'house_no' => 'col-sm-4 col-xl-3',
                                 'street_name' => 'col-sm-8 col-xl-5',
                                 'barangay' => 'col-sm-6 col-xl-4',

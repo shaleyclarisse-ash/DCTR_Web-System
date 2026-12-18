@@ -37,22 +37,26 @@ class StudentController extends LearnerController
     protected function fields(?Model $record = null): array
     {
         $fields = [
-            ['name' => 'learner_information', 'label' => 'Learner information', 'type' => 'section'],
+            ['name' => 'learner_information', 'label' => 'Student information', 'type' => 'section', 'icon' => 'bi-person'],
+            ['name' => 'first_name', 'label' => 'First name', 'rules' => 'required|string|max:100', 'col' => 4],
+            ['name' => 'middle_name', 'label' => 'Middle name', 'rules' => 'nullable|string|max:100', 'col' => 4],
+            ['name' => 'last_name', 'label' => 'Last name', 'rules' => 'required|string|max:100', 'col' => 4],
+            ['name' => 'birthdate', 'label' => 'Birthdate', 'type' => 'date', 'rules' => 'nullable|date|before:'.Options::today()->toDateString(), 'col' => 4],
+            ['name' => 'age_display', 'label' => 'Age', 'type' => 'age', 'birthdate' => 'birthdate', 'col' => 4],
+            ['name' => 'sex', 'label' => 'Gender', 'type' => 'select', 'options' => Options::make(['Male', 'Female']), 'col' => 4],
+            ['name' => 'place_of_birth', 'label' => 'Place of birth', 'rules' => 'nullable|string|max:150'],
+            ['name' => 'religion', 'label' => 'Religion', 'rules' => 'nullable|string|max:100'],
+            ['name' => 'contact_no', 'label' => 'Contact number', 'rules' => 'nullable|string|max:30'],
+            ['name' => 'email', 'label' => 'Email', 'type' => 'email', 'rules' => 'nullable|email|max:255'],
+
+            ['name' => 'academic_information', 'label' => 'Academic information', 'type' => 'section', 'icon' => 'bi-mortarboard'],
             ['name' => 'lrn', 'label' => 'LRN (12 digits)', 'rules' => 'nullable|digits:12', 'unique' => true],
             ['name' => 'learner_entry_type', 'label' => 'Learner type', 'type' => 'select', 'rules' => 'nullable|string|max:40',
                 'options' => Options::make(['Grade 10 completer', 'ALS graduate', 'Returning (Balik-Aral)', 'Transfer / Move-in'])],
-            ['name' => 'first_name', 'label' => 'First name', 'rules' => 'required|string|max:100'],
-            ['name' => 'middle_name', 'label' => 'Middle name', 'rules' => 'nullable|string|max:100'],
-            ['name' => 'last_name', 'label' => 'Last name', 'rules' => 'required|string|max:100'],
-            ['name' => 'birthdate', 'label' => 'Birthdate', 'type' => 'date', 'rules' => 'nullable|date|before:'.Options::today()->toDateString()],
-            ['name' => 'age_display', 'label' => 'Age (calculated from birthdate)', 'type' => 'age', 'birthdate' => 'birthdate'],
-            ['name' => 'place_of_birth', 'label' => 'Place of birth', 'rules' => 'nullable|string|max:150'],
-            ['name' => 'sex', 'label' => 'Gender', 'type' => 'select', 'options' => Options::make(['Male', 'Female'])],
-            ['name' => 'religion', 'label' => 'Religion', 'rules' => 'nullable|string|max:100'],
-            ['name' => 'grade_level', 'label' => 'Grade level', 'type' => 'select', 'rules' => 'required', 'options' => ['11' => 'Grade 11', '12' => 'Grade 12']],
-            ['name' => 'program_track', 'label' => 'Program track', 'type' => 'select', 'rules' => 'nullable|string|max:20',
+            ['name' => 'grade_level', 'label' => 'Grade level', 'type' => 'select', 'rules' => 'required', 'col' => 4, 'options' => ['11' => 'Grade 11', '12' => 'Grade 12']],
+            ['name' => 'program_track', 'label' => 'Program track', 'type' => 'select', 'rules' => 'nullable|string|max:20', 'col' => 4,
                 'options' => ['Academic' => 'Academic Track', 'Tech-Pro' => 'Technical-Professional (Tech-Pro) Track']],
-            ['name' => 'strand', 'label' => 'Strand / specialization', 'type' => 'select', 'options' => Options::strands()],
+            ['name' => 'strand', 'label' => 'Strand / specialization', 'type' => 'select', 'options' => Options::strands(), 'col' => 4],
             ['name' => 'learner_classifications', 'label' => 'Learner classification (select all that apply)', 'type' => 'checkboxes', 'rules' => 'nullable|array', 'col' => 12,
                 'options' => [
                     '4Ps beneficiary' => '4Ps beneficiary', 'IP community' => 'Indigenous Peoples (IP) community',
@@ -78,22 +82,20 @@ class StudentController extends LearnerController
             ['name' => 'permanent_province', 'label' => 'Permanent province', 'rules' => 'nullable|string|max:100'],
             ['name' => 'permanent_country', 'label' => 'Permanent country', 'rules' => 'nullable|string|max:100'],
             ['name' => 'permanent_zip_code', 'label' => 'Permanent ZIP code', 'rules' => 'nullable|string|max:20'],
-            ['name' => 'contact_no', 'label' => 'Contact no.', 'rules' => 'nullable|string|max:30'],
-            ['name' => 'email', 'label' => 'Email', 'type' => 'email', 'rules' => 'nullable|email|max:255'],
 
-            ['name' => 'parent_guardian_section', 'label' => 'Parent / guardian information', 'type' => 'section'],
+            ['name' => 'parent_guardian_section', 'label' => 'Parent or guardian', 'type' => 'section', 'icon' => 'bi-people'],
             ['name' => 'father_name', 'label' => 'Father’s full name', 'rules' => 'nullable|string|max:255'],
             ['name' => 'mother_maiden_name', 'label' => 'Mother’s maiden name', 'rules' => 'nullable|string|max:255'],
             ['name' => 'guardian_name', 'label' => 'Guardian name', 'rules' => 'nullable|string|max:150'],
             ['name' => 'guardian_contact', 'label' => 'Guardian contact', 'rules' => 'nullable|string|max:30'],
             ['name' => 'guardian_address', 'label' => 'Guardian address', 'type' => 'textarea', 'rules' => 'nullable|string|max:500', 'col' => 12],
 
-            ['name' => 'previous_school_section', 'label' => 'Previous school information (returning / transfer learners)', 'type' => 'section'],
+            ['name' => 'previous_school_section', 'label' => 'Previous school (returning or transfer students)', 'type' => 'section', 'icon' => 'bi-building'],
             ['name' => 'last_grade_level_completed', 'label' => 'Last grade level completed', 'rules' => 'nullable|string|max:30'],
             ['name' => 'last_school_attended', 'label' => 'Last school attended', 'rules' => 'nullable|string|max:255'],
             ['name' => 'last_school_year_completed', 'label' => 'Last school year completed', 'rules' => 'nullable|string|max:9'],
 
-            ['name' => 'document_section', 'label' => 'Documentary requirements submitted', 'type' => 'section'],
+            ['name' => 'document_section', 'label' => 'Documents submitted', 'type' => 'section', 'icon' => 'bi-file-earmark-check'],
             ['name' => 'documents_submitted', 'label' => 'Select documents received', 'type' => 'checkboxes', 'rules' => 'nullable|array', 'col' => 12,
                 'options' => [
                     'SF 9' => 'SF 9 - Progress Report Card', 'PSA birth certificate' => 'Original PSA Birth Certificate',
@@ -102,7 +104,7 @@ class StudentController extends LearnerController
                     'Indigency proof' => 'Barangay indigency / income proof',
                 ]],
 
-            ['name' => 'account_section', 'label' => 'Account status', 'type' => 'section'],
+            ['name' => 'account_section', 'label' => 'Account status', 'type' => 'section', 'icon' => 'bi-person-check'],
             ['name' => 'status', 'label' => 'Status', 'type' => 'select', 'rules' => 'required', 'options' => Options::make(auth()->user()->hasRole('registrar') ? ['active'] : ['active', 'inactive', 'graduated']), 'default' => 'active'],
         ];
 

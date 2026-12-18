@@ -11,8 +11,14 @@
         $backUrl = route('teachers.index');
     }
     $newApplicant = $registrar && $department === 'trainee' && request()->boolean('new_applicant');
+    $studentForm = $cfg['route'] === 'students';
     $addressFields = [];
 @endphp
+@if ($studentForm)
+    @push('styles')
+        <link rel="stylesheet" href="{{ asset('css/student-form.css') }}">
+    @endpush
+@endif
 <div class="page-head">
     <h1>{{ $record->exists ? 'Edit' : 'Add' }} {{ strtolower($cfg['singular']) }}</h1>
     <a href="{{ $backUrl }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Back</a>
@@ -29,9 +35,17 @@
 <p>After registering a TDC enrollment, assign it to a lecture group in <a href="{{ route('driving-records.index') }}">TDC batches</a>.</p>
 @endif
 
-<form method="POST" class="panel panel-pad crud-form"
+<form method="POST" @class(['panel panel-pad crud-form', 'student-form' => $studentForm])
       action="{{ $record->exists ? route($cfg['route'].'.update', [$record->id] + $params) : route($cfg['route'].'.store', $params) }}">
     @csrf
+    @if ($studentForm)
+        <div class="student-intro">
+            <span><span class="text-danger" aria-hidden="true">*</span> Required fields</span>
+            @unless ($record->exists)
+                <span>Already a driving school trainee? Ask an administrator to link the existing profile.</span>
+            @endunless
+        </div>
+    @endif
     @if ($teacherAccount)
         <div class="d-flex gap-3 align-items-center pb-3 mb-3 border-bottom">
             <i class="bi bi-person-video3 fs-3 text-primary" aria-hidden="true"></i>
@@ -50,7 +64,9 @@
     @if ($record->exists) @method('PUT') @endif
 
     @if (! $record->exists && in_array($cfg['route'], ['students', 'trainees', 'course-enrollments'], true))
-        <p>If the learner already has a profile in the other department, an administrator can verify their identity and add this department to their existing record.</p>
+        @unless ($studentForm)
+            <p>If the learner already has a profile in the other department, an administrator can verify their identity and add this department to their existing record.</p>
+        @endunless
         @if ($errors->has('distinct_person') || old('distinct_person'))
             @error('distinct_person')<p class="text-danger" role="alert">{{ $message }}</p>@enderror
             <p><a href="{{ $registrar ? route('registrar.learners', ['type' => $department, 'q' => old('last_name')]) : route(($cfg['route'] === 'students' ? 'students' : 'trainees').'.index', ['q' => old('last_name')]) }}" target="_blank" rel="noopener">Review department records</a>
@@ -86,9 +102,11 @@
             @endphp
             @if ($addressFields->isNotEmpty())
                 @include('crud.address', ['heading' => $f['label']])
-                <div class="col-12">
-                    <h2 class="form-section">{{ $cfg['route'] === 'course-enrollments' ? 'Additional registration details' : 'Contact information' }}</h2>
-                </div>
+                @unless ($studentForm)
+                    <div class="col-12">
+                        <h2 class="form-section">{{ $cfg['route'] === 'course-enrollments' ? 'Additional registration details' : 'Contact information' }}</h2>
+                    </div>
+                @endunless
             @endif
             @continue
         @endif
@@ -96,13 +114,19 @@
         @php
             $name = $f['name'];
             $type = $f['type'] ?? 'text';
+            $required = $studentForm && in_array('required', is_array($f['rules'] ?? null) ? $f['rules'] : explode('|', $f['rules'] ?? ''), true);
             $val  = old($name, $record->{$name} ?? ($defaults[$name] ?? $f['default'] ?? null));
             if ($val instanceof \DateTimeInterface) { $val = $val->format('Y-m-d'); }
             if ($type === 'time' && $val) { $val = substr($val, 0, 5); }
             if ($type === 'password') { $val = ''; }
         @endphp
         @if ($type === 'section')
-            <div class="col-12"><h2 class="form-section">{{ $f['label'] }}</h2></div>
+            <div class="col-12">
+                <h2 class="form-section">
+                    @isset($f['icon'])<i class="bi {{ $f['icon'] }}" aria-hidden="true"></i>@endisset
+                    {{ $f['label'] }}
+                </h2>
+            </div>
         @else
         <div class="col-md-{{ $f['col'] ?? 6 }}">
             @if ($type === 'age')
@@ -128,10 +152,10 @@
                     <label class="form-check-label" for="{{ $name }}">{{ $f['label'] }}</label>
                 </div>
             @else
-                <label class="form-label" for="{{ $name }}">{{ $f['label'] }}</label>
+                <label class="form-label" for="{{ $name }}">{{ $f['label'] }}@if ($required) <span class="text-danger" aria-hidden="true">*</span>@endif</label>
                 @if ($type === 'select')
-                    <select id="{{ $name }}" name="{{ $name }}" class="form-select @error($name) is-invalid @enderror" @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror>
-                        <option value="">{{ $f['blank'] ?? '-- Select --' }}</option>
+                    <select id="{{ $name }}" name="{{ $name }}" class="form-select @error($name) is-invalid @enderror" @required($required) @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror>
+                        <option value="">{{ $f['blank'] ?? ($studentForm ? 'Select '.strtolower($f['label']) : '-- Select --') }}</option>
                         @foreach ($f['options'] as $k => $label)
                             <option value="{{ $k }}" @selected((string) $val === (string) $k)>{{ $label }}</option>
                         @endforeach
@@ -148,6 +172,8 @@
                         :aria-describedby="$errors->has($name) ? $name.'-error' : null" />
                 @else
                     <input id="{{ $name }}" type="{{ $type }}" name="{{ $name }}" value="{{ $val }}"
+                           @required($required)
+                           @if ($studentForm && $name === 'lrn') inputmode="numeric" maxlength="12" @endif
                            @if (isset($f['step'])) step="{{ $f['step'] }}" @endif
                            @if ($type === 'number') min="{{ $f['min'] ?? 0 }}" @endif
                            class="form-control @error($name) is-invalid @enderror" autocomplete="off" @error($name) aria-invalid="true" aria-describedby="{{ $name }}-error" @enderror>
@@ -163,8 +189,8 @@
         @include('schedules.availability', ['driving' => $cfg['route'] === 'training-sessions'])
     @endif
 
-    <div class="mt-4 d-flex gap-2">
-        <button type="submit" class="btn btn-accent px-4">{{ $registrar ? ($cfg['route'] === 'students' ? 'Save and continue' : 'Enroll') : 'Save' }}</button>
+    <div @class(['mt-4 d-flex gap-2', 'student-actions' => $studentForm])>
+        <button type="submit" class="btn btn-accent px-4">{{ $registrar ? ($studentForm ? 'Save and continue' : 'Enroll') : ($studentForm ? 'Save student' : 'Save') }}</button>
         <a href="{{ $backUrl }}" class="btn btn-outline-secondary">Cancel</a>
     </div>
 </form>

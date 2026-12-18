@@ -63,6 +63,31 @@ class PersonRegistrationTest extends TestCase
         $this->assertSame('0800', $student->permanent_zip_code);
     }
 
+    public function test_student_address_picker_uses_local_place_names_and_restores_input_after_validation(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $create = route('students.create');
+        $places = json_decode(file_get_contents(public_path('data/philippine-places.json')), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertContains('Zone 1', $places['Davao del Sur']['Digos City']);
+        $this->assertArrayHasKey('Quezon City', $places['Metro Manila']);
+        $this->get($create)->assertOk()
+            ->assertSee('js/student-address.js')
+            ->assertSeeInOrder(['id="province"', 'id="city"', 'id="barangay"', 'id="permanent_province"', 'id="permanent_city"', 'id="permanent_barangay"'], false);
+
+        $data = [
+            'first_name' => 'Jan', 'last_name' => 'Cruz', 'status' => 'active',
+            'province' => 'Davao del Sur', 'city' => 'Digos City', 'barangay' => 'Zone 1',
+            'country' => 'Philippines', 'permanent_address_same_as_current' => '1',
+        ];
+        $this->from($create)->post(route('students.store'), $data)->assertSessionHasErrors('grade_level');
+        $this->get($create)->assertOk()->assertSee('name="city" value="Digos City"', false)
+            ->assertSee('name="barangay" value="Zone 1"', false);
+        $this->post(route('students.store'), $data + ['grade_level' => '11'])->assertSessionHasNoErrors();
+        $student = Student::sole();
+        $this->assertSame('Zone 1, Digos City, Davao del Sur, Philippines', $student->address);
+        $this->assertSame($student->address, $student->permanent_address);
+    }
+
     public function test_address_fields_are_only_shown_when_the_form_accepts_learner_details(): void
     {
         $this->actingAs($this->user('driving_staff'))->get(route('trainees.create'))->assertOk()
