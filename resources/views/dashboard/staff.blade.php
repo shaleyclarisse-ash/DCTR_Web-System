@@ -25,7 +25,11 @@
         @endif
         @if ($d['showDriving'])
             @if(auth()->user()->hasRole('admin','driving_staff'))
-            <a class="dashboard-action action-driving" href="{{ route('driving-records.index') }}"><strong>TDC batches, assessments and certificates</strong></a>
+                <a class="dashboard-action action-driving" href="{{ route('driving-records.index') }}">
+                    <span class="action-icon"><i class="bi bi-award" aria-hidden="true"></i></span>
+                    <span><strong>TDC batches</strong><small>Assessments &amp; certificates</small></span>
+                    <i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i>
+                </a>
             @endif
             <a class="dashboard-action action-driving" href="{{ route('trainees.index') }}"><span class="action-icon"><i class="bi bi-person-vcard" aria-hidden="true"></i></span><span><strong>Trainees</strong><small>Profiles and course progress</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
             <a class="dashboard-action action-driving" href="{{ route('training-sessions.index') }}"><span class="action-icon"><i class="bi bi-signpost-split" aria-hidden="true"></i></span><span><strong>Training sessions</strong><small>Schedule and record lessons</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
