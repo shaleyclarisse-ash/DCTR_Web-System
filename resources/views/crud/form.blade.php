@@ -16,7 +16,7 @@
 @endphp
 @if ($studentForm)
     @push('styles')
-        <link rel="stylesheet" href="{{ asset('css/student-form.css') }}">
+        <link rel="stylesheet" href="{{ asset('css/student-form.css') }}?v=2">
     @endpush
 @endif
 <div class="page-head">

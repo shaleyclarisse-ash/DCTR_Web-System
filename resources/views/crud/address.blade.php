@@ -11,7 +11,7 @@
 
 @if ($studentForm)
     @push('scripts')
-        <script src="{{ asset('js/student-address.js') }}" data-places="{{ asset('data/philippine-places.json') }}" defer></script>
+        <script src="{{ asset('js/student-address.js') }}?v=2" data-places="{{ asset('data/philippine-places.json') }}" defer></script>
     @endpush
 @endif
 
@@ -36,10 +36,7 @@
             <fieldset id="{{ $prefix }}address-fields" aria-labelledby="{{ $prefix }}address-heading"
                       @if ($studentForm) data-address-prefix="{{ $prefix }}" @endif>
                 @if ($studentForm)
-                    <div class="address-tools" hidden>
-                        <span data-address-hint></span>
-                        <button type="button" class="btn btn-link" data-address-mode></button>
-                    </div>
+                    <p class="address-hint" hidden>Start typing a province, city or barangay. Choose a suggestion or keep what you type.</p>
                 @endif
                 <div class="row g-3">
                     @foreach ($addressOrder as $part)
