@@ -121,7 +121,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/grades', [GradeController::class, 'store'])->name('grades.store');
     });
 
-    Route::get('/attendance', [AttendanceController::class, 'index'])
+    Route::get('/attendance/{department?}', [AttendanceController::class, 'index'])
+        ->whereIn('department', ['shs', 'driving'])
         ->middleware('role:registrar,shs_staff,driving_staff,teacher')->name('attendance.index');
     Route::get('/attendance/sf2', [AttendanceController::class, 'sf2'])
         ->middleware('role:registrar,teacher')->name('attendance.sf2');

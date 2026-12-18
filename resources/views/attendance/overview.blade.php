@@ -1,26 +1,16 @@
 @extends('layouts.app')
-@section('title', 'Attendance Overview')
+@section('title', $department === 'shs' ? 'SHS Attendance' : 'Trainee Attendance')
 @section('content')
 <div class="page-head">
     <div>
-        <h1>Attendance Overview</h1>
-        <div class="sub">{{ $departments[$department] }}</div>
+        <h1>@yield('title')</h1>
+        <div class="sub">{{ $department === 'shs' ? 'Student attendance by class and subject' : 'Driving session attendance and verification' }}</div>
     </div>
-    @if (count($departments) > 1)
-        <nav class="btn-group" aria-label="Attendance department">
-            @foreach ($departments as $key => $label)
-                <a href="{{ route('attendance.index', ['department' => $key, 'date' => $filters['date'] ?? null]) }}"
-                   class="btn btn-{{ $key === $department ? 'ink' : 'outline-primary' }}"
-                   @if ($key === $department) aria-current="page" @endif>{{ $label }}</a>
-            @endforeach
-        </nav>
-    @endif
 </div>
 @if ($errors->any())
     <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
 @endif
-<form method="GET" action="{{ route('attendance.index') }}" class="panel panel-pad mb-3">
-    <input type="hidden" name="department" value="{{ $department }}">
+<form method="GET" action="{{ route('attendance.index', ['department' => $department]) }}" class="panel panel-pad mb-3">
     <div class="row g-3">
         <div class="col-sm-6 col-xl-3">
             <label class="form-label" for="attendance-search">{{ $department === 'shs' ? 'Student name' : 'Trainee name' }}</label>

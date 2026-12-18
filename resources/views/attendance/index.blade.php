@@ -1,12 +1,12 @@
 @extends('layouts.app')
-@section('title', 'Attendance')
+@section('title', 'SHS Attendance')
 @section('content')
-<div class="page-head"><div><h1>Student attendance</h1><div class="sub">Select a class schedule and month to open its attendance sheet.</div></div></div>
+<div class="page-head"><div><h1>SHS Attendance</h1><div class="sub">Select a class schedule and month to open its attendance sheet.</div></div></div>
 @if ($errors->any())
     <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
 @endif
 
-<form method="GET" action="{{ route('attendance.index') }}" class="panel panel-pad mb-3">
+<form method="GET" action="{{ route('attendance.index', ['department' => 'shs']) }}" class="panel panel-pad mb-3">
     <div class="row g-3 align-items-end">
         <div class="col-lg">
             <label class="form-label" for="attendance-schedule">Class schedule</label>

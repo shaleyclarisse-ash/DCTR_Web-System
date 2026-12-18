@@ -10,7 +10,7 @@
 
 <nav class="portal-actions" aria-label="Teaching tasks">
     <a class="btn btn-ink" href="{{ route('grades.index') }}"><i class="bi bi-award" aria-hidden="true"></i> Record grades</a>
-    <a class="btn btn-accent" href="{{ route('attendance.index') }}"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Take attendance</a>
+    <a class="btn btn-accent" href="{{ route('attendance.index', ['department' => 'shs']) }}"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Take attendance</a>
 </nav>
 
 <section class="portal-today mb-3" aria-labelledby="today-classes-title">

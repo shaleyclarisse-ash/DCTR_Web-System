@@ -3,7 +3,6 @@
 @section('content')
 <div class="page-head">
     <h1>Dashboard</h1>
-    <a class="btn btn-outline-primary" href="{{ route('attendance.index') }}">All attendance records</a>
 </div>
 <h2 class="section-heading mb-3">Review queues</h2>
 <div class="row g-3 mb-4">
@@ -31,6 +30,7 @@
             <h3 class="h5 section-heading department-driving">Driving School</h3>
             <p class="text-secondary">{{ number_format($pendingDriving) }} {{ Str::plural('record', $pendingDriving) }} awaiting verification</p>
             <a class="btn btn-ink" href="{{ route('attendance.index', ['department' => 'driving', 'verification' => 'pending']) }}">Review Driving School attendance</a>
+            <a class="btn btn-outline-primary" href="{{ route('attendance.index', ['department' => 'driving']) }}">All trainee attendance</a>
         </section>
     </div>
 </div>

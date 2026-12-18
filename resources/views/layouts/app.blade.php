@@ -19,10 +19,11 @@
     $workspaceRoles = request()->attributes->get('workspace_roles', []);
     $portalRoles = ['student', 'trainee', 'teacher', 'instructor'];
     $routeName = request()->route()?->getName() ?? '';
+    $attendanceDepartment = $routeName === 'attendance.index' ? ($department ?? 'shs') : null;
     $teacherForm = request()->routeIs('users.create', 'users.edit') && request()->query('from') === 'teachers';
     $workspace = match (true) {
-        str_starts_with($routeName, 'registrar.') || ($role === 'registrar' && in_array($routeName, ['attendance.index','reports.index','reports.show'])) => ['Registrar', 'department-shared'],
-        $routeName === 'attendance.index' && ($department ?? null) === 'driving' => ['Driving School', 'department-driving'],
+        str_starts_with($routeName, 'registrar.') || ($role === 'registrar' && in_array($routeName, ['reports.index','reports.show'])) => ['Registrar', 'department-shared'],
+        $attendanceDepartment === 'driving' => ['Driving School', 'department-driving'],
         str_starts_with($routeName, 'students.')
             || $teacherForm || $routeName === 'teachers.index'
             || str_starts_with($routeName, 'enrollments.')
@@ -46,7 +47,7 @@
         default => [$role === 'admin' ? 'School operations' : $me->role_label, 'department-shared'],
     };
 
-    // [label, icon, route name, active pattern, roles allowed]  (the administrator sees everything except personal portals)
+    // [label, icon, route name, active pattern, roles allowed, sub-link, route parameters]
     $nav = [
         'About DCTR' => [
             ['Vision, Mission, and Core Values', 'bi-compass', 'portal.vmv', 'portal.vmv', ['admin', 'shs_staff', 'driving_staff', 'teacher', 'instructor', 'student', 'trainee']],
@@ -79,13 +80,14 @@
             ['Weighted class records', 'bi-journal-text', 'grading.teach', 'grading.teach', ['teacher']],
             ['School Head grade review', 'bi-clipboard-check', 'grading.review', 'grading.review', ['school_head']],
             ['Approved academic grades', 'bi-award', 'grading.report', 'grading.report', ['student']],
-            ['Attendance', 'bi-clipboard-check', 'attendance.index', 'attendance.*', ['shs_staff', 'driving_staff', 'teacher']],
+            ['SHS Attendance', 'bi-clipboard-check', 'attendance.index', 'attendance.index', ['shs_staff', 'teacher'], false, ['department' => 'shs']],
         ],
         'Driving School' => [
             ['Trainees', 'bi-person-vcard', 'trainees.index', 'trainees.*', ['driving_staff']],
             ['Course Enrollments', 'bi-journal-check', 'course-enrollments.index', 'course-enrollments.*', ['driving_staff']],
             ['Batches & certificates', 'bi-journal-check', 'driving-records.index', 'driving-records.*', ['driving_staff']],
             ['Training Sessions', 'bi-signpost-split', 'training-sessions.index', 'training-sessions.*', ['driving_staff']],
+            ['Trainee Attendance', 'bi-calendar-check', 'attendance.index', 'attendance.index', ['driving_staff'], false, ['department' => 'driving']],
             ['Courses', 'bi-collection', 'courses.index', 'courses.*', ['driving_staff']],
             ['Instructors', 'bi-person-workspace', 'instructors.index', 'instructors.*', ['driving_staff']],
             ['Vehicles', 'bi-truck-front', 'vehicles.index', 'vehicles.*', ['driving_staff']],
@@ -98,7 +100,8 @@
             ['Enrollment Review', 'bi-journal-check', 'registrar.enrollments', 'registrar.enrollments', ['registrar']],
             ['Document Requirements', 'bi-folder-check', 'registrar.documents', 'registrar.documents', ['registrar']],
             ...($role === 'registrar' ? [
-                ['Attendance', 'bi-clipboard-check', 'attendance.index', 'attendance.*', ['registrar']],
+                ['SHS Attendance', 'bi-clipboard-check', 'attendance.index', 'attendance.index', ['registrar'], false, ['department' => 'shs']],
+                ['Trainee Attendance', 'bi-calendar-check', 'attendance.index', 'attendance.index', ['registrar'], false, ['department' => 'driving']],
                 ['Approved academic grades', 'bi-award', 'grading.report', 'grading.report', ['registrar']],
                 ['Reports', 'bi-bar-chart', 'reports.index', 'reports.*', ['registrar']],
             ] : []),
@@ -248,9 +251,14 @@
                 <div class="nav-group {{ $groupClass }}">{{ $group }}</div>
             @endif
             @foreach ($visible as $item)
-                @php [$label, $icon, $routeName, $pattern, $itemRoles, $subLink] = array_pad($item, 6, null); @endphp
-                @php $active = $teacherForm ? $routeName === 'teachers.index' : request()->routeIs(...(array) $pattern); @endphp
-                <a class="nav-link {{ $subLink ? 'nav-sub-link' : '' }} {{ $active ? 'active' : '' }}" href="{{ route($routeName) }}" @if ($active) aria-current="page" @endif>
+                @php
+                    [$label, $icon, $itemRoute, $pattern, $itemRoles, $subLink, $parameters] = array_pad($item, 7, null);
+                    $active = $teacherForm ? $itemRoute === 'teachers.index' : request()->routeIs(...(array) $pattern);
+                    if ($itemRoute === 'attendance.index') {
+                        $active = $attendanceDepartment === $parameters['department'];
+                    }
+                @endphp
+                <a class="nav-link {{ $subLink ? 'nav-sub-link' : '' }} {{ $active ? 'active' : '' }}" href="{{ route($itemRoute, $parameters ?? []) }}" @if ($active) aria-current="page" @endif>
                     <i class="bi {{ $icon }}"></i> {{ $label }}
                 </a>
             @endforeach

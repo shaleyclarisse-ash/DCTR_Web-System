@@ -21,7 +21,13 @@
         @if ($d['showShs'])
             <a class="dashboard-action action-shs" href="{{ route('students.index') }}"><span class="action-icon"><i class="bi bi-people" aria-hidden="true"></i></span><span><strong>Students</strong><small>Profiles and records</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
             <a class="dashboard-action action-shs" href="{{ route('enrollments.index') }}"><span class="action-icon"><i class="bi bi-journal-check" aria-hidden="true"></i></span><span><strong>Enrollments</strong><small>Manage school enrollment</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
-            <a class="dashboard-action action-shs" href="{{ route('attendance.index') }}"><span class="action-icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span><span><strong>Attendance Overview</strong><small>Monitor attendance records</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
+            @if (auth()->user()->permits('attendance.index'))
+                <a class="dashboard-action action-shs" href="{{ route('attendance.index', ['department' => 'shs']) }}">
+                    <span class="action-icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span>
+                    <span><strong>SHS Attendance</strong><small>Class attendance records</small></span>
+                    <i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i>
+                </a>
+            @endif
         @endif
         @if ($d['showDriving'])
             @if(auth()->user()->hasRole('admin','driving_staff'))
@@ -33,6 +39,13 @@
             @endif
             <a class="dashboard-action action-driving" href="{{ route('trainees.index') }}"><span class="action-icon"><i class="bi bi-person-vcard" aria-hidden="true"></i></span><span><strong>Trainees</strong><small>Profiles and course progress</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
             <a class="dashboard-action action-driving" href="{{ route('training-sessions.index') }}"><span class="action-icon"><i class="bi bi-signpost-split" aria-hidden="true"></i></span><span><strong>Training sessions</strong><small>Schedule and record lessons</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>
+            @if (auth()->user()->permits('attendance.index'))
+                <a class="dashboard-action action-driving" href="{{ route('attendance.index', ['department' => 'driving']) }}">
+                    <span class="action-icon"><i class="bi bi-calendar-check" aria-hidden="true"></i></span>
+                    <span><strong>Trainee Attendance</strong><small>Driving session records</small></span>
+                    <i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i>
+                </a>
+            @endif
         @endif
         @if (auth()->user()->hasRole('admin', 'cashier'))
             <a class="dashboard-action action-shared" href="{{ route('payments.index') }}"><span class="action-icon"><i class="bi bi-cash-coin" aria-hidden="true"></i></span><span><strong>Payments</strong><small>Balances and collections</small></span><i class="bi bi-arrow-up-right action-arrow" aria-hidden="true"></i></a>

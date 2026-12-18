@@ -12,15 +12,22 @@
             @endforeach
         </section></div>
     @endif
-    <div class="col-md-6 col-xl-4">
-        <section class="panel panel-pad action-panel">
-            <h2 class="mb-1"><a href="{{ route('attendance.index') }}">Attendance report</a></h2>
-            <p class="text-secondary">Review attendance by learner, date, or attendance status.</p>
-            @if (auth()->user()->hasRole('admin', 'registrar'))
-                <a href="{{ route('attendance.index', ['department' => 'shs']) }}#monthly-sf2" class="btn btn-outline-secondary btn-sm">Monthly attendance (SF2)</a>
-            @endif
-        </section>
-    </div>
+    @if (auth()->user()->permits('attendance.index'))
+        <div class="col-md-6 col-xl-4">
+            <section class="panel panel-pad action-panel">
+                <h2 class="mb-1">Attendance report</h2>
+                @if (auth()->user()->hasRole('admin', 'registrar', 'shs_staff'))
+                    <a href="{{ route('attendance.index', ['department' => 'shs']) }}">SHS Attendance</a>
+                @endif
+                @if (auth()->user()->hasRole('admin', 'registrar', 'driving_staff'))
+                    <a href="{{ route('attendance.index', ['department' => 'driving']) }}">Trainee Attendance</a>
+                @endif
+                @if (auth()->user()->hasRole('admin', 'registrar'))
+                    <a href="{{ route('attendance.index', ['department' => 'shs']) }}#monthly-sf2" class="btn btn-outline-secondary btn-sm">Monthly attendance (SF2)</a>
+                @endif
+            </section>
+        </div>
+    @endif
     @foreach ($reports as $key => [$title, $desc])
         <div class="col-md-6 col-xl-4">
             <section class="panel panel-pad action-panel">

@@ -116,7 +116,9 @@ class AttendanceAccessTest extends TestCase
         $this->assertStringContainsString('Mathematics', $content);
         $this->assertStringNotContainsString('Verification', $content);
         $this->assertStringNotContainsString('Unverified', $content);
-        $this->get(route('dashboard'))->assertOk()->assertSee('Attendance Overview')
+        $this->get(route('dashboard'))->assertOk()
+            ->assertSee('class="dashboard-action action-shs" href="'.route('attendance.index', ['department' => 'shs']).'"', false)
+            ->assertSee('class="dashboard-action action-driving" href="'.route('attendance.index', ['department' => 'driving']).'"', false)
             ->assertViewHas('d', fn ($data) => $data['attendanceToday'] === ['present' => 1, 'absent' => 1, 'rate' => 50.0, 'pending' => 1]);
 
         $this->actingAs($enrollment->student->user)->get('/portal/student/attendance')->assertNotFound();
@@ -308,12 +310,46 @@ class AttendanceAccessTest extends TestCase
             ->assertOk()->assertSee('workspace-context department-driving');
     }
 
+    public function test_attendance_pages_keep_department_links_filters_and_access_separate(): void
+    {
+        $shs = route('attendance.index', ['department' => 'shs']);
+        $driving = route('attendance.index', ['department' => 'driving']);
+        $this->assertNotSame($shs, $driving);
+        $activeLinks = function ($page) {
+            preg_match_all('/href="([^"]+)"\s+aria-current="page"/', $page->getContent(), $matches);
+
+            return $matches[1];
+        };
+        foreach (['admin', 'registrar'] as $role) {
+            $page = $this->actingAs($this->user($role))->get($shs.'?department=driving')->assertOk()
+                ->assertSee('<h1>SHS Attendance</h1>', false)->assertSee('Student name')->assertSee('Monthly attendance (SF2)')
+                ->assertDontSee('Trainee name')->assertDontSee('name="verification"', false);
+            $this->assertSame([$shs], $activeLinks($page));
+            $page = $this->get($driving.'?department=shs')->assertOk()
+                ->assertSee('<h1>Trainee Attendance</h1>', false)->assertSee('Trainee name')->assertSee('Verification')
+                ->assertDontSee('Student name')->assertDontSee('monthly-sf2')->assertDontSee('name="section"', false);
+            $this->assertSame([$driving], $activeLinks($page));
+            $this->get('/attendance?department=driving')->assertOk()->assertSee('action="'.$driving.'"', false);
+        }
+
+        $this->actingAs($this->user('driving_staff'))->get($driving)->assertOk()->assertDontSee('SHS Attendance');
+        $this->get($shs)->assertForbidden();
+        foreach (['shs_staff', 'teacher'] as $role) {
+            $this->actingAs($this->user($role))->get($shs)->assertOk()->assertDontSee('Trainee Attendance');
+            $this->get($driving)->assertForbidden();
+            $this->get('/attendance?department=driving')->assertForbidden();
+        }
+    }
+
     public function test_reports_page_links_staff_to_their_attendance_overview(): void
     {
         $sf2 = route('attendance.index', ['department' => 'shs']).'#monthly-sf2';
         foreach (['admin', 'registrar', 'shs_staff', 'driving_staff'] as $role) {
-            $page = $this->actingAs($this->user($role))->get(route('reports.index'))->assertOk()
-                ->assertSee('href="'.route('attendance.index').'">Attendance report</a>', false);
+            $page = $this->actingAs($this->user($role))->get(route('reports.index'))->assertOk();
+            $shsLink = 'href="'.route('attendance.index', ['department' => 'shs']).'">SHS Attendance</a>';
+            $drivingLink = 'href="'.route('attendance.index', ['department' => 'driving']).'">Trainee Attendance</a>';
+            $role === 'driving_staff' ? $page->assertDontSee($shsLink, false) : $page->assertSee($shsLink, false);
+            $role === 'shs_staff' ? $page->assertDontSee($drivingLink, false) : $page->assertSee($drivingLink, false);
             if (in_array($role, ['admin', 'registrar'], true)) {
                 $page->assertSee($sf2);
                 $this->get(route('attendance.index', ['department' => 'shs']))->assertOk()->assertSee('id="monthly-sf2"', false);
@@ -373,6 +409,17 @@ class AttendanceAccessTest extends TestCase
         $this->actingAs($admin)->deleteJson(route('training-sessions.destroy', $session->id))->assertForbidden();
         $this->get(route('attendance.index', ['department' => 'driving', 'teacher' => $profile->id, 'status' => 'present']))
             ->assertOk()->assertSee('Practical Driving');
+
+        [$schedule, $studentEnrollment] = $this->schoolClass($this->user('teacher'));
+        $studentEnrollment->attendances()->create([
+            'class_schedule_id' => $schedule->id, 'date' => today(), 'status' => 'present',
+        ]);
+        $shsCsv = $this->get('/attendance/shs?export=csv')->assertDownload('shs-attendance.csv')->streamedContent();
+        $drivingCsv = $this->get('/attendance/driving?export=csv')->assertDownload('driving-attendance.csv')->streamedContent();
+        $this->assertStringContainsString('General Mathematics', $shsCsv);
+        $this->assertStringNotContainsString('Practical Driving', $shsCsv);
+        $this->assertStringContainsString('Practical Driving', $drivingCsv);
+        $this->assertStringNotContainsString('General Mathematics', $drivingCsv);
 
         $this->assertSame(0, $enrollment->completed_minutes);
         $pending = route('attendance.index', ['department' => 'driving', 'verification' => 'pending']);

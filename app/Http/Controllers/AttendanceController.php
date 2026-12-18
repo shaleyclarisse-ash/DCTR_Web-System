@@ -35,10 +35,19 @@ class AttendanceController extends Controller
             ->where('teacher_id', $teacher->id);
     }
 
-    public function index(Request $request)
+    public function index(Request $request, ?string $department = null)
     {
+        // Old bookmarks used ?department=... . A department in the path always takes precedence.
+        $user = $request->user();
+        $department ??= $request->query('department') ?? ($user->hasRole('driving_staff') ? 'driving' : 'shs');
+        abort_unless(match ($department) {
+            'shs' => $user->hasRole('admin', 'registrar', 'shs_staff', 'teacher'),
+            'driving' => $user->hasRole('admin', 'registrar', 'driving_staff'),
+            default => false,
+        }, 403);
+
         if (! $request->user()->hasRole('teacher')) {
-            return $this->overview($request);
+            return $this->overview($request, $department);
         }
 
         $selection = $request->validate([
@@ -275,32 +284,23 @@ class AttendanceController extends Controller
         return back()->with('success', 'Attendance record verified.');
     }
 
-    private function overview(Request $request)
+    private function overview(Request $request, string $department)
     {
         $user = $request->user();
-        $departments = match ($user->role) {
-            'admin', 'registrar' => ['shs' => 'Senior High School', 'driving' => 'Driving School'],
-            'shs_staff' => ['shs' => 'Senior High School'],
-            'driving_staff' => ['driving' => 'Driving School'],
-        };
+        $driving = $department === 'driving';
+        $statuses = $driving ? ['present', 'absent'] : self::STATUSES;
         $filters = $request->validate([
-            'department' => 'nullable|in:'.implode(',', array_keys($departments)),
             'date' => 'nullable|date_format:Y-m-d',
+            'teacher' => 'nullable|integer',
+            'status' => 'nullable|in:'.implode(',', $statuses),
+            'q' => 'nullable|string|max:100',
+            'export' => 'nullable|in:csv,print',
+        ] + ($driving ? [
+            'verification' => 'nullable|in:pending,verified',
+        ] : [
             'section' => 'nullable|integer',
             'subject' => 'nullable|integer',
-            'teacher' => 'nullable|integer',
-            'status' => 'nullable|in:'.implode(',', self::STATUSES),
-            'q' => 'nullable|string|max:100',
-            'verification' => 'nullable|in:pending,verified',
-            'export' => 'nullable|in:csv,print',
-        ]);
-        $department = $filters['department'] ?? array_key_first($departments);
-        $driving = $department === 'driving';
-        if (! $driving) {
-            // Old bookmarked verification filters must not hide SHS attendance.
-            unset($filters['verification']);
-        }
-        $statuses = $driving ? ['present', 'absent'] : self::STATUSES;
+        ]));
         $query = $this->records($filters, $driving);
         $headers = $driving ? ['Date', 'Trainee', 'Course', 'Instructor', 'Time', 'Status', 'Actual minutes', 'Verification']
             : ['Date', 'Student', 'Section', 'Subject', 'Teacher', 'Time', 'Status'];
@@ -347,18 +347,18 @@ class AttendanceController extends Controller
             }
 
             return view('reports.print', [
-                'title' => $departments[$department].' attendance',
+                'title' => $driving ? 'Trainee attendance' : 'SHS attendance',
                 'headers' => $headers,
                 'rows' => $query->lazy(250)->map($columns),
                 'filters' => $summary,
             ]);
         }
-        $rows = $query->paginate(20)->appends($filters);
+        $rows = $query->paginate(20)->withPath(route('attendance.index', ['department' => $department]))->appends($filters);
         $sf2Schedules = ! $driving && $user->hasRole('registrar', 'admin')
             ? ClassSchedule::with('section', 'subject', 'academicTerm')->orderBy('section_id')->orderBy('day')->orderBy('start_time')->get()
             : collect();
 
-        return view('attendance.overview', compact('filters', 'department', 'departments', 'statuses', 'headers', 'columns', 'choices', 'rows', 'sf2Schedules'));
+        return view('attendance.overview', compact('filters', 'department', 'statuses', 'headers', 'columns', 'choices', 'rows', 'sf2Schedules'));
     }
 
     private function records(array $filters, bool $driving): Builder
