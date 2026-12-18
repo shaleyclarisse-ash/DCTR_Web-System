@@ -11,6 +11,10 @@ if [ "${VERCEL_ENV:-}" = production ]; then
         : "${DB_USERNAME:?Missing production DB_USERNAME}" "${DB_PASSWORD:?Missing production DB_PASSWORD}"
     fi
     export DB_SSLMODE="${DB_SSLMODE:-require}"
+    # Keep the original database available for rollback. Only production switches.
+    export DCTR_COMPANY_DATABASE=dctr_company
+    export SESSION_COOKIE=dctr_company_session
+    export AWS_ROOT=dctr_company
     if [ "${DB_PORT:-}" = 6543 ]; then
         export DB_EMULATE_PREPARES="${DB_EMULATE_PREPARES:-true}"
     fi

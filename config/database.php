@@ -1,7 +1,15 @@
 <?php
 
+use Illuminate\Support\ConfigurationUrlParser;
 use Illuminate\Support\Str;
 use Pdo\Mysql;
+
+$postgres = ['url' => env('DB_URL'), 'database' => env('DB_DATABASE', 'laravel')];
+if ($companyDatabase = env('DCTR_COMPANY_DATABASE')) {
+    // Resolve the URL first so its database path cannot override the production target.
+    $postgres = (new ConfigurationUrlParser)->parseConfiguration($postgres);
+    $postgres['database'] = $companyDatabase;
+}
 
 return [
 
@@ -86,10 +94,8 @@ return [
 
         'pgsql' => [
             'driver' => 'pgsql',
-            'url' => env('DB_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '5432'),
-            'database' => env('DB_DATABASE', 'laravel'),
             'username' => env('DB_USERNAME', 'root'),
             'password' => env('DB_PASSWORD', ''),
             'charset' => env('DB_CHARSET', 'utf8'),
@@ -101,6 +107,7 @@ return [
             'options' => env('DB_EMULATE_PREPARES', false)
                 ? [PDO::ATTR_EMULATE_PREPARES => true]
                 : [],
+            ...$postgres,
         ],
 
         'sqlsrv' => [
