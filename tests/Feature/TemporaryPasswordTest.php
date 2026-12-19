@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -26,7 +28,7 @@ class TemporaryPasswordTest extends TestCase
 
     private function handoff(string $url): string
     {
-        $response = $this->get($url)->assertOk()->assertSee('Copy password');
+        $response = $this->get($url)->assertOk()->assertSee('Copy password')->assertSee('no expiry')->assertDontSee('24 hours');
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
         $response->assertSee('aria-label="Show temporary password"', false);
         $this->assertSame(1, preg_match('/<input id="handoff-password"[^>]* value="([^"]+)"/', $response->getContent(), $matches));
@@ -43,6 +45,10 @@ class TemporaryPasswordTest extends TestCase
         $confirm = ['action' => 'reveal', 'current_password' => 'private-admin-password'];
         $this->assertFalse(Hash::check($temporary, $user->password));
         $this->assertStringNotContainsString($temporary, DB::table('cache')->pluck('value')->implode(''));
+        $secret = DB::table('temporary_passwords')->where('user_id', $user->id)->value('secret');
+        $this->assertSame($temporary, Crypt::decryptString($secret));
+        Cache::flush();
+        $this->travel(1)->year();
         $this->get($list)->assertOk()->assertSee('Unused')->assertSee('data-operation="reveal"', false)->assertDontSee($temporary);
         $this->post($action, ['action' => 'reveal', 'current_password' => 'wrong'])->assertSessionHasErrors('current_password');
         $this->get($list)->assertDontSee($temporary);
@@ -57,6 +63,7 @@ class TemporaryPasswordTest extends TestCase
 
         $login = ['email' => $user->email, 'password' => $temporary];
         $this->post('/login', $login)->assertRedirect(route('password.setup'));
+        $this->assertDatabaseMissing('temporary_passwords', ['user_id' => $user->id]);
         $this->assertGuest();
         $this->get('/dashboard')->assertRedirect(route('login'));
         $this->get(route('password.setup'))->assertOk()->assertSee('Set your password')->assertDontSee($temporary);
@@ -71,7 +78,7 @@ class TemporaryPasswordTest extends TestCase
         $this->post($action, $confirm)->assertSessionHas('error')->assertSessionMissing('temporary_handoff');
     }
 
-    public function test_replacement_revokes_the_previous_password_and_expires_after_one_day(): void
+    public function test_replacement_revokes_the_previous_password_and_remains_usable_until_first_sign_in(): void
     {
         $this->freezeTime();
         [$admin, $user, $first] = $this->createAccount();
@@ -82,8 +89,12 @@ class TemporaryPasswordTest extends TestCase
         $this->assertNotSame($first, $second);
         $this->post('/logout');
         $this->post('/login', ['email' => $user->email, 'password' => $first])->assertSessionHasErrors('email');
-        $this->travel(24)->hours();
-        $this->post('/login', ['email' => $user->email, 'password' => $second])->assertSessionHasErrors('email');
+        $this->travel(30)->days();
+        $this->actingAs($admin)->get($list)->assertSee('data-operation="reveal"', false)->assertDontSee('24 hours');
+        $this->post($action, ['action' => 'reveal', 'current_password' => 'private-admin-password'])->assertRedirect($list);
+        $this->assertSame($second, $this->handoff($list));
+        $this->post('/logout');
+        $this->post('/login', ['email' => $user->email, 'password' => $second])->assertRedirect(route('password.setup'));
         $this->assertGuest();
         $this->actingAs($admin)->get($list)->assertDontSee('data-operation="reveal"', false);
         $this->post($action, ['action' => 'reveal', 'current_password' => 'private-admin-password'])

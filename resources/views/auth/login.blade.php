@@ -52,7 +52,7 @@
 <dialog id="recovery-dialog" aria-labelledby="recovery-title">
     <h2 id="recovery-title" >Reset Your Password</h2>
     <p>Visit the DCTR school office and ask for the portal administrator. Give the email registered to your account so they can verify your identity and reset your password.</p>
-    <p>Sign in with your temporary password within 24 hours. You’ll be asked to choose a personal password before entering the portal.</p>
+    <p>Your temporary password has no expiry and works only once. When you sign in, you’ll choose a personal password before entering the portal.</p>
     <form method="dialog"><button class="school-button" autofocus>Close</button></form>
 </dialog>
 <script>

@@ -59,7 +59,7 @@
         </div>
     @endif
     @if ($cfg['route'] === 'users' && ! $record->exists)
-        <p class="note"><strong>Temporary password</strong> &middot; Saving an active account generates a password you can copy and share privately. It expires after 24 hours or the first sign-in.</p>
+        <p class="note"><strong>Temporary password</strong> &middot; Saving an active account generates a password you can copy and share privately. It has no expiry and works only once.</p>
     @endif
     @if ($newApplicant)<input type="hidden" name="new_applicant" value="1">@endif
     @if ($record->exists) @method('PUT') @endif

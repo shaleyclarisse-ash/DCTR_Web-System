@@ -4,7 +4,7 @@
 <header class="page-head">
     <div>
         <h1>Temporary passwords</h1>
-        <div class="sub">Unused passwords are available for 24 hours. Personal passwords stay private.</div>
+        <div class="sub">Temporary passwords have no expiry. They work once and can be replaced at any time. Personal passwords stay private.</div>
     </div>
     <a class="btn btn-outline-primary" href="{{ route('users.index') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Users</a>
 </header>
@@ -29,16 +29,15 @@
         </thead>
         <tbody>
             @forelse ($rows as $account)
-                @php($expires = $expirations[$account->id] ?? null)
+                @php($hasPassword = in_array($account->id, $available, true))
                 <tr>
                     <th scope="row">{{ $account->name }}<div class="small fw-normal text-secondary">{{ $account->email }}</div></th>
                     <td>{{ $account->role_label }}</td>
                     <td>
                         @if (! $account->is_active)
                             <span class="badge text-bg-secondary">Inactive account</span>
-                        @elseif ($expires)
+                        @elseif ($hasPassword)
                             <span class="badge text-bg-success">Unused</span>
-                            <div class="small text-secondary">Expires {{ \Illuminate\Support\Carbon::createFromTimestamp($expires, 'Asia/Manila')->format('M j, g:i A') }} PHT</div>
                         @else
                             <span class="text-secondary">None available</span>
                         @endif
@@ -46,7 +45,7 @@
                     <td>
                         @if ($account->is_active)
                             <div class="d-flex gap-2 flex-wrap">
-                                @if ($expires)
+                                @if ($hasPassword)
                                     <button type="button" class="btn btn-outline-primary btn-sm" data-operation="reveal"
                                             data-url="{{ route('users.temporary', $account) }}" data-email="{{ $account->email }}">
                                         <i class="bi bi-eye" aria-hidden="true"></i> Reveal

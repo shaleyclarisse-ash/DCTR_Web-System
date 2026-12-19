@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\User;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -15,41 +14,30 @@ final class TemporaryPassword
         return 'temporary-login:'.$user->id.':'.hash('sha256', $user->email.'|'.$user->getAuthPassword());
     }
 
-    // Only the encrypted, expiring handoff can be revealed. The account's
-    // regular password hash never authenticates a temporary password.
     public static function issue(User $user): void
     {
-        $expires = now()->addDay();
-        $entry = [
+        DB::table('temporary_passwords')->insert([
+            'user_id' => $user->id,
+            'account_key' => self::key($user),
             'secret' => Crypt::encryptString(Str::random(16)),
-            'expires' => $expires->timestamp,
-        ];
-        throw_unless(Cache::put(self::key($user), $entry, $expires), \RuntimeException::class, 'Could not create a temporary password.');
+        ]);
         Audit::record('access', 'temporary.issued', 'user', $user->id);
         self::handoff($user);
     }
 
     public static function revoke(User $user): void
     {
-        Cache::forget(self::key($user));
+        DB::table('temporary_passwords')->where('user_id', $user->id)->delete();
     }
 
-    public static function expirations(iterable $users): array
+    public static function available(iterable $users): array
     {
         $keys = [];
         foreach ($users as $user) {
-            $keys[$user->id] = self::key($user);
-        }
-        $entries = Cache::many(array_values($keys));
-        $result = [];
-        foreach ($keys as $id => $key) {
-            $expires = $entries[$key]['expires'] ?? 0;
-            if ($expires > now()->timestamp) {
-                $result[$id] = $expires;
-            }
+            $keys[] = self::key($user);
         }
 
-        return $result;
+        return DB::table('temporary_passwords')->whereIn('account_key', $keys)->pluck('user_id')->all();
     }
 
     public static function handoff(User $user): void
@@ -72,15 +60,14 @@ final class TemporaryPassword
         if (! $user?->is_active || self::key($user) !== $ticket['key']) {
             return null;
         }
-        $entry = Cache::get($ticket['key']);
-        if (($entry['expires'] ?? 0) <= now()->timestamp) {
+        $secret = DB::table('temporary_passwords')->where('account_key', $ticket['key'])->value('secret');
+        if ($secret === null) {
             return null;
         }
 
         return [
             'email' => $user->email,
-            'password' => Crypt::decryptString($entry['secret']),
-            'expires' => $entry['expires'],
+            'password' => Crypt::decryptString($secret),
         ];
     }
 
@@ -91,11 +78,12 @@ final class TemporaryPassword
             if (! $user) {
                 return false;
             }
-            $entry = Cache::get(self::key($user));
-            if (($entry['expires'] ?? 0) <= now()->timestamp || ! hash_equals(Crypt::decryptString($entry['secret']), $password)) {
+            $credential = DB::table('temporary_passwords')->where('account_key', self::key($user));
+            $secret = $credential->value('secret');
+            if ($secret === null || ! hash_equals(Crypt::decryptString($secret), $password)) {
                 return false;
             }
-            if (! Cache::forget(self::key($user))) {
+            if (! $credential->delete()) {
                 return false;
             }
             Audit::record('access', 'temporary.used', 'user', $user->id, actor: $user->id);

@@ -28,9 +28,9 @@ class UserController extends CrudController
             $this->applySearch($query, $term);
         }
         $rows = $query->latest('id')->paginate(15)->withQueryString();
-        $expirations = TemporaryPassword::expirations($rows);
+        $available = TemporaryPassword::available($rows);
 
-        return view('users.temporary-passwords', compact('rows', 'term', 'expirations'));
+        return view('users.temporary-passwords', compact('rows', 'term', 'available'));
     }
 
     public function temporaryPassword(Request $request, User $user)
@@ -48,7 +48,7 @@ class UserController extends CrudController
                 $target->update(['password' => Str::random(64)]);
                 TemporaryPassword::issue($target);
             } else {
-                if (! TemporaryPassword::expirations([$target])) {
+                if (! TemporaryPassword::available([$target])) {
                     return back()->with('error', 'This temporary password is no longer available.');
                 }
                 Audit::record('access', 'temporary.revealed', 'user', $target->id);

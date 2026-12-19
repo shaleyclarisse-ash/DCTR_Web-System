@@ -10,8 +10,8 @@
             <span class="small" role="status"></span>
         </div>
         <p class="small text-secondary mt-2 mb-0">
-            Expires {{ \Illuminate\Support\Carbon::createFromTimestamp($handoff['expires'], 'Asia/Manila')->format('M j, Y · g:i A') }} PHT or at first sign-in.
-            The user will choose a personal password. This panel closes after 2 minutes.
+            This password has no expiry and works only once. The user will choose a personal password at first sign-in.
+            This panel closes after 2 minutes.
         </p>
     </section>
     <script>
